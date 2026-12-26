@@ -20,16 +20,16 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 003 | Build our own app and protocol, not on LocalSend | Accepted | Chunk 0 |
 | 004 | Put an agent at the centre of the product | Accepted | Now |
 | 005 | Build the Mac app first, then Android | Accepted | Chunk 1 |
-| 006 | Native apps: Swift on Mac, Kotlin on Android | Proposed | Chunk 1 |
+| 006 | Native apps: Swift on Mac, Kotlin on Android | Accepted | Chunk 1 |
 | 007 | The phone is always the client | Replaced by 021 | |
-| 008 | Pair by QR code and pin keys | Proposed | Chunk 1 |
+| 008 | Pair by QR code and pin keys | Replaced by 024 | |
 | 009 | WebSocket for messages, HTTPS for files | Accepted | Chunk 0 |
-| 010 | Run the agent as a separate Python process | Proposed | Chunk 1 |
+| 010 | Run the agent as a separate Python process | Accepted | Chunk 1 |
 | 011 | Use LangGraph for the agent | Replaced by 020 | |
 | 012 | Offer both a local and a cloud model | Accepted | Chunk 1 |
-| 013 | The model proposes, code decides, the user approves | Proposed | Chunk 1 |
+| 013 | The model proposes, code decides, the user approves | Accepted | Chunk 1 |
 | 014 | No automatic clipboard sync from Android in version 1 | Proposed | Chunk 2 |
-| 015 | Build the agent alongside the apps | Proposed | Chunk 1 |
+| 015 | Build the agent alongside the apps | Accepted | Chunk 1 |
 | 016 | The project owner builds the agent, Claude writes the Swift and Kotlin | Accepted | Now |
 | 017 | Apple Silicon only, macOS 14 or later | Accepted | Chunk 1 |
 | 018 | Android 12 or later | Accepted | Chunk 2 |
@@ -38,6 +38,10 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 021 | Both devices act as servers | Accepted | Chunk 0 |
 | 022 | Apache 2.0 license | Accepted | Chunk 0 |
 | 023 | The plan format | Accepted | Chunk 0 |
+| 024 | Pair by QR code and matching codes | Accepted | Chunk 1 |
+| 025 | Both devices prove who they are with mutual TLS | Accepted | Chunk 1 |
+| 026 | One phone per Mac in version 1 | Accepted | Chunk 1 |
+| 027 | The user chooses local or cloud, with no default | Accepted | Chunk 1 |
 
 ---
 
@@ -89,7 +93,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** There is no real phone to test against in chunk 1. `scripts/fake_phone.py` speaks the same protocol and stands in for it.
 
 ## 006: Native apps, Swift on Mac and Kotlin on Android
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **Why:** The notch panel, share sheet, background service and permissions are all platform features. Native code also gives the feel we want.
 
@@ -109,7 +113,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** The Mac cannot reach a phone that is not connected. Files wait on the Mac until it returns.
 
 ## 008: Pair by QR code and pin keys
-**Status:** Proposed
+**Status:** Replaced by 024 on 2026-12-26
 
 **Why:** Scanning proves the phone is physically at the Mac. Pinning means another device on the same Wi-Fi cannot pretend to be either side.
 
@@ -127,7 +131,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** Two paths to secure. Both use the same TLS identity and port.
 
 ## 010: Run the agent as a separate Python process
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **Why:** Agent frameworks and evaluation tools are strongest in Python, and a crash in the agent cannot break sharing.
 
@@ -147,7 +151,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Revisit if:** The graph stays a straight line and the framework adds more code than it saves.
 
 ## 012: Offer both a local and a cloud model
-**Status:** Accepted, 2026-12-26
+**Status:** Accepted, 2026-12-26. The default is replaced by 027
 
 **Why:** Users should choose. Local is private, free to run and works offline. Cloud is stronger and suits Macs with less memory.
 
@@ -160,7 +164,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** Two kinds of model to test for every job.
 
 ## 013: The model proposes, code decides, the user approves
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **Why:** A file can contain text written to trick the model. If the model can only suggest known tools with checked arguments, a trick has very little to work with.
 
@@ -178,7 +182,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Instead:** A "send clipboard" button on Android.
 
 ## 015: Build the agent alongside the apps
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **Why:** The agent and the apps have different owners (see 016), so neither should wait. The agent starts as a command that works on a folder of files and needs no app or phone. It moves behind Core's socket in chunk 3.
 
@@ -303,15 +307,72 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 
 **Revisit if:** Tests show that plans are often wrong because the planner could not see the contents.
 
+## 024: Pair by QR code and matching codes
+**Status:** Accepted, 2026-12-26. Replaces 008
+
+**What:**
+1. The Mac shows a QR code with its address, its key fingerprint and a one-time secret that expires
+2. The phone scans it, connects, and checks that the Mac's fingerprint matches. It then sends its own public key with the secret
+3. Both screens show the same six-digit code, worked out with a standard hash from both keys and the secret
+4. The person compares them and clicks **They match** on the Mac. Only then does each device save the other's key
+
+**Why:** The QR code proves the Mac to the phone, and never crosses the network. The matching code proves the phone to the Mac. Someone who photographs the QR code and scans it first still cannot pair, because the real phone shows an error instead of a code.
+
+**Rules this depends on:**
+- The phone shows a code only after the Mac has accepted its secret
+- The Mac handles one pairing attempt at a time, and a secret works once
+
+**Other options:** The QR code alone, as in 008. A short code typed on the phone, using a protocol such as SPAKE2. An NFC tap, which Macs do not support.
+
+**Cost:** One more step when pairing. It protects only people who really compare the codes. Reinstalling either app still means pairing again.
+
+**Revisit if:** Testers click **They match** without looking. Typing the code would then be safer.
+
+## 025: Both devices prove who they are with mutual TLS
+**Status:** Accepted, 2026-12-26
+
+**What:** On every connection after pairing, in either direction, each device shows its certificate and the other checks it against the saved key. Unknown keys are refused. If both devices connect at once, the phone's connection is kept. If one device connects twice, its newest connection is kept.
+
+**Why:** With two servers (021), the phone signing a random value from the Mac covers only one direction. Mutual TLS is one standard check for both, and we write no security protocol of our own. The connection rule gives both sides the same answer without talking first.
+
+**Other options:** Signed random values in both directions. Comparing fingerprints to choose the connection, which works but is harder to follow in logs.
+
+**Cost:** Certificate setup is fiddly, especially for a server on Android. Prove it works on both platforms before building on it.
+
+## 026: One phone per Mac in version 1
+**Status:** Accepted, 2026-12-26
+
+**What:** Pairing a new phone replaces the old one, after a warning. Phones are stored in a way that allows more later.
+
+**Why:** "Send to phone" never has to ask which phone.
+
+**Other options:** Several phones from the start.
+
+**Cost:** People with two phones must choose one.
+
+**Revisit if:** Users ask for a second phone after release.
+
+## 027: The user chooses local or cloud, with no default
+**Status:** Accepted, 2026-12-26. Replaces the default in 012
+
+**What:** The app asks the user to choose a local or a cloud model before the first job. No job runs until they choose. They can switch at any time.
+
+**Why:** The two differ in privacy, cost and quality, and only the user can weigh those. The choice screen is also the place to say that a cloud model receives the instruction and file names before approval (see 023).
+
+**Other options:** Local by default, as 012 proposed.
+
+**Cost:** One more step before the first job, so the choice must be explained in a sentence or two. Sharing files needs no model and must work without choosing.
+
+**Revisit if:** New users get stuck on the choice.
+
 ---
 
 ## Still open
 
 | Question | Needed by |
 | --- | --- |
-| With two servers, how pairing pins the phone's certificate, and which side keeps the connection when both connect at once (see 008 and 021) | Chunk 1 |
 | Whether `append_csv` writes a new file with the old and new rows. The safety rules forbid changing an original, so editing the user's spreadsheet in place is not allowed | Chunk 2 |
-| Which local model and which cloud provider to start with | Chunk 1 |
+| Which local model and which cloud provider to build and test with first | Chunk 1 |
 
 ## Template
 

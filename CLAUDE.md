@@ -16,7 +16,7 @@ Example: share three whiteboard photos from the phone, type "make notes", approv
 ## Version 1
 
 In:
-- Pair once with a QR code
+- Pair once with a QR code and a matching code on both screens
 - Send files both ways: notch drop on the Mac, share sheet on Android
 - Attach an instruction to anything sent
 - Three jobs: photos to a notes PDF, receipts to a spreadsheet, convert or shrink a file
@@ -63,6 +63,7 @@ Do not use newer system features without a fallback. Test on the oldest supporte
 
 ## Models
 
+- The user chooses local or cloud before the first job, and can switch at any time. There is no default
 - Both kinds sit behind one interface, so the rest of the agent never knows which is running
 - Cloud uses the user's own API key, stored in the Keychain
 - Every agent test runs against both, and results are reported separately
@@ -72,8 +73,11 @@ Do not use newer system features without a fallback. Test on the oldest supporte
 
 Pairing:
 1. The Mac shows a QR code with its address, its certificate fingerprint and a one-time secret that expires.
-2. The phone scans it, pins the fingerprint, and sends its public key with the secret.
-3. On every later connection the phone proves who it is by signing a random value from the Mac. Unknown keys are refused.
+2. The phone scans it, checks the fingerprint, and sends its public key with the secret.
+3. Both screens show the same six-digit code. The person confirms on the Mac that they match, and only then are the keys saved.
+4. On every later connection, in either direction, both devices check each other's saved key with mutual TLS. Unknown keys are refused.
+
+One phone per Mac in version 1. If both devices connect at once, keep the phone's connection. If one connects twice, keep its newest.
 
 After pairing, the devices find each other with Bonjour. A WebSocket carries messages. HTTPS carries file bytes, with resume and a SHA-256 check.
 
