@@ -37,6 +37,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 020 | Use Pydantic AI with our own job runner | Accepted | Chunk 1 |
 | 021 | Both devices act as servers | Accepted | Chunk 0 |
 | 022 | Apache 2.0 license | Accepted | Chunk 0 |
+| 023 | The plan format | Accepted | Chunk 0 |
 
 ---
 
@@ -274,6 +275,34 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 
 **Cost:** Someone can ship a closed version. Changing the license later needs every contributor to agree.
 
+## 023: The plan format
+**Status:** Accepted, 2026-12-26
+
+**What:** A plan is a list of steps. Each step has an ID, one tool, the inputs it reads and that tool's own settings. The last step's files are what gets sent back.
+
+```json
+{"steps": [
+  {"id": "s1", "tool": "ocr_image",   "inputs": ["file_01", "file_02", "file_03"], "args": {}},
+  {"id": "s2", "tool": "write_notes", "inputs": ["s1"], "args": {}},
+  {"id": "s3", "tool": "make_pdf",    "inputs": ["s2"], "args": {"name": "notes.pdf"}}
+]}
+```
+
+**Choices and why:**
+1. **Steps connect by ID.** `inputs` holds only file IDs and the IDs of earlier steps. The model never writes a path, and one validator can check every tool: the ID exists, comes earlier, and holds the right kind of data (files, text or rows)
+2. **Code writes the approval text** from the steps. If the model wrote it, the text could differ from what runs
+3. **Writing the notes is its own tool, `write_notes`.** It calls the model with no tools and returns only text. A trick hidden in a photo can spoil the notes but cannot add a step
+4. **The planner sees the instruction and each file's name, type and size, never the contents.** Untrusted contents cannot shape the plan
+5. **The planner can answer `{"cannot_do": "reason"}` instead of a plan.** Without that, a request we have no tool for pushes it to invent a plan that looks valid
+
+**Other options:** Connect steps by file name, let the model describe its own plan, write notes inside `make_pdf`, or read the files before planning.
+
+**Cost:**
+- The plan cannot adapt to what the files contain, so a surprise in a file shows up as a failed check and a replan
+- With a cloud model, the instruction and file names leave the Mac before approval, because planning itself uses the model. The app must say so when someone switches to cloud
+
+**Revisit if:** Tests show that plans are often wrong because the planner could not see the contents.
+
 ---
 
 ## Still open
@@ -281,6 +310,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | Question | Needed by |
 | --- | --- |
 | With two servers, how pairing pins the phone's certificate, and which side keeps the connection when both connect at once (see 008 and 021) | Chunk 1 |
+| Whether `append_csv` writes a new file with the old and new rows. The safety rules forbid changing an original, so editing the user's spreadsheet in place is not allowed | Chunk 2 |
 | Which local model and which cloud provider to start with | Chunk 1 |
 
 ## Template
