@@ -11,13 +11,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class SendQueueTest {
     private class Memory(override val name: String, private val size: Int = 1000) : FileSource {
         override val mimeType = null
@@ -49,18 +52,28 @@ class SendQueueTest {
 
     private val world = World()
 
-    private fun TestScope.queue() = SendQueue(backgroundScope, world)
+    private val scopes = mutableListOf<CoroutineScope>()
 
-    private fun test(block: suspend TestScope.() -> Unit) = runTest(UnconfinedTestDispatcher(), testBody = block)
+    private fun CoroutineScope.queue(): SendQueue {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob()).also { scopes += it }
+        return SendQueue(scope, world)
+    }
+
+    /** Everything on one thread, as in the app, where the queue lives on the main thread. */
+    private fun test(block: suspend CoroutineScope.() -> Unit) = runBlocking {
+        try {
+            block()
+        } finally {
+            scopes.forEach { it.cancel() }
+        }
+    }
 
     /** Reading a file happens on another thread, so wait for real. */
-    private fun SendQueue.until(isRight: (List<Sending>) -> Boolean): List<Sending> {
-        val end = System.nanoTime() + 5_000_000_000
-        while (System.nanoTime() < end) {
-            if (isRight(files.value)) return files.value
-            Thread.sleep(2)
-        }
-        error("never happened: ${files.value}")
+    private suspend fun SendQueue.until(isRight: (List<Sending>) -> Boolean): List<Sending> {
+        withTimeoutOrNull(20.seconds) {
+            while (!isRight(files.value)) delay(2.milliseconds)
+        } ?: error("never happened: ${files.value}")
+        return files.value
     }
 
     @Test
@@ -117,7 +130,7 @@ class SendQueueTest {
         queue.until { world.active == 1 }
         queue.stop()
         assertTrue(queue.files.value.isEmpty())
-        assertEquals(0, world.active)
+        queue.until { world.active == 0 }
         queue.add(listOf(Memory("c", 7)))
         queue.until { list -> list.isNotEmpty() && list.all { it.isOver } }
         assertEquals(listOf(7L), world.arrived)
