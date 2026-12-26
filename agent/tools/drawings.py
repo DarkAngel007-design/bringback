@@ -24,6 +24,12 @@ def _belongs(line: str) -> bool:
     return line == "+" or bool(_UPRIGHT.fullmatch(line) or _FORMULA.fullmatch(line))
 
 
+def is_formula(text: str) -> bool:
+    """Whether this is a chemical formula, in which one wrong letter makes another substance."""
+    plain = text.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉⁺⁻", "0123456789+-")).strip(" -")
+    return bool(_FORMULA.fullmatch(plain) or _BONDED.search(plain))
+
+
 def _has_bond(line: str) -> bool:
     return bool(_UPRIGHT.fullmatch(line) or _BONDED.search(line))
 

@@ -8,9 +8,10 @@ from pathlib import Path
 from pydantic_ai.models import Model
 
 from agent.files import JobFile
-from agent.planner.plan import MakePdf, OcrImage, Plan, WriteNotes
+from agent.planner.plan import CopyPage, MakePdf, OcrImage, Plan, WriteNotes
+from agent.tools.copy_page import read_pages
 from agent.tools.helper import ToolError
-from agent.tools.make_pdf import make_pdf
+from agent.tools.make_pdf import make_copy, make_pdf
 from agent.tools.read_photos import read_photos
 from agent.tools.write_notes import write_notes
 
@@ -50,6 +51,16 @@ async def _ocr_image(step: OcrImage, given: Result, job: Job) -> Result:
     return Result(texts=tuple(texts), photos=tuple(photos))
 
 
+async def _copy_page(step: CopyPage, given: Result, job: Job) -> Result:
+    pages, remarks = await read_pages(given.files, job.model)
+    job.remarks += remarks
+    if not pages:
+        raise ToolError("None of the photos could be opened.")
+    file = _new_file(job, step.id, step.args.name)
+    await asyncio.to_thread(make_copy, pages, file)
+    return Result(files=(file,))
+
+
 async def _write_notes(step: WriteNotes, given: Result, job: Job) -> Result:
     return Result(texts=(await write_notes(given.texts, job.model),), photos=given.photos)
 
@@ -65,6 +76,7 @@ type Run = Callable[..., Awaitable[Result]]
 # The tools that exist. The planner is told about these and no others.
 RUN: dict[str, Run] = {
     "ocr_image": _ocr_image,
+    "copy_page": _copy_page,
     "write_notes": _write_notes,
     "make_pdf": _make_pdf,
 }

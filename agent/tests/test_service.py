@@ -19,7 +19,8 @@ EXAMPLES = json.loads((REPOSITORY / "protocol/examples/agent.json").read_text(en
 PLAN = {
     "steps": [
         {"id": "s1", "tool": "ocr_image", "inputs": ["file_01"], "args": {}},
-        {"id": "s2", "tool": "make_pdf", "inputs": ["s1"], "args": {"name": "text.pdf"}},
+        {"id": "s2", "tool": "write_notes", "inputs": ["s1"], "args": {}},
+        {"id": "s3", "tool": "make_pdf", "inputs": ["s2"], "args": {"name": "text.pdf"}},
     ]
 }
 
@@ -32,7 +33,11 @@ def photo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     async def read(*_: object) -> list[Reading]:
         return [Reading(photo, "Hello")]
 
+    async def keep(texts: tuple[str, ...], model: object) -> str:
+        return texts[0]
+
     monkeypatch.setattr(runner, "read_photos", read)
+    monkeypatch.setattr(runner, "write_notes", keep)
     monkeypatch.setattr(runner, "make_pdf", lambda text, file, photos: file.write_text(text))
     return photo
 
@@ -77,10 +82,11 @@ def test_plan_comes_back_and_runs_as_it_was(photo: Path) -> None:
     assert planned["type"] == "planned"
     assert planned["sentences"] == [
         "Read the text in “board.jpg”",
+        "Turn the text into clean notes",
         "Make the PDF “text.pdf”, with your photo at the end",
     ]
-    first, second, done = talk(Script(), run_request(photo, planned["plan"]))
-    assert [first["number"], second["number"]] == [0, 1]
+    *steps, done = talk(Script(), run_request(photo, planned["plan"]))
+    assert [step["number"] for step in steps] == [0, 1, 2]
     assert Path(done["files"][0]).read_text() == "Hello"
 
 
@@ -90,7 +96,7 @@ def test_what_cannot_be_done_is_said(photo: Path) -> None:
 
 
 def test_plan_that_does_not_fit_the_files_is_refused(photo: Path) -> None:
-    steps = [{**PLAN["steps"][0], "inputs": ["file_02"]}, PLAN["steps"][1]]
+    steps = [{**PLAN["steps"][0], "inputs": ["file_02"]}, *PLAN["steps"][1:]]
     (answer,) = talk(Script(), run_request(photo, {"steps": steps}))
     assert answer["type"] == "failed"
     assert not (photo.parent / "job").exists()

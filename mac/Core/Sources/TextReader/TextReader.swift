@@ -10,14 +10,17 @@ public struct TextLine: Codable, Equatable, Sendable {
     public let confidence: Double
     /// Position and size as parts of the photo, from 0 to 1, counted from the top left.
     public let box: CGRect
+    /// How far the line sinks from its left end to its right end, as a part of the photo's height.
+    public let slant: Double
 
-    public init(text: String, confidence: Double, box: CGRect) {
+    public init(text: String, confidence: Double, box: CGRect, slant: Double = 0) {
         self.text = text
         self.confidence = confidence
         self.box = box
+        self.slant = slant
     }
 
-    private enum CodingKeys: String, CodingKey { case text, confidence, box }
+    private enum CodingKeys: String, CodingKey { case text, confidence, box, slant }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -28,6 +31,7 @@ public struct TextLine: Codable, Equatable, Sendable {
             throw DecodingError.dataCorruptedError(forKey: .box, in: values, debugDescription: "A box has four numbers")
         }
         self.box = CGRect(x: box[0], y: box[1], width: box[2], height: box[3])
+        slant = try values.decodeIfPresent(Double.self, forKey: .slant) ?? 0
     }
 
     /// The box is written as [x, y, width, height].
@@ -37,6 +41,7 @@ public struct TextLine: Codable, Equatable, Sendable {
         try values.encode((confidence * 1000).rounded() / 1000, forKey: .confidence)
         let numbers = [box.minX, box.minY, box.width, box.height].map { (Double($0) * 10_000).rounded() / 10_000 }
         try values.encode(numbers, forKey: .box)
+        try values.encode((slant * 10_000).rounded() / 10_000, forKey: .slant)
     }
 }
 
@@ -126,7 +131,10 @@ public enum TextReader {
             // Vision counts from the bottom left.
             let box = found.boundingBox
             let fromTop = CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
-            return TextLine(text: best.string, confidence: Double(best.confidence), box: fromTop)
+            return TextLine(
+                text: best.string, confidence: Double(best.confidence), box: fromTop,
+                slant: Double(found.topLeft.y - found.topRight.y)
+            )
         }
         return (lines, slope)
     }

@@ -41,6 +41,7 @@ class Line(Strict):
     text: str
     confidence: float = Field(ge=0, le=1)
     box: tuple[Part, Part, Part, Part]  # left, top, width, height, as parts of the photo
+    slant: float = Field(default=0, ge=-1, le=1)  # how far the line sinks towards its right end
 
 
 class PhotoText(Strict):

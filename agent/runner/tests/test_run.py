@@ -10,6 +10,7 @@ from agent.planner.plan import Plan
 from agent.runner import run as runner
 from agent.runner.run import Job, run
 from agent.tests.scripted import Script
+from agent.tools.copy_page import Page
 from agent.tools.helper import ToolError
 from agent.tools.read_photos import Reading
 
@@ -121,3 +122,24 @@ def test_nothing_is_written_outside_the_job_folder(job: Job, name: str) -> None:
     """The plan refuses such names already. This is the second lock on the same door."""
     with pytest.raises(ToolError, match="outside"):
         runner._new_file(job, "s1", name)
+
+
+def test_copied_page_goes_into_a_pdf(
+    job: Job, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def read(photos: tuple[Path, ...], model: Model) -> tuple[list[Page], list[str]]:
+        return [Page(photo.name.encode()) for photo in photos], ["b.jpg: Check it."]
+
+    monkeypatch.setattr(runner, "read_pages", read)
+    monkeypatch.setattr(
+        runner, "make_copy", lambda pages, file: file.write_bytes(pages[0].jpeg + pages[1].jpeg)
+    )
+    step = {
+        "id": "s1",
+        "tool": "copy_page",
+        "inputs": ["file_01", "file_02"],
+        "args": {"name": "copy.pdf"},
+    }
+    (made,) = asyncio.run(run(Plan.model_validate({"steps": [step]}), job))
+    assert made.read_bytes() == b"a.jpgb.jpg"
+    assert job.remarks == ["b.jpg: Check it."]

@@ -61,6 +61,22 @@ def test_senseless_plan_is_sent_back_with_the_reason() -> None:
     assert "does not make a file" in script.complaint
 
 
+def test_a_pdf_that_would_lose_the_layout_is_sent_back() -> None:
+    """The model likes to read a page and print the bare words, without its drawings."""
+    bare = {
+        "steps": [
+            step("s1", "ocr_image", ["file_01"]),
+            step("s2", "make_pdf", ["s1"], name="a.pdf"),
+        ]
+    }
+    copy = {"steps": [step("s1", "copy_page", ["file_01"], name="a.pdf")]}
+    script = Script(bare, copy)
+    answer = asyncio.run(make_plan("type it", [file(1)], (*TOOLS, "copy_page"), script.model))
+    assert isinstance(answer, Plan)
+    assert [step.tool for step in answer.steps] == ["copy_page"]
+    assert "copy_page" in script.complaint
+
+
 def test_only_photos_can_be_read() -> None:
     script = Script(NOTES, {"cannot_do": "This is a video."})
     answer = plan(script, file(1, "film.mp4", "video/mp4"))
@@ -122,6 +138,7 @@ def test_every_tool_has_a_description() -> None:
         step("s4", "make_excel", ["s2"], name="a.xlsx"),
         step("s5", "make_word", ["s1"], name="a.docx"),
         step("s6", "convert_file", every[:2], to="png", max_mb=1.5),
+        step("s7", "copy_page", every[:1], name="b.pdf"),
     ) == [
         "Read the text in 4 photos",
         "Find date, total in the text",
@@ -129,6 +146,7 @@ def test_every_tool_has_a_description() -> None:
         "Make the Excel file “a.xlsx”",
         "Make the Word document “a.docx”",
         "Convert “a.jpg”, “b.jpg” to PNG and to at most 1.5 MB, as a copy",
+        "Copy “a.jpg” as it looks into the PDF “b.pdf”, with typed words",
     ]
 
 

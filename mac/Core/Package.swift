@@ -36,7 +36,8 @@ let package = Package(
         .executableTarget(name: "read-text", dependencies: ["TextReader"]),
         .executableTarget(name: "photo-for-model", dependencies: ["TextReader"]),
         // Lays out a document as a PDF, for the agent. It runs as a program of its own.
-        .target(name: "DocumentWriter"),
+        // Always optimised, because looking at every pixel is far too slow otherwise.
+        .target(name: "DocumentWriter", swiftSettings: [.unsafeFlags(["-O"])]),
         .executableTarget(name: "write-pdf", dependencies: ["DocumentWriter"]),
         // A development tool that lets the Python fake phone talk to Core. It is not shipped.
         .executableTarget(name: "link-check", dependencies: ["Core", "AppModel"]),

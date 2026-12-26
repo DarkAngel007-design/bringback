@@ -96,6 +96,7 @@ private struct AskView: View {
             HStack {
                 Button("Cancel") { jobs.cancel() }
                 Spacer()
+                Button("Copy Page") { jobs.submit("copy the page as it is") }
                 Button("Make Notes") { jobs.submit("make notes") }
                 Button("Ask") { jobs.submit(wish) }
                     .buttonStyle(.borderedProminent)

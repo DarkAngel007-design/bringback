@@ -56,6 +56,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 039 | The model reads photos itself | Proposed | Chunk 1 |
 | 040 | Our own Ollama entry, with more room | Proposed | Chunk 1 |
 | 041 | The photos go into the PDF, after the text | Accepted | Chunk 1 |
+| 042 | A page can be copied as it looks | Proposed | Chunk 1 |
 
 ---
 
@@ -617,6 +618,30 @@ Also possible: change Ollama's setting for every model, which is not ours to do.
 **Other options:** Cut out only the drawings, which failed because the model cannot place them precisely. Let the person or the model choose each time, which is one more question for little gain. That can still be added.
 
 **Cost:** A larger file, about 0.7 MB for a page of handwriting. Someone who passes the notes on also passes on the photos.
+
+## 042: A page can be copied as it looks
+**Status:** Proposed
+
+**What:** A new tool, `copy_page`, makes a PDF that looks like the page: typed words where the handwriting stood, and drawings, arrows and structures as clean ink in their places. The paper is taken away and printed lines are faded. The photo follows on the next page (041).
+
+There are now two ways to turn pages into a PDF, and code refuses a third that would print the bare words:
+- "Make notes" rewrites the text as short notes
+- Typed, copied, digitised, extracted or "as it is" copies the page
+
+**What is typed:** Only a line that both readers found in the same place, the model for the words and Apple's recognition for the place. A line stays as ink if
+- one word of it is in doubt, or the two readers contradict each other on a number
+- it is a chemical formula. The model once wrote HO-C-H for H-C-OH, which is another molecule
+- typed words would land on ink that stays, such as an arrow
+
+**Why:** The owner's notes are maps, with rings, chains and arrows between the words. A list of the words loses what belongs together. With these rules a mistake usually leaves handwriting where typing was possible, and not wrong words.
+
+**Other options:** Only a clean scan with invisible text behind it, which is the simplest, but nothing is typed. Draw the structures again as real chemistry, which this model cannot do reliably.
+
+**Cost:**
+- About 20 seconds for a page, because the model also has to say where each line stands
+- On the owner's page, about half of the lines were typed and the rest stayed as ink
+- Photos that show more than a page, such as a sheet on a wooden table, come out untidy
+- "Just the plain text" is not possible at the moment. Typed words can be selected in the PDF
 
 ---
 

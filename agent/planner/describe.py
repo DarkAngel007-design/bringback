@@ -11,6 +11,7 @@ from agent.files import JobFile
 from agent.planner.plan import (
     AppendCsv,
     ConvertFile,
+    CopyPage,
     ExtractFields,
     MakeExcel,
     MakePdf,
@@ -43,6 +44,9 @@ def _describe(step: Step, names: Sequence[str], photos: str) -> str:
     match step:
         case OcrImage():
             return f"Read the text in {_these(names, 'photo')}"
+        case CopyPage():
+            which = _these(names, "photo")
+            return f"Copy {which} as it looks into the PDF “{step.args.name}”, with typed words"
         case WriteNotes():
             return "Turn the text into clean notes"
         case MakePdf():

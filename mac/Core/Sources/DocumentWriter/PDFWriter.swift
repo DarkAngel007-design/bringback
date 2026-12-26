@@ -21,20 +21,24 @@ public struct Document: Decodable, Equatable, Sendable {
     public let blocks: [Block]
     /// Pictures that each get a page of their own after the text. In JSON they are written as Base64.
     public let photos: [Data]
+    /// Handwritten pages that are copied as they look. They come first.
+    public let copies: [PageCopy]
 
-    public init(title: String, blocks: [Block], photos: [Data] = []) {
+    public init(title: String, blocks: [Block], photos: [Data] = [], copies: [PageCopy] = []) {
         self.title = title
         self.blocks = blocks
         self.photos = photos
+        self.copies = copies
     }
 
-    private enum CodingKeys: String, CodingKey { case title, blocks, photos }
+    private enum CodingKeys: String, CodingKey { case title, blocks, photos, copies }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         title = try values.decode(String.self, forKey: .title)
         blocks = try values.decode([Block].self, forKey: .blocks)
         photos = try values.decodeIfPresent([Data].self, forKey: .photos) ?? []
+        copies = try values.decodeIfPresent([PageCopy].self, forKey: .copies) ?? []
     }
 }
 
@@ -66,34 +70,24 @@ public enum PDFWriter {
               let context = CGContext(consumer: consumer, mediaBox: &page, info)
         else { throw PDFWriterError.cannotWrite }
 
-        let text = layOut(document)
-        let setter = CTFramesetterCreateWithAttributedString(text)
-        let body = page.insetBy(dx: margin, dy: margin)
-        var start = 0
         var pages = 0
-        repeat {
+        // Smaller margins than text has, because every bit of size helps to read handwriting.
+        let wide = CGRect(x: 36, y: footer + 18, width: paper.width - 72, height: paper.height - footer - 18 - 40)
+        for copy in document.copies {
             context.beginPDFPage(nil)
-            let rest = CFRange(location: start, length: 0)
-            let frame = CTFramesetterCreateFrame(setter, rest, CGPath(rect: body, transform: nil), nil)
-            CTFrameDraw(frame, context)
             pages += 1
+            try draw(copy, in: context, body: wide)
             draw(pageNumber: pages, in: context, paper: paper)
             context.endPDFPage()
-            let shown = CTFrameGetVisibleStringRange(frame).length
-            // One word too large for a page would otherwise go on for ever.
-            guard shown > 0 else { throw PDFWriterError.cannotWrite }
-            start += shown
-        } while start < text.length
+        }
+        if document.copies.isEmpty || !document.blocks.isEmpty {
+            pages = try drawText(of: document, in: context, page: page, after: pages)
+        }
         for (number, photo) in document.photos.enumerated() {
-            guard let source = CGImageSourceCreateWithData(photo as CFData, nil),
-                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-            else { throw PDFWriterError.brokenPhoto }
+            guard let image = image(from: photo) else { throw PDFWriterError.brokenPhoto }
             context.beginPDFPage(nil)
             pages += 1
-            // Smaller margins than the text has, because every bit of size helps to read handwriting.
-            draw(image, in: context, body: CGRect(
-                x: 36, y: footer + 18, width: paper.width - 72, height: paper.height - footer - 18 - 40
-            ))
+            draw(image, in: context, body: wide)
             let label = document.photos.count == 1 ? "Photo" : "Photo \(number + 1) of \(document.photos.count)"
             drawSmall(label, at: paper.height - 28, in: context, paper: paper)
             draw(pageNumber: pages, in: context, paper: paper)
@@ -108,6 +102,35 @@ public enum PDFWriter {
         } catch {
             throw PDFWriterError.cannotWrite
         }
+        return pages
+    }
+
+    static func image(from data: Data) -> CGImage? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+    }
+
+    /// Writes the title and all blocks, and returns the number of the last page.
+    private static func drawText(
+        of document: Document, in context: CGContext, page: CGRect, after earlier: Int
+    ) throws -> Int {
+        let text = layOut(document)
+        let setter = CTFramesetterCreateWithAttributedString(text)
+        let body = page.insetBy(dx: margin, dy: margin)
+        var start = 0
+        var pages = earlier
+        repeat {
+            context.beginPDFPage(nil)
+            let rest = CFRange(location: start, length: 0)
+            let frame = CTFramesetterCreateFrame(setter, rest, CGPath(rect: body, transform: nil), nil)
+            CTFrameDraw(frame, context)
+            pages += 1
+            draw(pageNumber: pages, in: context, paper: page.size)
+            context.endPDFPage()
+            let shown = CTFrameGetVisibleStringRange(frame).length
+            // One word too large for a page would otherwise go on for ever.
+            guard shown > 0 else { throw PDFWriterError.cannotWrite }
+            start += shown
+        } while start < text.length
         return pages
     }
 
@@ -150,14 +173,17 @@ public enum PDFWriter {
         ]))
     }
 
-    /// As large as it fits, in the middle, and never stretched.
-    private static func draw(_ image: CGImage, in context: CGContext, body: CGRect) {
+    /// As large as it fits, in the middle, and never stretched. Returns where it is.
+    @discardableResult
+    static func draw(_ image: CGImage, in context: CGContext, body: CGRect) -> CGRect {
         let scale = min(body.width / CGFloat(image.width), body.height / CGFloat(image.height))
         let size = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
         context.interpolationQuality = .high
-        context.draw(image, in: CGRect(
+        let frame = CGRect(
             x: body.midX - size.width / 2, y: body.midY - size.height / 2, width: size.width, height: size.height
-        ))
+        )
+        context.draw(image, in: frame)
+        return frame
     }
 
     private static func draw(pageNumber: Int, in context: CGContext, paper: CGSize) {
