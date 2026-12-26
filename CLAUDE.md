@@ -66,7 +66,8 @@ Do not use newer system features without a fallback. Test on the oldest supporte
 - The user chooses local or cloud before the first job, and can switch at any time. There is no default
 - Both kinds sit behind one interface, so the rest of the agent never knows which is running
 - Cloud uses the user's own API key, stored in the Keychain
-- Every agent test runs against both, and results are reported separately
+- Build and test with `qwen3.5:9b` for now. Claude Opus 5.6 joins in the final stages (028). Nothing before that may need a cloud API key
+- Once both are set up, every agent test runs against both, and results are reported separately
 - Macs with little memory get a smaller local model, or a clear suggestion to use the cloud
 
 ## Protocol

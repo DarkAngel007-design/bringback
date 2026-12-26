@@ -42,6 +42,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 025 | Both devices prove who they are with mutual TLS | Accepted | Chunk 1 |
 | 026 | One phone per Mac in version 1 | Accepted | Chunk 1 |
 | 027 | The user chooses local or cloud, with no default | Accepted | Chunk 1 |
+| 028 | Build with Qwen 3.5 9B first, add Claude Opus 5.6 later | Accepted | Chunk 1 |
 
 ---
 
@@ -365,6 +366,19 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 
 **Revisit if:** New users get stuck on the choice.
 
+## 028: Build with Qwen 3.5 9B first, add Claude Opus 5.6 later
+**Status:** Accepted, 2026-12-26
+
+**What:** The agent is built and tested with `qwen3.5:9b` through Ollama. Claude Opus 5.6 (`claude-opus-5-6`) is the first cloud model, added in the final stages. This is about development only. The released app still offers both, as in 027.
+
+**Why:** Qwen is free to run, so testing costs nothing. It is a 6.6 GB download, which leaves room for Xcode on a 24 GB Mac and should suit users with 16 GB. It supports tools and images, and its license is Apache 2.0. A strong cloud model later shows how much quality the small one gives up.
+
+**Other options:** The larger models already installed, at 18 to 27 GB, are too big to run comfortably beside Xcode. Claude Sonnet 5.6 costs half as much as Opus. OpenAI and Google were not compared.
+
+**Cost:** Until the cloud model is added, that path is untested with a real model, and the comparison in chunk 4 has to wait for it. Keep both behind one interface from the start, and test the cloud path with a scripted model.
+
+**Revisit if:** Qwen cannot reliably write valid plans or usable notes.
+
 ---
 
 ## Still open
@@ -372,7 +386,6 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | Question | Needed by |
 | --- | --- |
 | Whether `append_csv` writes a new file with the old and new rows. The safety rules forbid changing an original, so editing the user's spreadsheet in place is not allowed | Chunk 2 |
-| Which local model and which cloud provider to build and test with first | Chunk 1 |
 
 ## Template
 
