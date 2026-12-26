@@ -4,7 +4,7 @@ You send it, it brings back the result.
 
 Bringback makes a Mac and an Android phone act as one device, with an agent on the Mac that does work on whatever you send. Share three whiteboard photos from the phone, type "make notes", approve the plan, and get a clean PDF back on the phone.
 
-**Status:** early. There is no app to install yet. So far there is the message protocol that all three parts will share, and the code that pairs a phone with the Mac and connects them securely.
+**Status:** early. There is no app to install yet. So far there is the message protocol that all three parts will share, and a Mac menu bar app that can pair with a phone. The phone app does not exist yet, so a script stands in for it.
 
 ## Try what exists
 
@@ -15,6 +15,20 @@ uv run pytest
 ```
 
 This checks every example message in [`protocol/`](protocol/README.md) against its schema. It also builds [`mac/Core`](mac/Core/README.md) and connects a pretend phone to it, which needs a Mac with Xcode. Without one, run `uv run pytest -m "not mac"`.
+
+### Open the Mac app
+
+You need a Mac with Apple Silicon, macOS 14 or later, and Xcode.
+
+1. Open `mac/Bringback.xcodeproj` in Xcode and press **Run**. A tray icon appears in the menu bar
+2. Click it, then click **Show QR Code**
+3. Click **Copy for the Fake Phone**, then run:
+
+```bash
+uv run python -m scripts.fake_phone
+```
+
+4. The script prints six digits. If the panel shows the same ones, click **They Match**
 
 ## Where things are
 

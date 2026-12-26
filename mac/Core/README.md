@@ -1,8 +1,10 @@
 # Core
 
-The part of the Mac app that talks to the phone. It has no interface, so it can be tested alone.
+Everything in the Mac app that is not drawing, so it can be tested without opening the app.
 
-So far it holds the secure link and pairing:
+`Sources/Core` talks to the phone. `Sources/AppModel` decides what the app shows, and `mac/App` draws it.
+
+So far `Core` holds the secure link and pairing:
 
 | File | What it does |
 | --- | --- |
@@ -17,6 +19,8 @@ So far it holds the secure link and pairing:
 | `PairingMessages.swift` | What the QR code, the phone and the Mac say |
 | `PairedPhones.swift` | Which phone is trusted |
 | `SecretStore.swift` | Saves secrets in the Keychain |
+| `AppModel/PairingModel.swift` | Which pairing screen to show, and what each button does |
+| `AppModel/QRCode.swift` | Draws the QR code |
 
 `link-check` is a development tool that lets `scripts/tests/test_link.py` drive this code.
 

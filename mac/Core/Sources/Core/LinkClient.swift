@@ -1,3 +1,4 @@
+import Foundation
 import NIOCore
 import NIOHTTP1
 import NIOPosix
@@ -26,6 +27,11 @@ public struct LinkClient: Sendable {
 
     /// Sends one GET request. It fails before sending anything if the other side's key is not `expecting`.
     public func get(_ path: String, host: String, port: Int, expecting: Fingerprint) async throws -> LinkResponse {
+        let request = OutgoingRequest(method: .GET, path: path, host: host)
+        return try await send(request, port: port, expecting: expecting)
+    }
+
+    func send(_ request: OutgoingRequest, port: Int, expecting: Fingerprint) async throws -> LinkResponse {
         let response = MultiThreadedEventLoopGroup.singleton.any().makePromise(of: LinkResponse.self)
         do {
             let channel = try await ClientBootstrap(group: response.futureResult.eventLoop)
@@ -36,10 +42,10 @@ public struct LinkClient: Sendable {
                         try pipeline.addHandler(LinkTLS.clientHandler(identity: identity, expecting: expecting))
                         try pipeline.addHTTPClientHandlers()
                         try pipeline.addHandler(IdleStateHandler(allTimeout: .seconds(10)))
-                        try pipeline.addHandler(GetHandler(path: path, host: host, response: response))
+                        try pipeline.addHandler(RequestSender(request: request, response: response))
                     }
                 }
-                .connect(host: host, port: port)
+                .connect(host: request.host, port: port)
                 .get()
             defer { channel.close(promise: nil) }
             return try await response.futureResult.get()
@@ -51,27 +57,34 @@ public struct LinkClient: Sendable {
     }
 }
 
-private final class GetHandler: ChannelInboundHandler {
+struct OutgoingRequest: Sendable {
+    var method: HTTPMethod
+    var path: String
+    var host: String
+    var body = Data()
+}
+
+private final class RequestSender: ChannelInboundHandler {
     typealias InboundIn = HTTPClientResponsePart
     typealias OutboundOut = HTTPClientRequestPart
 
     private static let maxBody = 1_048_576
-    private let path: String
-    private let host: String
+    private let request: OutgoingRequest
     private let response: EventLoopPromise<LinkResponse>
     private var status = 0
     private var body = ByteBuffer()
 
-    init(path: String, host: String, response: EventLoopPromise<LinkResponse>) {
-        self.path = path
-        self.host = host
+    init(request: OutgoingRequest, response: EventLoopPromise<LinkResponse>) {
+        self.request = request
         self.response = response
     }
 
     // The TLS handler queues this and sends it only after the other side's key has been checked.
     func channelActive(context: ChannelHandlerContext) {
-        let head = HTTPRequestHead(version: .http1_1, method: .GET, uri: path, headers: ["host": host])
+        let headers: HTTPHeaders = ["host": request.host, "content-length": String(request.body.count)]
+        let head = HTTPRequestHead(version: .http1_1, method: request.method, uri: request.path, headers: headers)
         context.write(wrapOutboundOut(.head(head)), promise: nil)
+        context.write(wrapOutboundOut(.body(.byteBuffer(ByteBuffer(bytes: request.body)))), promise: nil)
         context.writeAndFlush(wrapOutboundOut(.end(nil)), promise: nil)
     }
 

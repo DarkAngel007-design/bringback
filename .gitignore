@@ -27,3 +27,6 @@ local.properties
 
 # macOS
 .DS_Store
+
+# Personal signing
+mac/Signing.local.xcconfig

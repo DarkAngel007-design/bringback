@@ -1,0 +1,9 @@
+// Signs for this Mac only, which needs no Apple account.
+//
+// With an account, macOS remembers permissions between builds. To use yours, make a file
+// called Signing.local.xcconfig next to this one. Git ignores it. Put this in it:
+//
+//   CODE_SIGN_IDENTITY = Apple Development
+//   DEVELOPMENT_TEAM = your team ID
+CODE_SIGN_IDENTITY = -
+#include? "Signing.local.xcconfig"

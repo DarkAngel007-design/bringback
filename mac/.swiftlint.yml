@@ -1,4 +1,5 @@
 excluded:
+  - build
   - Core/.build
 line_length:
   warning: 120

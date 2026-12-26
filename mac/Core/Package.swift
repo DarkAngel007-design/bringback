@@ -4,7 +4,10 @@ import PackageDescription
 let package = Package(
     name: "Core",
     platforms: [.macOS(.v14)],
-    products: [.library(name: "Core", targets: ["Core"])],
+    products: [
+        .library(name: "Core", targets: ["Core"]),
+        .library(name: "AppModel", targets: ["AppModel"])
+    ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.106.1"),
         .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.39.1"),
@@ -26,8 +29,11 @@ let package = Package(
                 .product(name: "SwiftASN1", package: "swift-asn1")
             ]
         ),
+        // Decides what the app shows. The app itself only draws it.
+        .target(name: "AppModel", dependencies: ["Core"]),
         // A development tool that lets the Python fake phone talk to Core. It is not shipped.
         .executableTarget(name: "link-check", dependencies: ["Core"]),
-        .testTarget(name: "CoreTests", dependencies: ["Core"])
+        .testTarget(name: "CoreTests", dependencies: ["Core"]),
+        .testTarget(name: "AppModelTests", dependencies: ["AppModel", "Core"])
     ]
 )
