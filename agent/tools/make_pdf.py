@@ -6,11 +6,13 @@ The layout is done by a small Swift program, `write-pdf`.
 import base64
 import json
 from collections.abc import Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from agent.tools.copy_page import Page
 from agent.tools.drawings import FENCE
 from agent.tools.helper import ToolError, run_helper
 
@@ -75,8 +77,30 @@ def make_pdf(text: str, file: Path, photos: Sequence[bytes] = ()) -> int:
     if not text.strip():
         raise PdfError("There is nothing to put in the PDF.")
     file = file.resolve()
-    pictures = [base64.b64encode(photo).decode() for photo in photos]
-    document = json.dumps({**as_document(text, file.stem), "photos": pictures}).encode()
+    return _write({**as_document(text, file.stem), "photos": _in_base64(photos)}, file)
+
+
+def make_copy(pages: Sequence[Page], file: Path) -> int:
+    """Write a new PDF that shows these pages as they look, followed by the photos themselves."""
+    photos = _in_base64([page.jpeg for page in pages])
+    copies = [
+        {
+            "photo": photo,
+            "pieces": [asdict(piece) for piece in page.pieces],
+            "keep": page.keep,
+        }
+        for photo, page in zip(photos, pages, strict=True)
+    ]
+    file = file.resolve()
+    return _write({"title": file.stem, "blocks": [], "copies": copies, "photos": photos}, file)
+
+
+def _in_base64(photos: Sequence[bytes]) -> list[str]:
+    return [base64.b64encode(photo).decode() for photo in photos]
+
+
+def _write(content: dict[str, object], file: Path) -> int:
+    document = json.dumps(content).encode()
     answer = run_helper("write-pdf", [str(file)], seconds=SECONDS, send=document)
     try:
         output = Output.model_validate_json(answer)

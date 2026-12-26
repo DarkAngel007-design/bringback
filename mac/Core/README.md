@@ -34,7 +34,7 @@ So far `Core` holds the secure link, pairing and file transfers:
 
 `Sources/TextReader` reads the text in photos with Apple's Vision. The agent runs it as a program of its own, `read-text`, so a photo that breaks it cannot take the app down. Start with `ReadingOrder.swift` for how columns and receipts are told apart. The agent now asks the model to read first (decision 039), and uses this when the model gets stuck. `PictureMaker.swift`, run as `photo-for-model`, prepares the photo for the model.
 
-`Sources/DocumentWriter` lays out a PDF, with the photos on pages of their own at the end, and the agent runs it as `write-pdf`.
+`Sources/DocumentWriter` lays out a PDF, with the photos on pages of their own at the end. `Ink.swift` takes the paper away from a photographed page, and `PageCopy.swift` types words in their places, and the agent runs it as `write-pdf`.
 
 `link-check` is a development tool that lets `scripts/tests/test_link.py` drive this code.
 

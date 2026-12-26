@@ -13,7 +13,8 @@ from agent.tools.read_photos import Reading
 PLAN = {
     "steps": [
         {"id": "s1", "tool": "ocr_image", "inputs": ["file_01"], "args": {}},
-        {"id": "s2", "tool": "make_pdf", "inputs": ["s1"], "args": {"name": "text.pdf"}},
+        {"id": "s2", "tool": "write_notes", "inputs": ["s1"], "args": {}},
+        {"id": "s3", "tool": "make_pdf", "inputs": ["s2"], "args": {"name": "text.pdf"}},
     ]
 }
 
@@ -27,7 +28,11 @@ def photo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     async def read(*_: object) -> list[Reading]:
         return [Reading(photo, "Hello")]
 
+    async def keep(texts: tuple[str, ...], model: object) -> str:
+        return texts[0]
+
     monkeypatch.setattr(runner, "read_photos", read)
+    monkeypatch.setattr(runner, "write_notes", keep)
     monkeypatch.setattr(runner, "make_pdf", lambda text, file, photos: file.write_text(text))
     return photo
 

@@ -87,7 +87,7 @@ class BaseStep(Strict):
 
 
 class OcrImage(BaseStep):
-    """Reads the text in images, word for word. Handwriting too. The result is typed text."""
+    """Reads the words in images, for a later step to work with. Layout and drawings are lost."""
 
     reads = Kind.FILES
     makes = Kind.TEXT
@@ -95,10 +95,22 @@ class OcrImage(BaseStep):
     args: NoArgs
 
 
+class CopyPage(BaseStep):
+    """Copies handwritten or printed pages into one PDF as they look: typed words in their places,
+    with all drawings, arrows and structures. For notes in a typed or typeable format, and for
+    "convert to text", "type this out", "copy", "digitise", "extract" and "as it is".
+    """
+
+    reads = Kind.FILES
+    makes = Kind.FILES
+    tool: Literal["copy_page"]
+    args: PdfArgs
+
+
 class WriteNotes(BaseStep):
     """Rewrites text as new, shorter notes. Only if the person asks to make notes or to sum up.
 
-    Never to type out, digitise, extract or convert text, because it changes the words.
+    Never to type out, copy, digitise, extract or convert, because it changes the words.
     """
 
     reads = Kind.TEXT
@@ -163,6 +175,7 @@ class ConvertFile(BaseStep):
 
 Step = Annotated[
     OcrImage
+    | CopyPage
     | WriteNotes
     | MakePdf
     | MakeWord
