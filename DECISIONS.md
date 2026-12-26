@@ -50,7 +50,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 033 | How a file is offered, resumed and checked | Accepted | Chunk 1 |
 | 034 | How the Mac finds the phone | Accepted | Chunk 1 |
 | 035 | How the phone finds the Mac, and where its files go | Accepted | Chunk 1 |
-| 036 | Notes lose nothing and invent no numbers | Proposed | Chunk 1 |
+| 036 | Notes lose nothing and invent no numbers | Accepted | Chunk 1 |
 
 ---
 
@@ -510,7 +510,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** macOS asks once for access to Downloads. The Mac announces itself all the time while paired, where the phone in 034 is only looked for when needed.
 
 ## 036: Notes lose nothing and invent no numbers
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** Code compares the notes with the text from the photos.
 - A number that is not in the text sends the notes back to the model
