@@ -1,0 +1,270 @@
+# Decisions
+
+Every choice that would be expensive to reverse goes here, with the reason. Read this before changing how something works.
+
+**Status**
+- **Accepted:** agreed, build on it
+- **Proposed:** recommended but not confirmed yet. Challenge it before the chunk that depends on it
+- **Replaced:** no longer true. Keep the entry and link to the new one
+
+**Rules**
+- Never delete or rewrite an old decision. Add a new one that replaces it
+- Add the entry in the same pull request as the code
+
+## Summary
+
+| # | Decision | Status | Needed by |
+| --- | --- | --- | --- |
+| 001 | Build for a Mac paired with an Android phone | Accepted | Now |
+| 002 | Open source on GitHub, not on the Play Store | Accepted | Now |
+| 003 | Build our own app and protocol, not on LocalSend | Accepted | Chunk 0 |
+| 004 | Put an agent at the centre of the product | Accepted | Now |
+| 005 | Build the Mac app first, then Android | Accepted | Chunk 1 |
+| 006 | Native apps: Swift on Mac, Kotlin on Android | Proposed | Chunk 1 |
+| 007 | The phone is always the client | Proposed | Chunk 0 |
+| 008 | Pair by QR code and pin keys | Proposed | Chunk 1 |
+| 009 | WebSocket for messages, HTTPS for files | Proposed | Chunk 0 |
+| 010 | Run the agent as a separate Python process | Proposed | Chunk 1 |
+| 011 | Use LangGraph for the agent | Replaced by 020 | |
+| 012 | Offer both a local and a cloud model | Accepted | Chunk 1 |
+| 013 | The model proposes, code decides, the user approves | Proposed | Chunk 1 |
+| 014 | No automatic clipboard sync from Android in version 1 | Proposed | Chunk 2 |
+| 015 | Build the agent alongside the apps | Proposed | Chunk 1 |
+| 016 | The project owner builds the agent, Claude writes the Swift and Kotlin | Accepted | Now |
+| 017 | Apple Silicon only, macOS 14 or later | Accepted | Chunk 1 |
+| 018 | Android 12 or later | Accepted | Chunk 2 |
+| 019 | Call it Bringback | Accepted | Chunk 1 |
+| 020 | Use Pydantic AI with our own job runner | Accepted | Chunk 1 |
+
+---
+
+## 001: Build for a Mac paired with an Android phone
+**Status:** Accepted, 2026-12-26
+
+**Why:** People with this pair have real friction moving files, and Apple's continuity features do not cover them.
+
+**Other options:** iPhone support, Windows support, or one app for every platform.
+
+**Cost:** A smaller audience. In return, we test two platforms properly instead of five badly.
+
+**Revisit if:** Users on other platforms ask for it after release.
+
+## 002: Open source on GitHub, not on the Play Store
+**Status:** Accepted, 2026-12-26
+
+**Why:** The project is a portfolio piece and a community tool, so the code should be readable.
+
+**Cost:** Installing an APK takes more trust and more steps. Google is extending developer verification to apps installed outside the Play Store in 2027. A free limited account covers 50 devices, and a full account costs $25.
+
+**Revisit if:** More than 50 people want the Android app.
+
+## 003: Build our own app and protocol, not on LocalSend
+**Status:** Accepted, 2026-12-26
+
+**Why:** The experience is the point, and LocalSend's interface is not the bar we want. Our messages also need to carry instructions, plans, approvals and job status.
+
+**Other options:** The LocalSend protocol or the KDE Connect protocol. Both would give us working clients sooner.
+
+**Cost:** We own pairing, encryption, resume and discovery, which is the riskiest code in the project. Use standard TLS and never invent cryptography.
+
+**Revisit if:** Transfers are still unreliable at the end of chunk 2.
+
+## 004: Put an agent at the centre of the product
+**Status:** Accepted, 2026-12-26
+
+**Why:** Quick Share, AirSync and SyncBridge already move files between Android and Mac. Doing work on the file after it arrives is the gap, and it matches the AI engineer roles this project should support.
+
+**Closest rival:** Droppy, a $9.99 Mac app with a free Android app. It has QR pairing, notch sharing, OCR, file conversion and an MCP server. Its site shows no feature that takes a plain instruction, plans the steps and returns a finished file. That, plus being free and open source with published test results, is our difference. Any feature that does not strengthen it can wait.
+
+**Cost:** Agents fail in ways normal code does not, so we need checks, approvals and published tests.
+
+## 005: Build the Mac app first, then Android
+**Status:** Accepted, 2026-12-26
+
+**Why:** The Mac holds the server, the files and the agent. Android is the thinner half.
+
+**Cost:** There is no real phone to test against in chunk 1. `scripts/fake_phone.py` speaks the same protocol and stands in for it.
+
+## 006: Native apps, Swift on Mac and Kotlin on Android
+**Status:** Proposed
+
+**Why:** The notch panel, share sheet, background service and permissions are all platform features. Native code also gives the feel we want.
+
+**Other options:** Flutter or Tauri, with one shared interface codebase.
+
+**Cost:** Two languages and two interfaces. Shared JSON Schemas keep the two sides in step.
+
+**Revisit if:** Keeping two native apps in step slows the project before chunk 2 ends.
+
+## 007: The phone is always the client
+**Status:** Proposed
+
+**Why:** Android restricts background work, so running a server on the phone is fragile. The phone uploads to the Mac and downloads from it over a connection it opened.
+
+**Other options:** Both devices act as servers, as in LocalSend.
+
+**Cost:** The Mac cannot reach a phone that is not connected. Files wait on the Mac until it returns.
+
+## 008: Pair by QR code and pin keys
+**Status:** Proposed
+
+**Why:** Scanning proves the phone is physically at the Mac. Pinning means another device on the same Wi-Fi cannot pretend to be either side.
+
+**Other options:** A six-digit code, or trusting any device on the network.
+
+**Cost:** Reinstalling either app means pairing again.
+
+## 009: WebSocket for messages, HTTPS for files
+**Status:** Proposed
+
+**Why:** Job updates need a live two-way channel. Large files need resume, progress and a hash check, which plain HTTP requests handle well.
+
+**Other options:** Everything over one WebSocket, or gRPC.
+
+**Cost:** Two paths to secure. Both use the same TLS identity and port.
+
+## 010: Run the agent as a separate Python process
+**Status:** Proposed
+
+**Why:** Agent frameworks and evaluation tools are strongest in Python, and a crash in the agent cannot break sharing.
+
+**Other options:** Write the agent in Swift inside the Mac app.
+
+**Cost:** The release has to ship a Python runtime inside the app, which makes it larger and signing harder. Test packaging in chunk 3, not chunk 6.
+
+## 011: Use LangGraph for the agent
+**Status:** Replaced by 020 on 2026-12-26
+
+**Why:** It can pause a job for approval, save its state and resume later.
+
+**Other options:** A hand-written loop, or Pydantic AI.
+
+**Cost:** One more framework to learn. A paused node restarts from its beginning on resume, so approval and execution must be separate nodes.
+
+**Revisit if:** The graph stays a straight line and the framework adds more code than it saves.
+
+## 012: Offer both a local and a cloud model
+**Status:** Accepted, 2026-12-26
+
+**Why:** Users should choose. Local is private, free to run and works offline. Cloud is stronger and suits Macs with less memory.
+
+**Default:** Local, so nothing leaves the Mac until the user chooses otherwise. This part is Proposed.
+
+**Rules:** Never switch to the cloud silently. Always show which model a job will use. Cloud uses the user's own API key, kept in the Keychain.
+
+**Other options:** Local only, or cloud only.
+
+**Cost:** Two kinds of model to test for every job.
+
+## 013: The model proposes, code decides, the user approves
+**Status:** Proposed
+
+**Why:** A file can contain text written to trick the model. If the model can only suggest known tools with checked arguments, a trick has very little to work with.
+
+**Other options:** Let the model run commands freely.
+
+**Cost:** One extra tap per job, and new abilities need new tools.
+
+**Revisit if:** Tests show some jobs are safe enough to skip approval.
+
+## 014: No automatic clipboard sync from Android in version 1
+**Status:** Proposed
+
+**Why:** Android only lets the focused app or the keyboard read the clipboard. Getting around that needs an Accessibility Service, a very broad permission to ask for.
+
+**Instead:** A "send clipboard" button on Android.
+
+## 015: Build the agent alongside the apps
+**Status:** Proposed
+
+**Why:** The agent and the apps have different owners (see 016), so neither should wait. The agent starts as a command that works on a folder of files and needs no app or phone. It moves behind Core's socket in chunk 3.
+
+**Other option:** Finish sharing first, then start the agent.
+
+**Cost:** The two halves can drift apart. The shared schemas from chunk 0 are the contract, and both sides test against them.
+
+## 016: The project owner builds the agent, Claude writes the Swift and Kotlin
+**Status:** Accepted, 2026-12-26
+
+**Why:** The agent is the owner's strength and the purpose of the project. He has no Swift or Kotlin background and does not want that part.
+
+**Cost:** Nobody on the team can review the app code by reading it. To make up for that:
+- behaviour is covered by automated tests and a hand-run checklist for every change
+- pairing and encryption use standard libraries, and someone experienced reviews that code before release
+- the README says openly which parts were written with AI
+
+**Revisit if:** App bugs start blocking the agent work.
+
+## 017: Apple Silicon only, macOS 14 or later
+**Status:** Accepted, 2026-12-26
+
+**Why:** The first release targets Apple Silicon, which also has the memory design that local models need. macOS 14 is available to every Apple Silicon Mac, so nobody in that group is shut out by hardware.
+
+**Other options:** The latest macOS only, or Intel support as well.
+
+**Cost:** Intel Macs are excluded, and features newer than macOS 14 need a fallback. Macs without a notch get the same panel at the top centre of the screen.
+
+**Revisit if:** Intel users ask for it after the first release.
+
+## 018: Android 12 or later
+**Status:** Accepted, 2026-12-26
+
+**Why:** Starting at Android 15 would leave out many phones still in use.
+
+**Other options:** Android 15 or later, which is simpler to build and test.
+
+**Cost:** Background and permission rules differ between versions 12 and 17, so chunk 2 must be tested on an old and a new version. An emulator covers versions we have no phone for.
+
+**Revisit if:** Supporting an older version blocks a core feature.
+
+## 019: Call it Bringback
+**Status:** Accepted, 2026-12-26
+
+**Why:** It says what makes the product different: you send something, and it brings back the result. On this date the name was free on Homebrew, PyPI and npm.
+
+**Other options:** Sidehand, Harkara and names starting with "Drop". All are already used by similar tools.
+
+**Cost:** Two small unrelated Android projects on GitHub use the name. This was a quick search, not a trademark check.
+
+**Revisit if:** A conflict turns up before chunk 1 fixes the app identifiers. Changing it later means users must reinstall.
+
+## 020: Use Pydantic AI with our own job runner
+**Status:** Accepted, 2026-12-26. Replaces 011
+
+**Why:** Our agent is one typed plan followed by checked steps, not a large graph of agents. Pydantic AI turns model output into typed plans, retries invalid ones and treats local and cloud models the same way. The job runner is ours: a small set of saved states in plain Python that we can test fully and explain line by line.
+
+**Checked:** In a small test with version 2.84.0 and a scripted model, a plan asking for a shell command and a plan reaching outside the job folder were both rejected. The third, valid plan was accepted, saved and restored unchanged.
+
+**Other options:**
+- LangGraph. It is used in production by large companies, so this is about fit, not quality. It earns its place when a workflow has many branches or agents
+- OpenAI Agents SDK. Still below version 1.0
+- Google ADK. Built around Gemini first
+- No framework. We would rewrite typed output, retries and model switching ourselves
+
+**Cost:** We own resume and approval, so they need thorough tests. Pydantic AI releases often, so pin the version and upgrade on purpose.
+
+**Revisit if:** Jobs start to need parallel branches or several cooperating agents.
+
+---
+
+## Still open
+
+| Question | Needed by |
+| --- | --- |
+| License: MIT, Apache 2.0 or GPL | Chunk 0 |
+| Which local model and which cloud provider to start with | Chunk 1 |
+
+## Template
+
+```text
+## 0XX: Title
+**Status:** Proposed
+
+**Why:**
+
+**Other options:**
+
+**Cost:**
+
+**Revisit if:**
+```
