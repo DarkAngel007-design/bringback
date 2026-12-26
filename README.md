@@ -38,10 +38,10 @@ You need a Mac with Xcode, and [Ollama](https://ollama.com) with `qwen3.5:9b`. T
 
 ```bash
 swift build --package-path mac/Core
-uv run python -m agent.notes photo1.jpg photo2.jpg
+uv run python -m agent run photo1.jpg photo2.jpg "make notes"
 ```
 
-This writes `notes.pdf` in the current folder. To see only the text that was read, use `python -m agent.tools.ocr_image`.
+It shows its plan and waits for your yes. Then it writes `notes.pdf` in the current folder. Your photos are never changed. So far it can read photos, write notes and make PDFs, and says so if you ask for anything else.
 
 ## Where things are
 

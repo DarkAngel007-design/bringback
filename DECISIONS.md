@@ -51,6 +51,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 034 | How the Mac finds the phone | Accepted | Chunk 1 |
 | 035 | How the phone finds the Mac, and where its files go | Accepted | Chunk 1 |
 | 036 | Notes lose nothing and invent no numbers | Accepted | Chunk 1 |
+| 037 | The planner sees file names, and thinks before it answers | Proposed | Chunk 1 |
 
 ---
 
@@ -528,13 +529,25 @@ The PDF is laid out by a small Swift program with Apple's text engine.
 
 **Revisit if:** The 50 test jobs in chunk 4 show that the added lines are mostly clutter.
 
+## 037: The planner sees file names, and thinks before it answers
+**Status:** Proposed
+
+**What:** The planner gets each file's name, type and size, as 023 says. Qwen runs with thinking on for plans, and off for notes.
+
+**Why:** An earlier try showed a file name that changed the plan, so hiding names was considered. With Qwen, nine requests were tried both ways. With names hidden, "make notes from the budget photo" used every photo. With names shown and thinking on, names that gave orders were ignored, also three nastier ones at once. Without thinking, a name had worked as an order before.
+
+**Other options:** Hide the names, and show them only at approval.
+
+**Cost:** A plan takes 2 to 16 seconds. A cleverer name may still work one day. Then the approval screen, which shows what will really happen, and the fixed list of tools limit the harm.
+
+**Revisit if:** A file name changes a plan in the 50 test jobs of chunk 4.
+
 ---
 
 ## Still open
 
 | Question | Needed by |
 | --- | --- |
-| Whether the planner should see file names. In a first try with Qwen, a file name containing instructions changed the plan. Approval and the fixed tool list limit the harm, but 023 assumed names were harmless | Chunk 1 |
 | How the receipts job checks amounts. On a dim real receipt, 595.00 was read as 695.00 once and 85.09 as 8509, so the items should be checked against the total | Chunk 2 |
 | Whether `append_csv` writes a new file with the old and new rows. The safety rules forbid changing an original, so editing the user's spreadsheet in place is not allowed | Chunk 2 |
 

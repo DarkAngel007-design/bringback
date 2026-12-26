@@ -5,9 +5,10 @@ from typing import Any
 
 import pytest
 from pydantic_ai.exceptions import ModelAPIError
-from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart, ToolReturnPart
+from pydantic_ai.messages import ModelMessage, ModelResponse
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
+from agent.tests.scripted import Script
 from agent.tools.helper import ToolError
 from agent.tools.write_notes import (
     AS_READ,
@@ -31,25 +32,6 @@ def answer(title: str, *points: str, heading: str = "") -> dict[str, Any]:
 GOOD = answer("Project kickoff", "Budget: 12,500 EUR", "Tom sends the offer")
 
 
-class Script:
-    """Gives these answers one after the other, and remembers what it was asked."""
-
-    def __init__(self, *answers: dict[str, Any]) -> None:
-        self.answers = list(answers)
-        self.asked: list[list[ModelMessage]] = []
-        self.model = FunctionModel(self.respond)
-
-    def respond(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        assert info.function_tools == [], "the model must never get a tool that does anything"
-        self.asked.append(messages)
-        return ModelResponse([ToolCallPart(info.output_tools[0].name, self.answers.pop(0))])
-
-    def complaint(self) -> str:
-        """What the last question said was wrong with the answer before."""
-        parts = self.asked[-1][-1].parts
-        return " ".join(str(part.content) for part in parts if isinstance(part, ToolReturnPart))
-
-
 def write(script: Script, *texts: str) -> str:
     return asyncio.run(write_notes(texts, script.model))
 
@@ -64,13 +46,13 @@ def test_invented_number_is_sent_back() -> None:
     wrong = answer("Project kickoff", "Budget: 13,500 EUR", "Tom sends the offer")
     script = Script(wrong, GOOD)
     assert "12,500" in write(script, TEXT)
-    assert "13" in script.complaint()
+    assert "13" in script.complaint
 
 
 def test_left_out_lines_are_sent_back() -> None:
     script = Script(answer("Project kickoff", "Tom sends the offer"), GOOD)
     assert "12,500" in write(script, TEXT)
-    assert "Budget 12,500 EUR" in script.complaint()
+    assert "Budget 12,500 EUR" in script.complaint
 
 
 def test_a_short_photo_cannot_vanish_beside_a_long_one() -> None:
@@ -78,7 +60,7 @@ def test_a_short_photo_cannot_vanish_beside_a_long_one() -> None:
     without = answer("Agenda", "Topics: money, people, rooms, travel")
     script = Script(without, answer("Agenda", "Topics: money, people, rooms, travel", "Buy milk"))
     assert "Buy milk" in write(script, long, "Buy milk")
-    assert "Buy milk" in script.complaint()
+    assert "Buy milk" in script.complaint
 
 
 WRONG = answer("Project kickoff", "Budget: 999 EUR", "Tom sends the offer")
@@ -88,7 +70,7 @@ def test_lines_strung_together_are_sent_back() -> None:
     items = ["Call the printer", "Order chairs", "Test the demo", "Write the report"]
     script = Script(answer("Tasks", " ".join(items)), answer("Tasks", *items))
     assert write(script, "\n".join(items)).count("\n- ") == 4
-    assert "one point of each line" in script.complaint()
+    assert "one point of each line" in script.complaint
 
 
 def test_photos_that_fail_together_are_tried_one_by_one() -> None:
