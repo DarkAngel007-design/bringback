@@ -724,7 +724,8 @@ The phone asks the Mac's last address, and then looks for its announcement on th
 - Copied sends what was copied, only when it is tapped (014). Android shows a note that the app has read it
 - Android's photo picker keeps the name of a photo to itself, so the file is named by its date
 - Two free fonts are in the app, Unbounded and Outfit, both under the SIL Open Font License. Their licenses are in `assets/licenses`
-- The light moves for about a minute after a screen opens and then rests, because moving pictures use up the battery
+- Small things float around the big button. They give way to a finger and lean when the phone tilts, which needs no permission. Like the light, they rest after about a minute without a touch, because moving pictures use up the battery. With animations turned off in Android's settings, they stand still
+- Unpairing is a screen of its own: the person pulls the phone and the Mac apart until a cord snaps. That is hard to do by accident. A button does the same for everyone who cannot or does not want to drag, and asks for a second tap
 
 **Cost:** The fonts make the app a little under 1 MB larger. The big button and Files open the same list for now.
 

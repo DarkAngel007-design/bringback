@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
@@ -122,6 +123,7 @@ class ShareActivity : ComponentActivity() {
         Watching()
         Box(Modifier.fillMaxWidth(), Alignment.Center) {
             WavePicture(files, 200.dp, Modifier.padding(vertical = 12.dp))
+            if (isAllSent) Confetti(Modifier.size(200.dp))
         }
         Details(files, ::finish)
         val feel = LocalHapticFeedback.current

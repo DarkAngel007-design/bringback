@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -53,7 +54,10 @@ fun SendingPage(files: List<Sending>, hide: () -> Unit) {
         if (maxWidth > maxHeight && maxWidth >= 560.dp) {
             Glow(across = 0.24f)
             Row(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.weight(1f).fillMaxHeight(), Alignment.Center) { WavePicture(files, 220.dp) }
+                Box(Modifier.weight(1f).fillMaxHeight(), Alignment.Center) {
+                    WavePicture(files, 220.dp)
+                    if (isAllSent) Confetti(Modifier.size(220.dp))
+                }
                 Panel(Modifier.weight(1f).align(Alignment.CenterVertically), MaterialTheme.shapes.extraLarge) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) { Details(files, hide) }
                 }
@@ -63,6 +67,7 @@ fun SendingPage(files: List<Sending>, hide: () -> Unit) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding(), Alignment.Center) {
                     WavePicture(files, 264.dp, Modifier.padding(16.dp))
+                    if (isAllSent) Confetti(Modifier.size(264.dp))
                 }
                 Panel(Modifier.fillMaxWidth(), RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)) {
                     Box(contentAlignment = Alignment.TopCenter) {

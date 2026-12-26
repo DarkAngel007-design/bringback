@@ -1,7 +1,12 @@
 package bringback.app
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -14,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -47,9 +53,11 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 
 /** The sign of the app: a circle whose edge goes in and out. It starts at the top and runs clockwise. */
-private fun wave(size: Size, bumps: Int = 12, depth: Float = 0.055f): Path {
+internal fun wave(size: Size, bumps: Int = 12, depth: Float = 0.055f): Path {
     val path = Path()
     val reach = size.minDimension / 2 / (1 + depth)
     val steps = bumps * 16
@@ -76,7 +84,7 @@ val SmallWaves: Shape = WaveShape(bumps = 9, depth = 0.07f)
 @Composable
 fun Modifier.givesWay(touches: MutableInteractionSource): Modifier {
     val isPressed by touches.collectIsPressedAsState()
-    val scale = animateFloatAsState(if (isPressed) 0.95f else 1f, tween(120), label = "press")
+    val scale = animateFloatAsState(if (isPressed) 0.92f else 1f, bouncy(), label = "press")
     return graphicsLayer {
         scaleX = scale.value
         scaleY = scale.value
@@ -97,22 +105,45 @@ private fun Modifier.halo(color: Color) = drawBehind {
     )
 }
 
-/** The big button. [description] says what it does, because it only shows a sign. */
+/**
+ * The big button. Its edge turns slowly for a while, and [sign] stays upright. [description] says what
+ * it does, because it only shows a sign.
+ */
 @Composable
 fun WaveButton(description: String, side: Dp, onClick: () -> Unit, sign: @Composable () -> Unit) {
     val touches = remember { MutableInteractionSource() }
     val berry = MaterialTheme.berry
-    Box(Modifier.givesWay(touches).halo(berry.halo).size(side)) {
+    val turn = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { turn.animateTo(180f, tween(50_000, easing = LinearOutSlowInEasing)) }
+    Box(Modifier.givesWay(touches).halo(berry.halo).size(side), Alignment.Center) {
+        Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = turn.value }.background(berry.wave, Waves))
         Box(
             Modifier
                 .fillMaxSize()
-                .clip(Waves)
-                .background(berry.wave)
+                .clip(CircleShape)
                 .clickable(touches, ripple(), role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = description },
             contentAlignment = Alignment.Center
-        ) { sign() }
+        ) { Hopping(touches, sign) }
     }
+}
+
+/** Jumps up under a finger, and hops a few times by itself to say: this way. */
+@Composable
+private fun Hopping(touches: MutableInteractionSource, content: @Composable () -> Unit) {
+    val isPressed by touches.collectIsPressedAsState()
+    val hop = remember { Animatable(0f) }
+    val isStill = isStill()
+    LaunchedEffect(isPressed) {
+        hop.animateTo(if (isPressed) 1f else 0f, bouncy())
+        if (isPressed || isStill) return@LaunchedEffect
+        repeat(5) {
+            delay(4000.milliseconds)
+            hop.animateTo(0.7f, tween(160))
+            hop.animateTo(0f, bouncy())
+        }
+    }
+    Box(Modifier.graphicsLayer { translationY = -hop.value * 20.dp.toPx() }) { content() }
 }
 
 @Composable
@@ -141,7 +172,12 @@ fun WavePicture(files: List<Sending>, side: Dp, modifier: Modifier = Modifier) {
     val progress = animateFloatAsState(files.progress(), label = "progress")
     Box(modifier.size(side)) {
         Box(Modifier.fillMaxSize().padding(side * 0.095f).clip(Waves)) { FilePicture(now, Modifier.fillMaxSize()) }
-        WaveRing({ progress.value }, Modifier.fillMaxSize())
+        if (!isOver && files.progress() == 0f) {
+            // Nothing to measure yet.
+            Searching(Modifier.fillMaxSize())
+        } else {
+            WaveRing({ progress.value }, Modifier.fillMaxSize())
+        }
         if (isOver) {
             val mark = Modifier.align(Alignment.BottomEnd).offset(side * 0.02f, 0.dp).size(side * 0.32f)
             if (files.all { it.state is Sending.State.Done }) {
@@ -153,6 +189,18 @@ fun WavePicture(files: List<Sending>, side: Dp, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** A part of the line that goes round while we wait for the Mac. */
+@Composable
+fun Searching(modifier: Modifier = Modifier) {
+    val turn = rememberInfiniteTransition(label = "searching").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+        label = "turn"
+    )
+    WaveRing({ 0.28f }, modifier.graphicsLayer { rotationZ = turn.value })
 }
 
 /** [progress] goes from 0 to 1. It is read only while drawing. */

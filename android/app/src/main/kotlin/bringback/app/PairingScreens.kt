@@ -1,10 +1,5 @@
 package bringback.app
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,12 +17,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -55,15 +52,26 @@ class PairingActions(
 
 @Composable
 fun PairingScreen(screen: Screen, files: List<Sending>, isCameraAllowed: Boolean, actions: PairingActions) {
+    // The moment after the digits were compared is a small celebration, and only then.
+    var hasCompared by remember { mutableStateOf(false) }
+    LaunchedEffect(screen) {
+        if (screen is Screen.Compare) {
+            hasCompared = true
+        } else if (screen != Screen.Paired) {
+            hasCompared = false
+        }
+    }
     Surface(Modifier.fillMaxSize()) {
-        when (screen) {
-            Screen.Loading -> Unit
-            Screen.Welcome -> Welcome(actions)
-            is Screen.Scan -> if (isCameraAllowed) Scanner(screen.sawOtherCode, actions) else CameraOff(actions)
-            Screen.Connecting -> Connecting(actions)
-            is Screen.Compare -> Compare(screen.code, actions)
-            Screen.Paired -> Home(files, actions)
-            is Screen.Failed -> Failed(screen.problem, actions)
+        Swap(screen, "pairing") { shown ->
+            when (shown) {
+                Screen.Loading -> Unit
+                Screen.Welcome -> Welcome(actions)
+                is Screen.Scan -> if (isCameraAllowed) Scanner(shown.sawOtherCode, actions) else CameraOff(actions)
+                Screen.Connecting -> Connecting(actions)
+                is Screen.Compare -> Compare(shown.code, actions)
+                Screen.Paired -> if (hasCompared) JustPaired { hasCompared = false } else Home(files, actions)
+                is Screen.Failed -> Failed(shown.problem, actions)
+            }
         }
     }
 }
@@ -74,6 +82,7 @@ private fun Page(
     title: String,
     text: @Composable () -> Unit,
     buttons: @Composable () -> Unit,
+    hasFloaters: Boolean = false,
     shape: @Composable BoxScope.() -> Unit
 ) {
     Stage(
@@ -90,6 +99,7 @@ private fun Page(
                 Column(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) { buttons() }
             }
         },
+        hasFloaters = hasFloaters,
         shape = shape
     )
 }
@@ -118,7 +128,8 @@ private fun Welcome(actions: PairingActions) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         },
-        buttons = { BigButton(stringResource(R.string.scan), actions.scan) }
+        buttons = { BigButton(stringResource(R.string.scan), actions.scan) },
+        hasFloaters = true
     ) {
         WaveButton(stringResource(R.string.scan), 196.dp, actions.scan) {
             Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(92.dp), tint = MaterialTheme.berry.onColor)
@@ -182,20 +193,13 @@ private fun CameraOff(actions: PairingActions) {
     ) { BigTrouble() }
 }
 
-/** Goes round while we wait for the Mac. */
 @Composable
 private fun Connecting(actions: PairingActions) {
-    val turn = rememberInfiniteTransition(label = "looking").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
-        label = "turn"
-    )
     Page(
         stringResource(R.string.connecting),
         text = {},
         buttons = { CancelButton(actions) }
-    ) { WaveRing({ 0.3f }, Modifier.size(220.dp).graphicsLayer { rotationZ = turn.value }) }
+    ) { Searching(Modifier.size(220.dp)) }
 }
 
 @Composable
