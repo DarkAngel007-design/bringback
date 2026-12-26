@@ -31,9 +31,13 @@ let package = Package(
         ),
         // Decides what the app shows. The app itself only draws it.
         .target(name: "AppModel", dependencies: ["Core"]),
+        // Reads the text in photos, for the agent. It runs as a program of its own.
+        .target(name: "TextReader"),
+        .executableTarget(name: "read-text", dependencies: ["TextReader"]),
         // A development tool that lets the Python fake phone talk to Core. It is not shipped.
         .executableTarget(name: "link-check", dependencies: ["Core", "AppModel"]),
         .testTarget(name: "CoreTests", dependencies: ["Core"]),
+        .testTarget(name: "TextReaderTests", dependencies: ["TextReader"]),
         .testTarget(name: "AppModelTests", dependencies: ["AppModel", "Core"])
     ]
 )

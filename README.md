@@ -32,6 +32,15 @@ uv run python -m scripts.fake_phone
 5. Drag any file to the top of the screen and drop it on the panel that appears. It arrives in `Downloads/Fake phone`
 6. To send one the other way, drag a file into the terminal window and press Return. It arrives in `Downloads/Bringback`
 
+### Read the text in a photo
+
+This is the agent's first tool. It needs a Mac with Xcode. The first run takes a while.
+
+```bash
+swift build --package-path mac/Core --product read-text
+uv run python -m agent.tools.ocr_image photo.jpg
+```
+
 ## Where things are
 
 | Folder | What it holds |
