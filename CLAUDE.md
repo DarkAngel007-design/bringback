@@ -63,6 +63,7 @@ Do not use newer system features without a fallback. Test on the oldest supporte
 
 ## Models
 
+- The user chooses local or cloud before the first job, and can switch at any time. There is no default
 - Both kinds sit behind one interface, so the rest of the agent never knows which is running
 - Cloud uses the user's own API key, stored in the Keychain
 - Every agent test runs against both, and results are reported separately

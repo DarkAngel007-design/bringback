@@ -20,16 +20,16 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 003 | Build our own app and protocol, not on LocalSend | Accepted | Chunk 0 |
 | 004 | Put an agent at the centre of the product | Accepted | Now |
 | 005 | Build the Mac app first, then Android | Accepted | Chunk 1 |
-| 006 | Native apps: Swift on Mac, Kotlin on Android | Proposed | Chunk 1 |
+| 006 | Native apps: Swift on Mac, Kotlin on Android | Accepted | Chunk 1 |
 | 007 | The phone is always the client | Replaced by 021 | |
 | 008 | Pair by QR code and pin keys | Replaced by 024 | |
 | 009 | WebSocket for messages, HTTPS for files | Accepted | Chunk 0 |
-| 010 | Run the agent as a separate Python process | Proposed | Chunk 1 |
+| 010 | Run the agent as a separate Python process | Accepted | Chunk 1 |
 | 011 | Use LangGraph for the agent | Replaced by 020 | |
 | 012 | Offer both a local and a cloud model | Accepted | Chunk 1 |
-| 013 | The model proposes, code decides, the user approves | Proposed | Chunk 1 |
+| 013 | The model proposes, code decides, the user approves | Accepted | Chunk 1 |
 | 014 | No automatic clipboard sync from Android in version 1 | Proposed | Chunk 2 |
-| 015 | Build the agent alongside the apps | Proposed | Chunk 1 |
+| 015 | Build the agent alongside the apps | Accepted | Chunk 1 |
 | 016 | The project owner builds the agent, Claude writes the Swift and Kotlin | Accepted | Now |
 | 017 | Apple Silicon only, macOS 14 or later | Accepted | Chunk 1 |
 | 018 | Android 12 or later | Accepted | Chunk 2 |
@@ -41,6 +41,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 024 | Pair by QR code and matching codes | Accepted | Chunk 1 |
 | 025 | Both devices prove who they are with mutual TLS | Accepted | Chunk 1 |
 | 026 | One phone per Mac in version 1 | Accepted | Chunk 1 |
+| 027 | The user chooses local or cloud, with no default | Accepted | Chunk 1 |
 
 ---
 
@@ -92,7 +93,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** There is no real phone to test against in chunk 1. `scripts/fake_phone.py` speaks the same protocol and stands in for it.
 
 ## 006: Native apps, Swift on Mac and Kotlin on Android
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **Why:** The notch panel, share sheet, background service and permissions are all platform features. Native code also gives the feel we want.
 
@@ -130,7 +131,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** Two paths to secure. Both use the same TLS identity and port.
 
 ## 010: Run the agent as a separate Python process
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **Why:** Agent frameworks and evaluation tools are strongest in Python, and a crash in the agent cannot break sharing.
 
@@ -150,7 +151,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Revisit if:** The graph stays a straight line and the framework adds more code than it saves.
 
 ## 012: Offer both a local and a cloud model
-**Status:** Accepted, 2026-12-26
+**Status:** Accepted, 2026-12-26. The default is replaced by 027
 
 **Why:** Users should choose. Local is private, free to run and works offline. Cloud is stronger and suits Macs with less memory.
 
@@ -163,7 +164,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** Two kinds of model to test for every job.
 
 ## 013: The model proposes, code decides, the user approves
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **Why:** A file can contain text written to trick the model. If the model can only suggest known tools with checked arguments, a trick has very little to work with.
 
@@ -181,7 +182,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Instead:** A "send clipboard" button on Android.
 
 ## 015: Build the agent alongside the apps
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **Why:** The agent and the apps have different owners (see 016), so neither should wait. The agent starts as a command that works on a folder of files and needs no app or phone. It moves behind Core's socket in chunk 3.
 
@@ -351,6 +352,19 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 
 **Revisit if:** Users ask for a second phone after release.
 
+## 027: The user chooses local or cloud, with no default
+**Status:** Accepted, 2026-12-26. Replaces the default in 012
+
+**What:** The app asks the user to choose a local or a cloud model before the first job. No job runs until they choose. They can switch at any time.
+
+**Why:** The two differ in privacy, cost and quality, and only the user can weigh those. The choice screen is also the place to say that a cloud model receives the instruction and file names before approval (see 023).
+
+**Other options:** Local by default, as 012 proposed.
+
+**Cost:** One more step before the first job, so the choice must be explained in a sentence or two. Sharing files needs no model and must work without choosing.
+
+**Revisit if:** New users get stuck on the choice.
+
 ---
 
 ## Still open
@@ -358,7 +372,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | Question | Needed by |
 | --- | --- |
 | Whether `append_csv` writes a new file with the old and new rows. The safety rules forbid changing an original, so editing the user's spreadsheet in place is not allowed | Chunk 2 |
-| Which local model and which cloud provider to start with | Chunk 1 |
+| Which local model and which cloud provider to build and test with first | Chunk 1 |
 
 ## Template
 
