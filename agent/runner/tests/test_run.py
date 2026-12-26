@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic_ai.models import Model
 
 from agent.files import JobFile
 from agent.planner.plan import Plan
@@ -10,7 +11,7 @@ from agent.runner import run as runner
 from agent.runner.run import Job, run
 from agent.tests.scripted import Script
 from agent.tools.helper import ToolError
-from agent.tools.ocr_image import PhotoText
+from agent.tools.read_photos import Reading
 
 PLAN = Plan.model_validate(
     {
@@ -28,12 +29,17 @@ NOTES = {"title": "Plan", "sections": [{"heading": "", "points": ["Call Tom", "B
 @pytest.fixture
 def job(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Job:
     """Two photos that say "Call Tom" and "Buy milk", and a PDF program that writes plain text."""
-    texts = {"a.jpg": "Call Tom", "b.jpg": "Buy milk", "empty.jpg": ""}
+    texts = {
+        "a.jpg": Reading(Path("a.jpg"), "Call Tom"),
+        "b.jpg": Reading(Path("b.jpg"), "Buy milk"),
+        "empty.jpg": Reading(Path("empty.jpg"), remark="No text was found."),
+        "hard.jpg": Reading(Path("hard.jpg"), "Buy milk", "Check this one."),
+    }
 
-    def read(photos: tuple[Path, ...]) -> list[PhotoText]:
-        return [PhotoText(file=str(p), text=texts[p.name], lines=()) for p in photos]
+    async def read(photos: tuple[Path, ...], model: Model) -> list[Reading]:
+        return [texts[photo.name] for photo in photos]
 
-    monkeypatch.setattr(runner, "ocr_image", read)
+    monkeypatch.setattr(runner, "read_photos", read)
     monkeypatch.setattr(runner, "make_pdf", lambda text, file: file.write_text(text))
     return Job(
         files=files(tmp_path, "a.jpg", "b.jpg"), folder=tmp_path / "job", model=_model(NOTES)
@@ -71,11 +77,18 @@ def test_photo_without_text_is_mentioned(job: Job, tmp_path: Path) -> None:
     assert job.remarks == ["empty.jpg: No text was found."]
 
 
+def test_uncertain_photo_is_used_and_mentioned(job: Job, tmp_path: Path) -> None:
+    job.files = files(tmp_path, "a.jpg", "hard.jpg")
+    (made,) = asyncio.run(run(PLAN, job))
+    assert "Buy milk" in made.read_text()
+    assert job.remarks == ["hard.jpg: Check this one."]
+
+
 def test_failed_step_stops_the_job(job: Job, monkeypatch: pytest.MonkeyPatch) -> None:
-    def fail(photos: tuple[Path, ...]) -> list[PhotoText]:
+    async def fail(photos: tuple[Path, ...], model: Model) -> list[Reading]:
         raise ToolError("broken")
 
-    monkeypatch.setattr(runner, "ocr_image", fail)
+    monkeypatch.setattr(runner, "read_photos", fail)
     order: list[int] = []
     with pytest.raises(ToolError, match="broken"):
         asyncio.run(run(PLAN, job, order.append))

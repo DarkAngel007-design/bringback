@@ -73,7 +73,7 @@ public enum TextReader {
     }
 
     /// Loads the photo the right way up. Phones often save photos sideways, with a note saying so.
-    static func upright(_ file: URL) throws -> CGImage {
+    static func upright(_ file: URL, longestSide: Int = TextReader.longestSide) throws -> CGImage {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

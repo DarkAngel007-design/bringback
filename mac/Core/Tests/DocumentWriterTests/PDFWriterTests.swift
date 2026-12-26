@@ -42,6 +42,19 @@ import Testing
         for number in 1...200 { #expect(text.contains("Point number \(number) of")) }
     }
 
+    @Test func drawingKeepsItsLinesAndSpaces() throws {
+        try PDFWriter.write(Document(title: "Sugar", blocks: [
+            .init(.point, "Glucose"), .init(.drawing, "    CHO\n    |\nH - C - OH")
+        ]), to: file)
+        let document = try #require(PDFDocument(url: file))
+        // The upright line stands exactly under the C and above the other C.
+        let across = try ["CHO", "|", "C - OH"].map { part in
+            let found = try #require(document.findString(part).first)
+            return found.bounds(for: try #require(found.pages.first)).minX.rounded()
+        }
+        #expect(Set(across).count == 1, "\(across)")
+    }
+
     @Test func neverReplacesAFile() throws {
         try Data("precious".utf8).write(to: file)
         #expect(throws: PDFWriterError.fileExists) {

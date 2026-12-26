@@ -141,3 +141,18 @@ def test_every_part_ends_up_in_one_document() -> None:
 def test_marks_from_the_model_do_not_break_the_layout() -> None:
     notes = Notes.model_validate(answer("# Plan\nB", "- one", "• two\nlines", heading="## Now"))
     assert as_markdown([notes]) == "# Plan B\n\n## Now\n\n- one\n- two lines\n"
+
+
+def test_model_never_sees_a_drawing_and_it_stays_whole() -> None:
+    text = "Sugar\n```\n    CHO\n    |\nH - C - OH\n```\nSweet"
+    script = Script(answer("Sugar", "[drawing 1]", "Sweet"))
+    assert write(script, text).endswith("```\n    CHO\n    |\nH - C - OH\n```\n\n- Sweet\n")
+    assert "CHO" not in script.question
+
+
+def test_forgotten_drawing_is_asked_for_once_and_then_added() -> None:
+    text = "Sugar is sweet\n```\nC - H\n```"
+    without = answer("Sugar", "Sugar is sweet")
+    script = Script(without, without)
+    assert "C - H" in write(script, text)
+    assert "[drawing 1]" in script.complaint

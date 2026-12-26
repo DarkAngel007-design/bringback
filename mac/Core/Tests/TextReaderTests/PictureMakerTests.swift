@@ -1,0 +1,58 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Testing
+@testable import TextReader
+
+@Suite final class PictureMakerTests {
+    private let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).photo")
+
+    deinit { try? FileManager.default.removeItem(at: file) }
+
+    private func open(_ data: Data) throws -> CGImage {
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        #expect(CGImageSourceGetType(source) as String? == "public.jpeg")
+        return try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    }
+
+    private func brightness(of image: CGImage) throws -> UInt8 {
+        var pixel: [UInt8] = [0]
+        let canvas = try #require(CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ))
+        canvas.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return pixel[0]
+    }
+
+    @Test func largePhotoIsMadeSmaller() throws {
+        var drawing = Drawing()
+        drawing.size = CGSize(width: 4000, height: 3000)
+        try Drawing.save(drawing.image([]), to: file, as: .jpeg)
+        let picture = try open(PictureMaker.jpeg(of: file))
+        #expect(picture.width == 1600)
+        #expect(picture.height == 1200)
+    }
+
+    @Test func photoThatIsStoredSidewaysIsTurned() throws {
+        var drawing = Drawing()
+        drawing.size = CGSize(width: 900, height: 600)
+        try Drawing.save(Drawing.sideways(drawing.image([])), to: file, as: .jpeg, orientation: 6)
+        let picture = try open(PictureMaker.jpeg(of: file))
+        #expect(picture.width > picture.height)
+    }
+
+    @Test func seeThroughPartsBecomeWhite() throws {
+        let canvas = try #require(CGContext(
+            data: nil, width: 50, height: 50, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        try Drawing.save(#require(canvas.makeImage()), to: file, as: .png)
+        #expect(try brightness(of: open(PictureMaker.jpeg(of: file))) > 250)
+    }
+
+    @Test func otherFilesAreRefused() throws {
+        try Data("not a photo".utf8).write(to: file)
+        #expect(throws: TextReaderError.notAnImage) { try PictureMaker.jpeg(of: file) }
+    }
+}

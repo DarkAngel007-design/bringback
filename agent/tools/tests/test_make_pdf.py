@@ -59,3 +59,13 @@ def test_makes_a_real_pdf_and_never_replaces_one(tmp_path: Path) -> None:
     with pytest.raises(ToolError, match="already"):
         make_pdf("# Other", file)
     assert file.read_bytes() == before
+
+
+def test_drawing_keeps_its_spaces() -> None:
+    drawn = as_document("# Sugar\n\n- Sweet\n\n```\n    CHO\n    |\nH - C - OH\n```\n\n- End", "x")
+    assert drawn["blocks"] == [
+        {"kind": "point", "text": "Sweet"},
+        {"kind": "drawing", "text": "    CHO\n    |\nH - C - OH"},
+        {"kind": "point", "text": "End"},
+    ]
+    assert as_document("```\nC - H", "x")["blocks"] == [{"kind": "drawing", "text": "C - H"}]

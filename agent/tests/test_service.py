@@ -13,7 +13,7 @@ from agent.runner import run as runner
 from agent.service import ANSWER, REQUEST, Answer, Service
 from agent.tests.scripted import Script
 from agent.tools.helper import REPOSITORY, ToolError
-from agent.tools.ocr_image import PhotoText
+from agent.tools.read_photos import Reading
 
 EXAMPLES = json.loads((REPOSITORY / "protocol/examples/agent.json").read_text(encoding="utf-8"))
 PLAN = {
@@ -28,8 +28,11 @@ PLAN = {
 def photo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     photo = tmp_path / "board.jpg"
     photo.write_bytes(b"photo")
-    read = [PhotoText(file=str(photo), text="Hello", lines=())]
-    monkeypatch.setattr(runner, "ocr_image", lambda photos: read)
+
+    async def read(*_: object) -> list[Reading]:
+        return [Reading(photo, "Hello")]
+
+    monkeypatch.setattr(runner, "read_photos", read)
     monkeypatch.setattr(runner, "make_pdf", lambda text, file: file.write_text(text))
     return photo
 
@@ -103,10 +106,10 @@ def test_every_failure_reaches_the_app(
     capsys: pytest.CaptureFixture[str],
     error: Exception,
 ) -> None:
-    def fail(photos: object) -> None:
+    async def fail(*_: object) -> None:
         raise error
 
-    monkeypatch.setattr(runner, "ocr_image", fail)
+    monkeypatch.setattr(runner, "read_photos", fail)
     *_, answer = talk(Script(), run_request(photo))
     assert answer["type"] == "failed"
     assert "secret text" not in answer["message"] + capsys.readouterr().err

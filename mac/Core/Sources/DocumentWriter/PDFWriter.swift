@@ -4,7 +4,8 @@ import CoreText
 /// A simple document: a title, and then headings, paragraphs and points.
 public struct Document: Decodable, Equatable, Sendable {
     public struct Block: Decodable, Equatable, Sendable {
-        public enum Kind: String, Decodable, Sendable { case heading, paragraph, point }
+        /// A drawing is made of letters, and every letter in it is equally wide.
+        public enum Kind: String, Decodable, Sendable { case heading, paragraph, point, drawing }
 
         public let kind: Kind
         public let text: String
@@ -90,6 +91,8 @@ public enum PDFWriter {
                 add(block.text, .systemFont(ofSize: 15, weight: .semibold), before: 16, after: 5, to: result)
             case .paragraph:
                 add(block.text, .systemFont(ofSize: 11.5), before: 0, after: 7, to: result)
+            case .drawing:
+                add(block.text, .monospacedSystemFont(ofSize: 10.5, weight: .regular), before: 4, after: 9, to: result)
             case .point:
                 add("•\t" + block.text, .systemFont(ofSize: 11.5), before: 0, after: 4, indent: 16, to: result)
             }

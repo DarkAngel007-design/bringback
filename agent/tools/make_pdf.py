@@ -6,6 +6,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from agent.tools.drawings import FENCE
 from agent.tools.helper import ToolError, run_helper
 
 SECONDS = 60
@@ -36,8 +37,16 @@ def as_document(text: str, title: str) -> dict[str, object]:
     """
     found = None
     blocks: list[dict[str, str]] = []
-    for line in (line.strip() for line in text.splitlines()):
-        if line.startswith("# ") and found is None and not blocks:
+    drawing: list[str] | None = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line == FENCE:
+            if drawing:
+                blocks.append({"kind": "drawing", "text": "\n".join(drawing)})
+            drawing = [] if drawing is None else None
+        elif drawing is not None:
+            drawing.append(raw.rstrip())
+        elif line.startswith("# ") and found is None and not blocks:
             found = line[2:].strip()
         elif line.startswith("## "):
             blocks.append({"kind": "heading", "text": line[3:].strip()})
@@ -45,6 +54,8 @@ def as_document(text: str, title: str) -> dict[str, object]:
             blocks.append({"kind": "point", "text": line[2:].strip()})
         elif line:
             blocks.append({"kind": "paragraph", "text": line})
+    if drawing:  # the end mark is missing
+        blocks.append({"kind": "drawing", "text": "\n".join(drawing)})
     return {"title": found or title, "blocks": blocks}
 
 

@@ -34,6 +34,7 @@ let package = Package(
         // Reads the text in photos, for the agent. It runs as a program of its own.
         .target(name: "TextReader"),
         .executableTarget(name: "read-text", dependencies: ["TextReader"]),
+        .executableTarget(name: "photo-for-model", dependencies: ["TextReader"]),
         // Lays out a document as a PDF, for the agent. It runs as a program of its own.
         .target(name: "DocumentWriter"),
         .executableTarget(name: "write-pdf", dependencies: ["DocumentWriter"]),
