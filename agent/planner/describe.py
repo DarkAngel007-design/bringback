@@ -25,7 +25,12 @@ from agent.planner.plan import (
 def describe(plan: Plan, files: Sequence[JobFile]) -> list[str]:
     """One sentence for each step, in order."""
     names = {file.id: file.name for file in files}
-    return [_describe(step, [names[i] for i in step.inputs if i in names]) for step in plan.steps]
+    read = {i for step in plan.steps if isinstance(step, OcrImage) for i in step.inputs}
+    photos = "photo" if len(read) == 1 else "photos"
+    return [
+        _describe(step, [names[i] for i in step.inputs if i in names], photos)
+        for step in plan.steps
+    ]
 
 
 def unused(plan: Plan, files: Sequence[JobFile]) -> list[str]:
@@ -34,14 +39,15 @@ def unused(plan: Plan, files: Sequence[JobFile]) -> list[str]:
     return [file.name for file in files if file.id not in read]
 
 
-def _describe(step: Step, names: Sequence[str]) -> str:
+def _describe(step: Step, names: Sequence[str], photos: str) -> str:
     match step:
         case OcrImage():
             return f"Read the text in {_these(names, 'photo')}"
         case WriteNotes():
             return "Turn the text into clean notes"
         case MakePdf():
-            return f"Make the PDF “{step.args.name}”"
+            # Every text comes from photos, so there is always one to add. See decision 041.
+            return f"Make the PDF “{step.args.name}”, with your {photos} at the end"
         case MakeWord():
             return f"Make the Word document “{step.args.name}”"
         case ExtractFields():

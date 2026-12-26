@@ -109,7 +109,7 @@ def test_plan_is_described_in_plain_words() -> None:
     assert describe(Plan.model_validate(NOTES), FILES) == [
         "Read the text in “a.jpg”",
         "Turn the text into clean notes",
-        "Make the PDF “notes.pdf”",
+        "Make the PDF “notes.pdf”, with your photo at the end",
     ]
 
 

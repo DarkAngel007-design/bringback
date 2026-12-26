@@ -40,7 +40,7 @@ def job(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Job:
         return [texts[photo.name] for photo in photos]
 
     monkeypatch.setattr(runner, "read_photos", read)
-    monkeypatch.setattr(runner, "make_pdf", lambda text, file: file.write_text(text))
+    monkeypatch.setattr(runner, "make_pdf", lambda text, file, photos: file.write_text(text))
     return Job(
         files=files(tmp_path, "a.jpg", "b.jpg"), folder=tmp_path / "job", model=_model(NOTES)
     )
@@ -75,6 +75,27 @@ def test_photo_without_text_is_mentioned(job: Job, tmp_path: Path) -> None:
     job.model = _model({"title": "Plan", "sections": [{"heading": "", "points": ["Call Tom"]}]})
     asyncio.run(run(PLAN, job))
     assert job.remarks == ["empty.jpg: No text was found."]
+
+
+def test_photos_travel_along_to_the_pdf(
+    job: Job, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def read(photos: tuple[Path, ...], model: Model) -> list[Reading]:
+        name = photos[0].name
+        return [Reading(photos[0], "Call Tom" if name == "a.jpg" else "", jpeg=name.encode())]
+
+    given: list[tuple[bytes, ...]] = []
+
+    def make_pdf(text: str, file: Path, photos: tuple[bytes, ...]) -> None:
+        given.append(photos)
+        file.write_text(text)
+
+    monkeypatch.setattr(runner, "read_photos", read)
+    monkeypatch.setattr(runner, "make_pdf", make_pdf)
+    job.model = _model({"title": "Plan", "sections": [{"heading": "", "points": ["Call Tom"]}]})
+    asyncio.run(run(PLAN, job))
+    # In order, and also the one in which nothing could be read, such as a page of drawings.
+    assert given == [(b"a.jpg", b"b.jpg")]
 
 
 def test_uncertain_photo_is_used_and_mentioned(job: Job, tmp_path: Path) -> None:

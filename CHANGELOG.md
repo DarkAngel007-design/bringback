@@ -17,7 +17,7 @@ Versions follow [semantic versioning](https://semver.org).
 - Drop files on the notch to send them to the paired phone. If it is out of reach, they wait until it is back
 - Ask the agent from the Mac app: drop files on the right half of the notch, say what you want, and approve the plan
 - The agent, as a command: `python -m agent run photos "make notes"`. Qwen suggests a plan, you approve it, and only then it runs. Nothing leaves the Mac
-- Photos to a notes PDF, its first job
+- Photos to a notes PDF, its first job. The photos follow after the text, so drawings are kept and the text can be compared
 - `ocr_image`, the agent's first tool: reads the text in photos on this Mac, handwriting included, and turns a sideways photo upright first. Chemical structures keep their shape, up to the PDF
 - Files from the paired phone arrive in `Downloads/Bringback` and show at the notch
 - The six pairing digits also appear at the notch, because the menu bar panel closes when you click elsewhere

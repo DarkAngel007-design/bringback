@@ -55,6 +55,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 038 | The app talks to the agent through pipes | Proposed | Chunk 3 |
 | 039 | The model reads photos itself | Proposed | Chunk 1 |
 | 040 | Our own Ollama entry, with more room | Proposed | Chunk 1 |
+| 041 | The photos go into the PDF, after the text | Accepted | Chunk 1 |
 
 ---
 
@@ -580,7 +581,7 @@ Turning the photo matters as much. One of the owner's pages was stored sideways,
 - The model must be able to see pictures, also the smaller one for Macs with little memory
 - With a cloud model, the photos themselves leave the Mac, and not only their text. The approval screen must say so
 - A model can write a likely word where the photo shows another, such as "breaking" for "braching". Apple's mistakes are easier to spot. Amounts on receipts still need the check that is open for chunk 2
-- Drawings such as rings of sugar cannot be written as text and are lost. The model could not say precisely enough where they are to cut them out
+- Drawings such as rings of sugar cannot be written as text. The model could not say precisely enough where they are to cut them out. So the whole photo goes into the PDF (041)
 - A page can be too full for one answer, and then Apple's reader takes over. The fullest test page had 350 words and fitted
 - The model sometimes gets stuck and repeats itself. It then looks again at another size, before Apple's reader takes over
 
@@ -605,6 +606,17 @@ The photos are then shown at 2,200 pixels instead of 1,600. A smaller photo is e
 Also possible: change Ollama's setting for every model, which is not ours to do. Cut the page in two, which splits lines and needs both halves put together again.
 
 **Cost:** One more name in the person's list of models. Reading a page takes about 9 seconds instead of 6.
+
+## 041: The photos go into the PDF, after the text
+**Status:** Accepted, 2026-12-26
+
+**What:** Every PDF made from photos ends with those photos, one on each page, upright. That goes for "make notes" and for "type this out". The plan says so before the person approves it. A photo in which nothing could be read is there too.
+
+**Why:** Drawings cannot be typed, and reading makes mistakes, most of all with mixed languages. This way nothing is lost, and the person can compare without looking for the photo.
+
+**Other options:** Cut out only the drawings, which failed because the model cannot place them precisely. Let the person or the model choose each time, which is one more question for little gain. That can still be added.
+
+**Cost:** A larger file, about 0.7 MB for a page of handwriting. Someone who passes the notes on also passes on the photos.
 
 ---
 

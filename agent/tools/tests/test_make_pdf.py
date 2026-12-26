@@ -6,6 +6,8 @@ import pytest
 from agent.tools.helper import REPOSITORY, ToolError
 from agent.tools.make_pdf import as_document, make_pdf
 
+WHITEBOARD = Path(__file__).parent / "whiteboard.png"
+
 NOTES = "# Plan\n\n## Now\n\n- Call Tom\n- Buy milk\n\nSee you.\n"
 
 
@@ -59,6 +61,18 @@ def test_makes_a_real_pdf_and_never_replaces_one(tmp_path: Path) -> None:
     with pytest.raises(ToolError, match="already"):
         make_pdf("# Other", file)
     assert file.read_bytes() == before
+
+
+@pytest.mark.mac
+@pytest.mark.usefixtures("helper")
+def test_photos_get_their_own_pages(tmp_path: Path) -> None:
+    photo = tmp_path / "photo.jpg"
+    convert = ["sips", "-s", "format", "jpeg", str(WHITEBOARD), "--out", str(photo)]
+    subprocess.run(convert, check=True, capture_output=True)
+    assert make_pdf(NOTES, tmp_path / "a.pdf", [photo.read_bytes()] * 2) == 3
+    with pytest.raises(ToolError, match="photo"):
+        make_pdf(NOTES, tmp_path / "b.pdf", [b"broken"])
+    assert not (tmp_path / "b.pdf").exists()
 
 
 def test_drawing_keeps_its_spaces() -> None:

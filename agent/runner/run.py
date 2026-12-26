@@ -27,29 +27,36 @@ class Job:
 
 @dataclass(frozen=True)
 class Result:
-    """What a step made: files, or texts. There is one text per photo, so none gets mixed up."""
+    """What a step made: files, or texts. There is one text per photo, so none gets mixed up.
+
+    `photos` are the photos that the texts come from, upright, as JPEG. They go along to the PDF.
+    """
 
     files: tuple[Path, ...] = ()
     texts: tuple[str, ...] = ()
+    photos: tuple[bytes, ...] = field(default=(), repr=False)
 
 
 async def _ocr_image(step: OcrImage, given: Result, job: Job) -> Result:
     texts: list[str] = []
+    photos: list[bytes] = []
     for photo in await read_photos(given.files, job.model):
         if photo.text:
             texts.append(photo.text)
+        if photo.jpeg:
+            photos.append(photo.jpeg)
         if photo.remark:
             job.remarks.append(f"{photo.file.name}: {photo.remark}")
-    return Result(texts=tuple(texts))
+    return Result(texts=tuple(texts), photos=tuple(photos))
 
 
 async def _write_notes(step: WriteNotes, given: Result, job: Job) -> Result:
-    return Result(texts=(await write_notes(given.texts, job.model),))
+    return Result(texts=(await write_notes(given.texts, job.model),), photos=given.photos)
 
 
 async def _make_pdf(step: MakePdf, given: Result, job: Job) -> Result:
     file = _new_file(job, step.id, step.args.name)
-    await asyncio.to_thread(make_pdf, "\n\n".join(given.texts), file)
+    await asyncio.to_thread(make_pdf, "\n\n".join(given.texts), file, given.photos)
     return Result(files=(file,))
 
 
@@ -88,6 +95,7 @@ async def run(
         given = Result(
             files=tuple(file for result in inputs for file in result.files),
             texts=tuple(text for result in inputs for text in result.texts),
+            photos=tuple(photo for result in inputs for photo in result.photos),
         )
         result = done[step.id] = await RUN[step.tool](step, given, job)
     if not result.files:

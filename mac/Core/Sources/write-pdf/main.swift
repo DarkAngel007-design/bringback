@@ -20,6 +20,8 @@ do {
     try answer(["pages": PDFWriter.write(document, to: URL(filePath: CommandLine.arguments[1]))])
 } catch PDFWriterError.fileExists {
     try answer(["error": "There is already a file with this name."])
+} catch PDFWriterError.brokenPhoto {
+    try answer(["error": "A photo could not be added to the PDF."])
 } catch is DecodingError {
     try answer(["error": "The document was not understood."])
 } catch {
