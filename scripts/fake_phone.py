@@ -11,6 +11,7 @@ import datetime
 import hashlib
 import hmac
 import json
+import shlex
 import socket
 import ssl
 import subprocess
@@ -192,9 +193,13 @@ class FakePhone:
             head, _, content = answer.partition(b"\r\n\r\n")
             return Reply(int(head.split()[1]), content, link.session, certificate)
 
-    def offer(self, port: int, expecting: str, file: "Outgoing") -> dict[str, Any]:
+    def offer(
+        self, port: int, expecting: str, file: "Outgoing", host: str = "127.0.0.1"
+    ) -> dict[str, Any]:
         """Tell the Mac about a file. The answer says where to start."""
-        reply = self.request(port, expecting, "POST", "/v1/files", file.message(), patience=60)
+        reply = self.request(
+            port, expecting, "POST", "/v1/files", file.message(), host=host, patience=60
+        )
         answer: dict[str, Any] = json.loads(reply.body)
         return answer
 
@@ -205,6 +210,7 @@ class FakePhone:
         file: "Outgoing",
         offset: int,
         stop_after: int | None = None,
+        host: str = "127.0.0.1",
     ) -> dict[str, Any]:
         reply = self.request(
             port,
@@ -214,16 +220,19 @@ class FakePhone:
             file.content[offset:],
             headers=f"Upload-Offset: {offset}\r\n",
             stop_after=stop_after,
+            host=host,
             patience=60,
         )
         answer: dict[str, Any] = json.loads(reply.body)
         return answer
 
-    def send(self, port: int, expecting: str, file: "Outgoing") -> dict[str, Any]:
+    def send(
+        self, port: int, expecting: str, file: "Outgoing", host: str = "127.0.0.1"
+    ) -> dict[str, Any]:
         """Send a whole file, continuing from wherever the Mac says."""
-        answer = self.offer(port, expecting, file)
+        answer = self.offer(port, expecting, file, host)
         if answer["state"] == "send":
-            answer = self.upload(port, expecting, file, answer["offset"])
+            answer = self.upload(port, expecting, file, answer["offset"], host=host)
         return answer
 
     def client_context(
@@ -402,8 +411,39 @@ class Inbox:
         return {"state": "done"}
 
 
-def receive_files(phone: FakePhone, mac_certificate: bytes) -> None:
-    """Announce this phone on the network and save what the Mac sends, until Control-C."""
+def find_mac(mac_key: str) -> tuple[str, int]:
+    """Look up where the Mac is, with the tool that comes with macOS."""
+    command = ["/usr/bin/dns-sd", "-L", f"mac-{mac_key[:6]}", "_bringback._tcp", "local"]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as process:  # noqa: S603 our own values
+        stop = threading.Timer(TIMEOUT_SECONDS, process.terminate)
+        stop.start()
+        try:
+            assert process.stdout is not None  # noqa: S101 we asked for a pipe
+            for line in process.stdout:
+                if "can be reached at" in line:
+                    host, port = line.split("can be reached at")[1].split()[0].rsplit(":", 1)
+                    return host.rstrip("."), int(port)
+        finally:
+            stop.cancel()
+            process.terminate()
+    raise ConnectionError("the Mac is not on this network")
+
+
+def send_file(phone: FakePhone, mac_key: str, path: Path) -> None:
+    try:
+        host, port = find_mac(mac_key)
+        answer = phone.send(port, mac_key, Outgoing(path.name, path.read_bytes()), host=host)
+    except (OSError, WrongDevice) as error:
+        print(f"Could not send {path.name}: {error}", flush=True)
+        return
+    if answer["state"] == "refused":
+        print(f"{answer['message']} {answer['next_step']}", flush=True)
+    else:
+        print(f"Sent {path.name}", flush=True)
+
+
+def receive_files(phone: FakePhone, mac_key: str, mac_certificate: bytes) -> None:
+    """Stay on the network: save what the Mac sends, and send what the person types."""
     folder = Path.home() / "Downloads" / "Fake phone"
     folder.mkdir(parents=True, exist_ok=True)
 
@@ -417,10 +457,14 @@ def receive_files(phone: FakePhone, mac_certificate: bytes) -> None:
         phone.serving(mac_certificate, inbox.respond, address="") as (port, _),
         phone.announced(port),
     ):
-        print(f"Ready for files. They are saved in {folder}. Press Control-C to stop.", flush=True)
+        print(f"Ready for files. They are saved in {folder}.")
+        print("To send one to the Mac, drag it into this window and press Return.")
+        print("Press Control-C to stop.", flush=True)
         try:
-            threading.Event().wait()
-        except KeyboardInterrupt:
+            while True:
+                for path in shlex.split(input()):
+                    send_file(phone, mac_key, Path(path))
+        except (KeyboardInterrupt, EOFError):
             print("Stopped.")
 
 
@@ -446,7 +490,7 @@ def main() -> None:
         except OSError as error:
             raise SystemExit(f"Could not reach the Mac: {error}. Show a new code.") from None
         print("Paired.")
-        receive_files(phone, attempt.mac_certificate)
+        receive_files(phone, attempt.mac_key, attempt.mac_certificate)
 
 
 if __name__ == "__main__":

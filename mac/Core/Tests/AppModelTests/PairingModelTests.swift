@@ -2,6 +2,7 @@ import AppModel
 @testable import Core
 import CoreGraphics
 import Foundation
+import Observation
 import Security
 import Testing
 import Vision
@@ -110,6 +111,30 @@ private final class TestStore: SecretStore, @unchecked Sendable {
         await model.confirm()
         try await wait(model) { if case .paired = $0 { true } else { false } }
         #expect(try PairedPhones(store: store).current?.fingerprint == phone.fingerprint)
+    }
+
+    /// Sending and receiving start and stop because of this, so a missed change means neither works.
+    @Test func everyChangeOfPhoneCanBeNoticed() async throws {
+        let model = model()
+        await model.load()
+        func noticed(_ change: () async throws -> Void) async throws -> Bool {
+            let (changes, note) = AsyncStream<Void>.makeStream()
+            withObservationTracking { _ = model.pair?.phone } onChange: { note.yield() }
+            try await change()
+            note.finish()
+            for await _ in changes { return true }
+            return false
+        }
+        #expect(try await noticed {
+            await model.startPairing()
+            _ = try await scan(model, with: .generate(), name: "Pixel 8")
+            try await wait(model) { if case .compare = $0 { true } else { false } }
+            await model.confirm()
+            try await wait(model) { if case .paired = $0 { true } else { false } }
+        })
+        #expect(model.pair?.phone.name == "Pixel 8")
+        #expect(try await noticed { model.unpair() })
+        #expect(model.pair == nil)
     }
 
     @Test func phoneThatCannotBeSavedIsReported() async throws {

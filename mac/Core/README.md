@@ -4,7 +4,7 @@ Everything in the Mac app that is not drawing, so it can be tested without openi
 
 `Sources/Core` talks to the phone. `Sources/AppModel` decides what the app shows, and `mac/App` draws it.
 
-So far `Core` holds the secure link, pairing and file transfers. The app can send files, but does not take any yet:
+So far `Core` holds the secure link, pairing and file transfers:
 
 | File | What it does |
 | --- | --- |
@@ -26,11 +26,12 @@ So far `Core` holds the secure link, pairing and file transfers. The app can sen
 | `AppModel/PairingModel.swift` | Which pairing screen to show, and what each button does |
 | `AppModel/QRCode.swift` | Draws the QR code |
 | `AppModel/SendModel.swift` | The files on their way to the phone, and what the notch says about them |
-| `AppModel/PhoneFinder.swift` | Finds the phone on the network |
+| `AppModel/ReceiveModel.swift` | Listens for the phone while it is paired, and says what the notch shows about its files |
+| `AppModel/PhoneFinder.swift`, `AppModel/MacAnnouncer.swift` | How the two find each other on the network |
+| `AppModel/NetworkAccess.swift` | Explains the local network once, before macOS asks |
 
 `link-check` is a development tool that lets `scripts/tests/test_link.py` drive this code.
 
-Not done yet: removing a phone stops its next connection, but does not cut one that is already open. That comes with the first long-lived connection, the WebSocket.
 
 ## Run the tests
 

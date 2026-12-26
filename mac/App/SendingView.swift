@@ -51,3 +51,27 @@ private struct SendingRow: View {
         }
     }
 }
+
+/// The files that arrived most recently, in the menu bar panel.
+struct ReceivedView: View {
+    let files: [URL]
+
+    var body: some View {
+        if !files.isEmpty {
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Received").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                ForEach(files, id: \.self) { file in
+                    HStack {
+                        Text(file.lastPathComponent).font(.callout).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 8)
+                        Button("Show \(file.lastPathComponent) in Finder", systemImage: "magnifyingglass") {
+                            NSWorkspace.shared.activateFileViewerSelecting([file])
+                        }
+                        .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+}

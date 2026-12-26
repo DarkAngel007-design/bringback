@@ -49,6 +49,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 032 | Send any type of file, of any size | Accepted | Chunk 1 |
 | 033 | How a file is offered, resumed and checked | Accepted | Chunk 1 |
 | 034 | How the Mac finds the phone | Accepted | Chunk 1 |
+| 035 | How the phone finds the Mac, and where its files go | Accepted | Chunk 1 |
 
 ---
 
@@ -493,6 +494,19 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** The announcement lets others on the same Wi-Fi recognise the phone when they see it again, though not its name or whose it is. The announced name must not contain the phone's name. Some Wi-Fi networks block Bonjour, and then the phone is never found.
 
 **Revisit if:** Bonjour is unreliable on a real phone in chunk 2. The `id` could also change from day to day, so nobody can follow a phone.
+
+## 035: How the phone finds the Mac, and where its files go
+**Status:** Accepted, 2026-12-26
+
+**What:** While a phone is paired, the Mac listens for it and announces itself in the same way as the phone does in 034, as `mac-` and the first 6 digits of its key. Files from the phone are saved in `Downloads/Bringback`. Removing the phone stops both, and hangs up on it at once.
+
+**Why:**
+- The same way of finding each other in both directions is one thing to build and explain. The announced name is ours, because macOS would otherwise announce the Mac's own name, which often holds a person's name
+- Downloads is where people look for files that arrived. A folder of its own keeps them apart from everything else
+
+**Other options:** Save straight into Downloads. Ask for a folder when pairing, which is one more question before anything works. The folder could become a setting later.
+
+**Cost:** macOS asks once for access to Downloads. The Mac announces itself all the time while paired, where the phone in 034 is only looked for when needed.
 
 ---
 

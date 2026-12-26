@@ -54,7 +54,8 @@ actor IncomingFile {
         return turn
     }
 
-    func append(_ piece: ByteBuffer, turn: Int) throws {
+    /// Returns how much has arrived in total.
+    func append(_ piece: ByteBuffer, turn: Int) throws -> Int64 {
         guard turn == self.turn else { throw Failure.replaced }
         guard received + Int64(piece.readableBytes) <= offer.size else { throw Failure.tooLong }
         let data = Data(piece.readableBytesView)
@@ -68,6 +69,7 @@ actor IncomingFile {
         }
         hash.update(data: data)
         received += Int64(data.count)
+        return received
     }
 
     /// Checks the whole file and moves it to `destination`, next to any file with the same name.

@@ -14,7 +14,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from protocol.tests.test_examples import REGISTRY, SCHEMAS, load
-from scripts.fake_phone import Dropped, FakePhone, Inbox, Outgoing
+from scripts.fake_phone import Dropped, FakePhone, Inbox, Outgoing, find_mac
 from scripts.tests.conftest import REFUSED, Mac
 
 pytestmark = pytest.mark.mac
@@ -366,3 +366,17 @@ def test_mac_finds_the_phone_and_sends_to_it(mac: Mac, phone: FakePhone, tmp_pat
         assert not found["host"].startswith("127.")
         assert mac.ask(f"send {port} {phone.fingerprint} {path}") == {"ok": True}
     assert list(inbox.finished.values()) == [content]
+
+
+def test_phone_finds_the_mac_and_sends_to_it(mac: Mac, phone: FakePhone, folder: Path) -> None:
+    """Over the real network, from the announcement to the file."""
+    mac.ask(f"trust {phone.fingerprint}")
+    mac.ask(f"receive real {folder}")
+    port = mac.ask("serve")["port"]
+    assert mac.ask(f"announce {port}") == {"allowed": True}
+    host, found = find_mac(mac.fingerprint)
+    assert found == port
+    # The test server listens on this Mac only, so the name is not used to connect.
+    assert host.endswith(".local")
+    assert phone.send(found, mac.fingerprint, Outgoing("a.txt", b"hello"))["state"] == "done"
+    assert visible(folder) == {"a.txt": b"hello"}

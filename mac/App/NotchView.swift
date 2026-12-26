@@ -1,10 +1,17 @@
 import AppModel
 import SwiftUI
 
-/// What grows out of the notch. It is empty unless there is something to show.
-struct NotchView: View {
+/// Everything the notch can show something about.
+struct NotchModels {
     let pairing: PairingModel
     let sending: SendModel
+    let receiving: ReceiveModel
+    let network: NetworkAccess
+}
+
+/// What grows out of the notch. It is empty unless there is something to show.
+struct NotchView: View {
+    let models: NotchModels
     let shape: NotchShapeModel
     /// Tells the window how large the panel is, or nil when there is none.
     let onSize: (CGSize?) -> Void
@@ -18,7 +25,11 @@ struct NotchView: View {
         case compare(name: String, code: String, until: Date)
         case paired(String)
         case sending(SendModel.Headline)
+        case receiving(ReceiveModel.Headline)
     }
+
+    private var pairing: PairingModel { models.pairing }
+    private var sending: SendModel { models.sending }
 
     private var content: Content? {
         // The menu bar panel closes when the person clicks anything else, so the digits are here too.
@@ -26,8 +37,10 @@ struct NotchView: View {
             return .compare(name: name, code: code, until: until)
         }
         if let justPaired { return .paired(justPaired) }
-        guard let headline = sending.headline, headline != retired else { return nil }
-        return .sending(headline)
+        let outgoing = sending.headline == retired ? nil : sending.headline
+        if let outgoing, outgoing.needsPerson { return .sending(outgoing) }
+        if let incoming = models.receiving.headline { return .receiving(incoming) }
+        return outgoing.map(Content.sending)
     }
 
     var body: some View {
@@ -43,8 +56,6 @@ struct NotchView: View {
         .animation(.snappy(duration: 0.25), value: content == nil)
         .onChange(of: content == nil) { if content == nil { onSize(nil) } }
         .onChange(of: pairing.screen) { before, now in celebrate(before, now) }
-        // Here and not in the menu bar panel, because this view is always there.
-        .onChange(of: pairing.pair?.phone) { sending.phoneChanged() }
         .task(id: sending.headline) { await retireWhenOld() }
         .task(id: justPaired) {
             try? await Task.sleep(for: .seconds(2.5))
@@ -61,7 +72,11 @@ struct NotchView: View {
                 Label("Paired with \(name)", systemImage: "checkmark.circle.fill")
                     .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
             case .sending(let headline):
-                NotchContent(headline: headline, isTargeted: shape.isTargeted, sending: sending)
+                NotchContent(
+                    headline: headline, isTargeted: shape.isTargeted, sending: sending, network: models.network
+                )
+            case .receiving(let headline):
+                NotchReceiving(headline: headline, phone: pairing.pair?.phone.name, receiving: models.receiving)
             }
         }
         .padding(.top, max(shape.notch.height, 8) + 4)
@@ -89,6 +104,7 @@ private struct NotchContent: View {
     let headline: SendModel.Headline
     let isTargeted: Bool
     let sending: SendModel
+    let network: NetworkAccess
 
     var body: some View {
         switch headline {
@@ -109,7 +125,7 @@ private struct NotchContent: View {
                 symbol: "wifi", title: "Let macOS find your phone",
                 detail: "macOS will ask about devices on your network. Allow it, so files can reach your phone.",
                 button: "Continue"
-            ) { sending.continueToNetwork() }
+            ) { network.proceed() }
         case .networkBlocked:
             NotchMessage(
                 symbol: "wifi.exclamationmark", title: "macOS is blocking the local network",
@@ -122,15 +138,7 @@ private struct NotchContent: View {
                 button: "OK"
             ) { sending.clearFailed() }
         case .sending(let name, let progress, let more):
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(name).lineLimit(1).truncationMode(.middle)
-                    Spacer()
-                    if more > 0 { Text("+\(more)").foregroundStyle(.secondary) }
-                }
-                .font(.callout.weight(.medium))
-                ProgressView(value: progress).tint(.white)
-            }
+            NotchProgress(symbol: "arrow.up", name: name, progress: progress, more: more)
         case .waiting(let phone, let count):
             NotchMessage(
                 symbol: "clock", title: "Waiting for \(phone)",
@@ -139,6 +147,53 @@ private struct NotchContent: View {
         case .sent(let name):
             Label("Sent \(name)", systemImage: "checkmark.circle.fill")
                 .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+        }
+    }
+}
+
+private struct NotchReceiving: View {
+    let headline: ReceiveModel.Headline
+    let phone: String?
+    let receiving: ReceiveModel
+
+    var body: some View {
+        switch headline {
+        case .receiving(let name, let progress, let more):
+            NotchProgress(symbol: "arrow.down", name: name, progress: progress, more: more)
+        case .received(let files):
+            NotchMessage(
+                symbol: "checkmark.circle.fill",
+                title: files.count == 1 ? files[0].lastPathComponent : "\(files.count) files",
+                detail: "Received from \(phone ?? "your phone")",
+                button: "Show in Finder"
+            ) {
+                NSWorkspace.shared.activateFileViewerSelecting(files)
+                receiving.dismiss()
+            }
+        case .problem(let notice):
+            NotchMessage(
+                symbol: "exclamationmark.triangle.fill", title: notice.title, detail: notice.nextStep, button: "OK"
+            ) { receiving.dismiss() }
+        }
+    }
+}
+
+private struct NotchProgress: View {
+    let symbol: String
+    let name: String
+    let progress: Double?
+    let more: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: symbol).foregroundStyle(.secondary).accessibilityHidden(true)
+                Text(name).lineLimit(1).truncationMode(.middle)
+                Spacer()
+                if more > 0 { Text("+\(more)").foregroundStyle(.secondary) }
+            }
+            .font(.callout.weight(.medium))
+            ProgressView(value: progress).tint(.white)
         }
     }
 }
@@ -155,7 +210,7 @@ private struct NotchMessage: View {
             Image(systemName: symbol).font(.title3).foregroundStyle(.secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(4)
                 if let button { Button(button, action: action).controlSize(.small).padding(.top, 2) }
             }
             Spacer(minLength: 0)
