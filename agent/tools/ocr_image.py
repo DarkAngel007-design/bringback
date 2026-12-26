@@ -1,7 +1,13 @@
 """Reads the text in photos. Everything happens on this Mac, and no photo is sent anywhere.
 
 The reading itself is done by a small Swift program, `read-text`, because Apple's recognition
-cannot be used from Python. To try it on your own photos:
+cannot be used from Python.
+
+What to expect, from seven real photos: clear printed text is nearly perfect. On a dim photo, single
+digits and decimal points can be wrong, so amounts need checking. Clear handwriting is readable with
+some wrong letters, and a hasty scrawl is not. Now and then, letters come out in another alphabet.
+
+To try it on your own photos:
 
     uv run python -m agent.tools.ocr_image photo.jpg
 """

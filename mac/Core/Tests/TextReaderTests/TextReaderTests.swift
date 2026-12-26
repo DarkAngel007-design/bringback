@@ -79,6 +79,19 @@ import UniformTypeIdentifiers
         #expect(text == "Corner Cafe\n24/12/2026\n\nCoffee\t3.50\nCarrot cake\t4.25\nTotal\t7.75")
     }
 
+    @Test(arguments: [-6, 6])
+    func keepsPricesBesideTheirItemsOnATiltedReceipt(tilt: Int) throws {
+        var drawing = Drawing()
+        drawing.size = CGSize(width: 1100, height: 1000)
+        drawing.tilt = CGFloat(tilt)
+        let text = try read(drawing.image([
+            .init(text: "Coffee", left: 150, top: 350), .init(text: "3.50", left: 850, top: 350),
+            .init(text: "Carrot cake", left: 150, top: 420), .init(text: "4.25", left: 850, top: 420),
+            .init(text: "Total", left: 150, top: 490), .init(text: "7.75", left: 850, top: 490)
+        ]))
+        #expect(text == "Coffee\t3.50\nCarrot cake\t4.25\nTotal\t7.75")
+    }
+
     @Test func emptyWallHasNoText() throws {
         #expect(try read(Drawing().image([])) == "")
     }

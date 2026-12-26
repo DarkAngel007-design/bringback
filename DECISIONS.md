@@ -515,6 +515,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | Question | Needed by |
 | --- | --- |
 | Whether the planner should see file names. In a first try with Qwen, a file name containing instructions changed the plan. Approval and the fixed tool list limit the harm, but 023 assumed names were harmless | Chunk 1 |
+| How the receipts job checks amounts. On a dim real receipt, 595.00 was read as 695.00 once and 85.09 as 8509, so the items should be checked against the total | Chunk 2 |
 | Whether `append_csv` writes a new file with the old and new rows. The safety rules forbid changing an original, so editing the user's spreadsheet in place is not allowed | Chunk 2 |
 
 ## Template

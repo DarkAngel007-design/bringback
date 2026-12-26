@@ -68,7 +68,8 @@ public enum TextReader {
     public static func read(_ file: URL) throws -> PhotoText {
         let image = try upright(file)
         let aspect = CGFloat(image.width) / CGFloat(image.height)
-        return PhotoText(blocks: ReadingOrder.blocks(try lines(in: image), aspect: aspect))
+        let (lines, slope) = try lines(in: image)
+        return PhotoText(blocks: ReadingOrder.blocks(lines, aspect: aspect, slope: slope))
     }
 
     /// Loads the photo the right way up. Phones often save photos sideways, with a note saying so.
@@ -84,18 +85,29 @@ public enum TextReader {
         return image
     }
 
-    static func lines(in image: CGImage) throws -> [TextLine] {
+    /// Also returns how far a line sinks from the left edge of the photo to the right edge, as a part
+    /// of the photo's height. It is zero when the photo was taken straight.
+    static func lines(in image: CGImage) throws -> (lines: [TextLine], slope: CGFloat) {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         request.automaticallyDetectsLanguage = true
         try VNImageRequestHandler(cgImage: image).perform([request])
-        return (request.results ?? []).compactMap { found in
+        let results = request.results ?? []
+        // Short words say little about the angle, so only the longer half counts.
+        let slopes = results.sorted { $0.boundingBox.width > $1.boundingBox.width }
+            .prefix((results.count + 1) / 2)
+            .filter { $0.topRight.x > $0.topLeft.x }
+            .map { ($0.topLeft.y - $0.topRight.y) / ($0.topRight.x - $0.topLeft.x) }
+            .sorted()
+        let slope = slopes.isEmpty ? 0 : slopes[slopes.count / 2]
+        let lines: [TextLine] = results.compactMap { found in
             guard let best = found.topCandidates(1).first else { return nil }
             // Vision counts from the bottom left.
             let box = found.boundingBox
             let fromTop = CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
             return TextLine(text: best.string, confidence: Double(best.confidence), box: fromTop)
         }
+        return (lines, slope)
     }
 }
