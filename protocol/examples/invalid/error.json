@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "type": "error",
+  "id": "msg_07",
+  "body": {
+    "code": "not_enough_space",
+    "message": "The Mac does not have enough free space for lecture.mp4.",
+    "in_reply_to": "msg_01"
+  }
+}

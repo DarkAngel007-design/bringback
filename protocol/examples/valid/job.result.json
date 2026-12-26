@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "type": "job.result",
+  "id": "msg_06",
+  "job_id": "job_01",
+  "body": {
+    "summary": "Your notes are ready: notes.pdf, 2 pages.",
+    "file_ids": [
+      "file_04"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "type": "plan.review",
+  "id": "msg_04",
+  "job_id": "job_01",
+  "body": {
+    "plan_id": "plan_01",
+    "summary": "Read 3 whiteboard photos and make one notes PDF.",
+    "steps": [
+      {
+        "tool": "ocr_image",
+        "description": "Read the text in 3 photos"
+      },
+      {
+        "tool": "make_pdf",
+        "description": "Make notes.pdf"
+      }
+    ],
+    "model": {
+      "kind": "local",
+      "name": "example-local-model"
+    }
+  }
+}

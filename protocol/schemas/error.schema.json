@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/error.schema.json",
+  "title": "Something went wrong",
+  "description": "Sent by either device. in_reply_to names the message that caused it. job_id is present only when the error belongs to a job.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "error"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "job_id": {
+      "$ref": "common.schema.json#/$defs/job_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z]",
+          "not": {
+            "pattern": "[^a-z0-9_]"
+          },
+          "description": "Stable name for code to act on, such as not_enough_space."
+        },
+        "message": {
+          "$ref": "common.schema.json#/$defs/text",
+          "description": "What happened, in plain words."
+        },
+        "next_step": {
+          "$ref": "common.schema.json#/$defs/text",
+          "description": "What the person can do about it."
+        },
+        "in_reply_to": {
+          "$ref": "common.schema.json#/$defs/message_id"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "next_step"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

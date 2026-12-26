@@ -48,7 +48,7 @@ Android app  <-- TLS over Wi-Fi -->  Core (Mac app)  <-- local socket -->  Agent
 
 The reasons are in `DECISIONS.md`. Do not change any of these without asking.
 
-1. The phone is always the client. It uploads to and downloads from the Mac and never runs a server.
+1. Both devices run a server, and either can connect. Whoever sends a file uploads it to the other device.
 2. Core is the only writer of job state and the only part that talks to the phone.
 3. The agent is a separate process. If it crashes, sharing keeps working.
 4. The model proposes a typed plan. Code validates it and decides what runs.
@@ -75,7 +75,7 @@ Pairing:
 2. The phone scans it, pins the fingerprint, and sends its public key with the secret.
 3. On every later connection the phone proves who it is by signing a random value from the Mac. Unknown keys are refused.
 
-After pairing, the phone finds the Mac with Bonjour. A WebSocket carries messages. HTTPS carries file bytes, with resume and a SHA-256 check.
+After pairing, the devices find each other with Bonjour. A WebSocket carries messages. HTTPS carries file bytes, with resume and a SHA-256 check.
 
 Every message uses one envelope:
 
@@ -98,7 +98,7 @@ One job: intake, plan, validate, approve, run, check, deliver.
 - Approval is a saved job state, not a paused program. Save the exact plan the user saw, and run only that plan
 - A replan after a failed check needs a new approval if its steps differ from the approved ones
 - Pin the exact Pydantic AI version, because it releases often. Set `PYDANTIC_AI_NO_VERSION_CHECK=1` and `PYDANTIC_AI_NO_BANNER=1` so offline mode makes no outside calls
-- First tools: `ocr_image` (Apple Vision through a small Swift helper), `make_pdf`, `extract_fields`, `append_csv`, `convert_file`, `find_files`
+- First tools: `ocr_image` (Apple Vision through a small Swift helper), `write_notes` (a model call with no tools), `make_pdf`, `extract_fields`, `append_csv`, `convert_file`, `find_files`
 
 ### Safety rules
 

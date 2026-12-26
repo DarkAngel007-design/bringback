@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/file.offer.schema.json",
+  "title": "A device has a file to send",
+  "description": "Sent by either device. The sender then uploads the bytes over HTTPS to the other device. job_id is present only when the file is the output of a job.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "file.offer"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "job_id": {
+      "$ref": "common.schema.json#/$defs/job_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "file_id": {
+          "$ref": "common.schema.json#/$defs/file_id"
+        },
+        "name": {
+          "$ref": "common.schema.json#/$defs/file_name"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Capped at the largest whole number every JSON parser keeps exact."
+        },
+        "sha256": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "mime_type": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 127,
+          "pattern": "^[a-z]+/",
+          "not": {
+            "pattern": "[^0-9A-Za-z!#$&^_.+/-]"
+          },
+          "description": "A hint from the sender, not proof of what the file is."
+        }
+      },
+      "required": [
+        "file_id",
+        "name",
+        "size_bytes",
+        "sha256",
+        "mime_type"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

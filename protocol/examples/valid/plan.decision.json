@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "type": "plan.decision",
+  "id": "msg_05",
+  "job_id": "job_01",
+  "body": {
+    "plan_id": "plan_01",
+    "decision": "approve"
+  }
+}

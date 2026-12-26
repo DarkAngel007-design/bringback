@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/plan.decision.schema.json",
+  "title": "The person approved or rejected a plan",
+  "description": "Phone to Mac. plan_id says exactly which plan was on screen. The Mac refuses a decision for any other plan.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "plan.decision"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "job_id": {
+      "$ref": "common.schema.json#/$defs/job_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "plan_id": {
+          "$ref": "common.schema.json#/$defs/plan_id"
+        },
+        "decision": {
+          "enum": [
+            "approve",
+            "reject"
+          ]
+        }
+      },
+      "required": [
+        "plan_id",
+        "decision"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "job_id",
+    "body"
+  ],
+  "additionalProperties": false
+}

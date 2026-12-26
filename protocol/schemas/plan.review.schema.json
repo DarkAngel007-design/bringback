@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/plan.review.schema.json",
+  "title": "A plan is waiting for approval",
+  "description": "Mac to phone. Holds what the person reads before approving. The runnable plan stays on the Mac under plan_id. A changed plan gets a new plan_id.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "plan.review"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "job_id": {
+      "$ref": "common.schema.json#/$defs/job_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "plan_id": {
+          "$ref": "common.schema.json#/$defs/plan_id"
+        },
+        "summary": {
+          "$ref": "common.schema.json#/$defs/text"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "properties": {
+              "tool": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-z]",
+                "not": {
+                  "pattern": "[^a-z0-9_]"
+                }
+              },
+              "description": {
+                "$ref": "common.schema.json#/$defs/text"
+              }
+            },
+            "required": [
+              "tool",
+              "description"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "model": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "local",
+                "cloud"
+              ],
+              "description": "When cloud, the approval screen must say that the job's content leaves the Mac."
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "plan_id",
+        "summary",
+        "steps",
+        "model"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "job_id",
+    "body"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "type": "job.create",
+  "id": "msg_02",
+  "job_id": "job_01",
+  "body": {
+    "instruction": "make notes",
+    "file_ids": []
+  }
+}
