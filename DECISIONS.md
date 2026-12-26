@@ -47,7 +47,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 030 | Pair on a separate, temporary port | Accepted | Chunk 1 |
 | 031 | The Mac app's identifier, and no App Sandbox | Accepted | Chunk 1 |
 | 032 | Send any type of file, of any size | Accepted | Chunk 1 |
-| 033 | How a file is offered, resumed and checked | Proposed | Chunk 1 |
+| 033 | How a file is offered, resumed and checked | Accepted | Chunk 1 |
 
 ---
 
@@ -452,7 +452,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** Very large files need their own tests, for memory use, for resuming and for a full disk.
 
 ## 033: How a file is offered, resumed and checked
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:**
 1. The sender offers the file with `POST /v1/files`. The answer says from which byte to start, which is past zero if part of it arrived earlier
