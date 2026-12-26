@@ -29,6 +29,14 @@ EXPECTED_FAILURES = {
     "job.result": ("$", "required"),  # does not say which job finished
     "error": ("$.body", "required"),  # does not say what to do next
 }
+ENVELOPE_TYPES = sorted(EXPECTED_FAILURES)
+
+# Pairing happens before the two devices trust each other, so it does not use the envelope.
+EXPECTED_FAILURES |= {
+    "pair.qr": ("$.secret", "minLength"),  # a secret short enough to guess
+    "pair.request": ("$", "required"),  # does not hold the secret
+    "pair.reply": ("$", "required"),  # refuses without saying what to do next
+}
 MESSAGE_TYPES = sorted(EXPECTED_FAILURES)
 
 type Message = dict[str, Any]
@@ -79,7 +87,7 @@ def test_invalid_example_is_refused_for_the_right_reason(message_type: str) -> N
     ]
 
 
-@pytest.mark.parametrize("message_type", MESSAGE_TYPES)
+@pytest.mark.parametrize("message_type", ENVELOPE_TYPES)
 def test_envelope_is_strict(message_type: str) -> None:
     valid = example("valid", message_type)
     other_type = "error" if message_type != "error" else "job.create"
@@ -99,6 +107,18 @@ def test_unsafe_file_name_is_refused(bad_name: str) -> None:
     message = copy.deepcopy(example("valid", "file.offer"))
     message["body"]["name"] = bad_name
     assert errors("file.offer", message)
+
+
+@pytest.mark.parametrize("message_type", sorted(set(MESSAGE_TYPES) - set(ENVELOPE_TYPES)))
+def test_pairing_message_is_strict(message_type: str) -> None:
+    valid = example("valid", message_type)
+    assert errors(message_type, valid | {"v": 2})
+    assert errors(message_type, valid | {"surprise": True})
+
+
+@pytest.mark.parametrize("bad_name", ["", " ", "a\nb", "a\u202eb", "a" * 65])
+def test_misleading_device_name_is_refused(bad_name: str) -> None:
+    assert errors("pair.request", example("valid", "pair.request") | {"name": bad_name})
 
 
 def test_failed_job_must_say_why() -> None:

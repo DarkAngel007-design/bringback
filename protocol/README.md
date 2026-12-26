@@ -18,6 +18,26 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `job.result` | Mac to phone | The job is done, and these are its files |
 | `error` | Either way | This went wrong, and here is what to do next |
 
+## Pairing
+
+These come before the two devices trust each other, so they do not use the envelope. They travel over HTTPS on a port that exists only while pairing.
+
+| Type | Direction | Says |
+| --- | --- | --- |
+| `pair.qr` | On the Mac's screen | Where the Mac is, its key fingerprint and a one-time secret |
+| `pair.request` | Phone to Mac | I saw your screen, and this is my name |
+| `pair.reply` | Mac to phone | Compare the digits, paired, or refused and why |
+
+Both devices work out the six digits themselves and never send them:
+
+1. Take HMAC-SHA256 with the secret's 16 bytes as the key. The message is the text `bringback pairing v1`, then the 32 bytes of the Mac's fingerprint, then the 32 bytes of the phone's
+2. Read the first 8 bytes as a big-endian number
+3. The code is that number modulo 1,000,000, padded with zeros to six digits
+
+`examples/pairing-codes.json` holds worked examples that every language must match.
+
+## Transport
+
 Messages travel over a WebSocket. File bytes do not: after a `file.offer`, the sender uploads the bytes over HTTPS to the other device.
 
 ## Rules

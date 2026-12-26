@@ -5,3 +5,7 @@ line_length:
 opt_in_rules:
   - force_unwrapping
   - implicitly_unwrapped_optional
+identifier_name:
+  excluded: [v] # the protocol's own field name
+cyclomatic_complexity:
+  ignores_case_statements: true
