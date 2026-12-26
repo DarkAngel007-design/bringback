@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The boomerang of the app icon in plain lines, because a pencil is too rough for this size. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:pathData="M9.5,6 L14.5,6 A5.5,5.5 0 0 1 14.5,17 L6,17 M9.5,13.2 L5.6,17 L9.5,20.8"
-        android:strokeWidth="2.4"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M5.4,6 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+    android:viewportWidth="760"
+    android:viewportHeight="760">
+    <group
+        android:translateX="-130"
+        android:translateY="-138">
+        <path
+            android:pathData="M196,424 C176,356 232,314 300,300 L672,214 C770,196 846,262 826,366 L744,736 C726,806 664,838 606,818 C548,796 536,746 552,690 L610,456 C616,424 600,410 566,420 L334,486 C268,504 214,484 196,424 Z M372,284 L426,458 M580,598 L752,632"
+            android:strokeWidth="64"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
 </vector>

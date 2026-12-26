@@ -20,7 +20,7 @@ This checks every example message in [`protocol/`](protocol/README.md) against i
 
 You need a Mac with Apple Silicon, macOS 14 or later, and Xcode.
 
-1. Open `mac/Bringback.xcodeproj` in Xcode and press **Run**. A tray icon appears in the menu bar
+1. Open `mac/Bringback.xcodeproj` in Xcode and press **Run**. A boomerang appears in the menu bar
 2. Click it, then click **Show QR Code**
 3. Click **Copy for the Fake Phone**, then run:
 

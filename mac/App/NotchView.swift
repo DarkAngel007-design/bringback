@@ -129,7 +129,7 @@ private struct NotchContent: View {
         case .notPaired:
             NotchMessage(
                 symbol: "smartphone", title: "No phone is paired",
-                detail: "Click the tray icon in the menu bar to pair one."
+                detail: "Click the boomerang in the menu bar to pair one."
             )
         case .explainNetwork:
             NotchMessage(

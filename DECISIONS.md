@@ -727,6 +727,8 @@ The phone asks the Mac's last address, and then looks for its announcement on th
 - Small things float around the big button. They give way to a finger and lean when the phone tilts, which needs no permission. Like the light, they rest after about a minute without a touch, because moving pictures use up the battery. With animations turned off in Android's settings, they stand still
 - Unpairing is a screen of its own: the person pulls the phone and the Mac apart until a cord snaps. That is hard to do by accident. A button does the same for everyone who cannot or does not want to drag, and asks for a second tap
 
+**The icon:** a boomerang in white pencil on black paper, on the phone and on the Mac. The owner did not want the colours of the app to be repeated on the outside, and chose it after seeing four rounds of drawings. `scripts/draw_icon.py` draws it in every size. The menu bar and Android's notifications use the same shape in plain lines.
+
 **Cost:** The fonts make the app a little under 1 MB larger. The big button and Files open the same list for now.
 
 ---
