@@ -1,5 +1,6 @@
 package bringback.app
 
+import android.net.Uri
 import bringback.link.FileSource
 import bringback.link.PreparedFile
 import bringback.link.TransferException
@@ -13,7 +14,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** One file on its way to the Mac. */
-data class Sending(val id: Long, val name: String, val state: State) {
+data class Sending(
+    val id: Long,
+    val name: String,
+    val state: State,
+    /** Where the file is on the phone, to show what is in it. */
+    val uri: Uri? = null
+) {
     sealed interface State {
         data object Waiting : State
 
@@ -29,6 +36,23 @@ data class Sending(val id: Long, val name: String, val state: State) {
     }
 
     val isOver: Boolean get() = state is State.Done || state is State.Failed
+}
+
+/** A source that is a file on this phone. */
+interface OnPhone {
+    val uri: Uri
+}
+
+/** How far all of them are together, from 0 to 1. */
+fun List<Sending>.progress(): Float {
+    if (isEmpty()) return 0f
+    val done = sumOf { file ->
+        when (val state = file.state) {
+            is Sending.State.Moving -> state.sent.toDouble() / maxOf(1, state.total)
+            else -> if (file.isOver) 1.0 else 0.0
+        }
+    }
+    return (done / size).toFloat()
 }
 
 /** What the queue needs from the rest of the app. A test can stand in for it. */
@@ -53,7 +77,8 @@ class SendQueue(private val scope: CoroutineScope, private val courier: Courier)
         val added = sources.map { ids.incrementAndGet() to it }
         mutableFiles.update { old ->
             val kept = if (old.all { it.isOver }) emptyList() else old
-            kept + added.map { (id, source) -> Sending(id, source.name, Sending.State.Waiting) }
+            kept +
+                added.map { (id, source) -> Sending(id, source.name, Sending.State.Waiting, (source as? OnPhone)?.uri) }
         }
         waiting += added
         if (work?.isActive != true) work = scope.launch { sendAll() }

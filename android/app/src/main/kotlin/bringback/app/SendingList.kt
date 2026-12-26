@@ -5,9 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import bringback.app.Sending.State
@@ -32,59 +30,48 @@ fun sendingTitle(files: List<Sending>): String = stringResource(
     }
 )
 
+/** Tells the app that the person can see the files, so a problem needs no notification. */
 @Composable
-fun SendingList(files: List<Sending>, modifier: Modifier = Modifier) {
+fun Watching() {
     val app = LocalContext.current.bringback
     DisposableEffect(app) {
         app.watchers++
         onDispose { app.watchers-- }
     }
-    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        items(files, key = { it.id }) { SendingRow(it) }
-    }
 }
 
 @Composable
-private fun SendingRow(file: Sending) {
+fun SendingRow(file: Sending) {
     val state = file.state
-    Column(
+    Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Thumbnail(file, 52.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 file.name,
-                Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis
             )
-            if (state !is State.Failed) {
-                Text(
-                    describe(state),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        when (state) {
-            is State.Moving -> LinearProgressIndicator(
-                progress = { if (state.total == 0L) 1f else state.sent.toFloat() / state.total },
-                modifier = Modifier.fillMaxWidth()
-            )
-            State.Reading, State.Looking -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            is State.Failed -> Text(
-                explain(state.problem),
+            Text(
+                if (state is State.Failed) explain(state.problem) else describe(state),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
+                color = if (state is State.Failed) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
             )
-            State.Waiting, State.Done -> Unit
         }
     }
 }
 
 @Composable
-private fun describe(state: State): String = when (state) {
+fun describe(state: State): String = when (state) {
     State.Waiting -> stringResource(R.string.state_waiting)
     State.Reading -> stringResource(R.string.state_reading)
     State.Looking -> stringResource(R.string.state_looking)

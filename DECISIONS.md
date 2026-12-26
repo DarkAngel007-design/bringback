@@ -682,6 +682,8 @@ The phone asks the Mac's last address, and then looks for its announcement on th
 - Only files that another app hands over properly are accepted. A plain path could point into our own private folder, and the phone would then send it for the other app
 - Text or a link becomes a small text file
 
+The app has fixed colours of its own, night blue and amber, instead of the ones that Android takes from the person's wallpaper. It looks the same everywhere, and like the icon.
+
 **Other options:** Android's own scheduler for transfers, which may wait for a better moment while the person looks at the screen, and does not exist before Android 14. Copy every file first, which would make waiting files safe but needs the space twice.
 
 **Checked:** On a virtual phone with Android 17: three files from the Files app at once, 400 MB with the screen off and the connection cut in the middle, a missing Mac, an unpaired phone, and another app that tries to have our own file sent.

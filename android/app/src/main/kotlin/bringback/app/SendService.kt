@@ -92,12 +92,6 @@ class SendService : Service() {
 
     private fun progress(files: List<Sending>): Notification {
         val count = maxOf(1, files.size)
-        val done = files.sumOf { file ->
-            when (val state = file.state) {
-                is Sending.State.Moving -> state.sent.toDouble() / maxOf(1, state.total)
-                else -> if (file.isOver) 1.0 else 0.0
-            }
-        }
         val stop = PendingIntent.getService(
             this,
             0,
@@ -107,7 +101,7 @@ class SendService : Service() {
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(resources.getQuantityString(R.plurals.notify_sending, count, count))
-            .setProgress(PARTS, (done / count * PARTS).toInt(), files.none { it.state is Sending.State.Moving })
+            .setProgress(PARTS, (files.progress() * PARTS).toInt(), files.none { it.state is Sending.State.Moving })
             .setContentIntent(openApp())
             .addAction(0, getString(R.string.stop), stop)
             .setOngoing(true)

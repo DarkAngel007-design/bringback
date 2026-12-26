@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -98,13 +99,15 @@ class ShareActivity : ComponentActivity() {
         val files by bringback.queue.files.collectAsStateWithLifecycle()
         val isOver = files.isNotEmpty() && files.all { it.isOver }
         val isAllSent = isOver && files.all { it.state is Sending.State.Done }
-        Title(sendingTitle(files))
-        SendingList(files, Modifier.heightIn(max = 320.dp))
+        Watching()
+        SendingSummary(files, isAllSent)
         TextButton(::finish, Modifier.fillMaxWidth()) {
             Text(stringResource(if (isOver) R.string.done else R.string.hide))
         }
+        val feel = LocalHapticFeedback.current
         LaunchedEffect(isAllSent) {
             if (isAllSent) {
+                feel.performHapticFeedback(HapticFeedbackType.Confirm)
                 // Long enough to read, and then out of the way.
                 delay(1800.milliseconds)
                 finish()

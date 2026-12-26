@@ -13,7 +13,9 @@ import java.io.FileNotFoundException
 import java.io.InputStream
 
 /** A file that another app lets us read. */
-private class SharedFile(private val resolver: ContentResolver, private val uri: Uri) : FileSource {
+private class SharedFile(private val resolver: ContentResolver, override val uri: Uri) :
+    FileSource,
+    OnPhone {
     override val mimeType: String? = runCatching { resolver.getType(uri) }.getOrNull()
 
     override val name: String = run {

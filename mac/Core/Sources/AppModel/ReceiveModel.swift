@@ -25,6 +25,7 @@ public final class ReceiveModel {
     private var arriving: [Arriving] = []
     private var justArrived: [URL] = []
     private var problem: Notice?
+    private var isHeld = false
 
     private let folder: URL
     private let network: NetworkAccess
@@ -48,7 +49,7 @@ public final class ReceiveModel {
         folder: URL = ReceiveModel.downloads,
         announcer: any MacAnnouncer = BonjourAnnouncer(),
         bindTo: String = "0.0.0.0",
-        linger: Duration = .seconds(6)
+        linger: Duration = .seconds(10)
     ) {
         self.network = network
         self.folder = folder
@@ -76,9 +77,25 @@ public final class ReceiveModel {
         }
     }
 
+    /// While the person points at the files, they stay. Afterwards the wait starts again.
+    public func hold(_ isHeld: Bool) {
+        guard !justArrived.isEmpty, isHeld != self.isHeld else { return }
+        self.isHeld = isHeld
+        if isHeld { hiding?.cancel() } else { hideLater() }
+    }
+
+    private func hideLater() {
+        hiding?.cancel()
+        hiding = Task {
+            try? await Task.sleep(for: linger)
+            if !Task.isCancelled { justArrived = [] }
+        }
+    }
+
     /// The person has seen the files or the problem.
     public func dismiss() {
         hiding?.cancel()
+        isHeld = false
         justArrived = []
         problem = nil
     }
@@ -140,11 +157,7 @@ public final class ReceiveModel {
             arriving.removeAll { $0.id == id }
             justArrived.append(url)
             recent = Array(([url] + recent).prefix(5))
-            hiding?.cancel()
-            hiding = Task {
-                try? await Task.sleep(for: linger)
-                if !Task.isCancelled { justArrived = [] }
-            }
+            if !isHeld { hideLater() }
         }
     }
 }
