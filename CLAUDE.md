@@ -74,7 +74,9 @@ Pairing:
 1. The Mac shows a QR code with its address, its certificate fingerprint and a one-time secret that expires.
 2. The phone scans it, checks the fingerprint, and sends its public key with the secret.
 3. Both screens show the same six-digit code. The person confirms on the Mac that they match, and only then are the keys saved.
-4. On every later connection the phone proves who it is by signing a random value from the Mac. Unknown keys are refused.
+4. On every later connection, in either direction, both devices check each other's saved key with mutual TLS. Unknown keys are refused.
+
+One phone per Mac in version 1. If both devices connect at once, keep the phone's connection. If one connects twice, keep its newest.
 
 After pairing, the devices find each other with Bonjour. A WebSocket carries messages. HTTPS carries file bytes, with resume and a SHA-256 check.
 

@@ -39,8 +39,8 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 022 | Apache 2.0 license | Accepted | Chunk 0 |
 | 023 | The plan format | Accepted | Chunk 0 |
 | 024 | Pair by QR code and matching codes | Accepted | Chunk 1 |
-| 025 | Both devices prove who they are with mutual TLS | Proposed | Chunk 1 |
-| 026 | One phone per Mac in version 1 | Proposed | Chunk 1 |
+| 025 | Both devices prove who they are with mutual TLS | Accepted | Chunk 1 |
+| 026 | One phone per Mac in version 1 | Accepted | Chunk 1 |
 
 ---
 
@@ -328,7 +328,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Revisit if:** Testers click **They match** without looking. Typing the code would then be safer.
 
 ## 025: Both devices prove who they are with mutual TLS
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** On every connection after pairing, in either direction, each device shows its certificate and the other checks it against the saved key. Unknown keys are refused. If both devices connect at once, the phone's connection is kept. If one device connects twice, its newest connection is kept.
 
@@ -339,7 +339,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** Certificate setup is fiddly, especially for a server on Android. Prove it works on both platforms before building on it.
 
 ## 026: One phone per Mac in version 1
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** Pairing a new phone replaces the old one, after a warning. Phones are stored in a way that allows more later.
 
