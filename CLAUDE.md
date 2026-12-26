@@ -17,7 +17,7 @@ Example: share three whiteboard photos from the phone, type "make notes", approv
 
 In:
 - Pair once with a QR code and a matching code on both screens
-- Send files both ways: notch drop on the Mac, share sheet on Android
+- Send files both ways: notch drop on the Mac, share sheet on Android. Any type, any size (032)
 - Attach an instruction to anything sent
 - Three jobs: photos to a notes PDF, receipts to a spreadsheet, convert or shrink a file
 - Approve, follow and undo every job
