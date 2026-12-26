@@ -94,13 +94,13 @@ public enum TextReader {
         request.automaticallyDetectsLanguage = true
         try VNImageRequestHandler(cgImage: image).perform([request])
         let results = request.results ?? []
-        // Short words say little about the angle, so only the longer half counts.
-        let slopes = results.sorted { $0.boundingBox.width > $1.boundingBox.width }
-            .prefix((results.count + 1) / 2)
-            .filter { $0.topRight.x > $0.topLeft.x }
-            .map { ($0.topLeft.y - $0.topRight.y) / ($0.topRight.x - $0.topLeft.x) }
-            .sorted()
-        let slope = slopes.isEmpty ? 0 : slopes[slopes.count / 2]
+        let slope = Tilt.slope(of: results.filter { $0.topRight.x > $0.topLeft.x }.map { found in
+            let (left, right) = (found.topLeft, found.topRight)
+            // Vision counts from the bottom, so turn the height around.
+            let box = found.boundingBox
+            let fromTop = CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
+            return Tilt.Sample(box: fromTop, slope: (left.y - right.y) / (right.x - left.x))
+        })
         let lines: [TextLine] = results.compactMap { found in
             guard let best = found.topCandidates(1).first else { return nil }
             // Vision counts from the bottom left.
