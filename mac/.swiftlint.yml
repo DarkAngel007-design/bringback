@@ -7,6 +7,8 @@ opt_in_rules:
   - force_unwrapping
   - implicitly_unwrapped_optional
 identifier_name:
-  excluded: [v] # the protocol's own field name
+  excluded: [v, id] # the protocol's own field names
+nesting:
+  type_level: 2 # CodingKeys inside a small message type
 cyclomatic_complexity:
   ignores_case_statements: true

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/file.reply.schema.json",
+  "title": "The receiver's answer to an offered or uploaded file",
+  "description": "Sent by whichever device receives the file, as the answer to POST /v1/files and PUT /v1/files/<file_id>. send means upload the bytes from offset on. done means the file was checked and saved. refused is final until the person acts.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "state": {
+      "enum": [
+        "send",
+        "done",
+        "refused"
+      ]
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "How many bytes the receiver already has. Required when state is send."
+    },
+    "message": {
+      "$ref": "common.schema.json#/$defs/text",
+      "description": "What happened, in plain words. Required when refused."
+    },
+    "next_step": {
+      "$ref": "common.schema.json#/$defs/text",
+      "description": "What the person can do about it. Required when refused."
+    }
+  },
+  "required": [
+    "v",
+    "state"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "send"
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "required": [
+          "offset"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "refused"
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "required": [
+          "message",
+          "next_step"
+        ]
+      }
+    }
+  ]
+}

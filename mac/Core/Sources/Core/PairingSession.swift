@@ -93,28 +93,28 @@ public actor PairingSession {
 
     private func answer(_ request: LinkRequest) async -> LinkReply {
         switch (request.method, request.path) {
-        case ("POST", "/v1/pair"): receive(request).http
+        case ("POST", "/v1/pair"): receive(await request.body.message(), from: request.device).http
         case ("GET", "/v1/pair"): await result(for: request.device).http
         default: LinkReply(status: 404)
         }
     }
 
     /// A phone sends the secret. The first one to get it right is the only one that can use it.
-    private func receive(_ request: LinkRequest) -> PairReply {
-        guard let message = PairRequest(json: request.body) else { return .badRequest }
+    private func receive(_ body: Data?, from device: Fingerprint) -> PairReply {
+        guard let message = body.flatMap(PairRequest.init(json:)) else { return .badRequest }
         guard secret.matches(message.secret) else { return .wrongSecret }
         switch state {
         case .waiting:
-            state = .comparing(PairedPhone(fingerprint: request.device, name: message.name))
+            state = .comparing(PairedPhone(fingerprint: device, name: message.name))
             startDeadline()
-            let code = secret.code(mac: identity.fingerprint, phone: request.device)
+            let code = secret.code(mac: identity.fingerprint, phone: device)
             show.yield(.compare(name: message.name, code: code))
             return .compare
         case .comparing(let phone):
             // The same phone may ask again if it lost the first reply.
-            return phone.fingerprint == request.device ? .compare : .alreadyUsed
-        case .ended(let reply, let device):
-            return device == nil || device == request.device ? reply : .alreadyUsed
+            return phone.fingerprint == device ? .compare : .alreadyUsed
+        case .ended(let reply, let owner):
+            return owner == nil || owner == device ? reply : .alreadyUsed
         }
     }
 

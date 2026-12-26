@@ -3,8 +3,11 @@
 //   trust <fingerprint>          accept this phone, without pairing
 //   forget                       stop accepting any phone
 //   phone                        say which phone is trusted
+//   receive <free> <folder>      take files into this folder. free is the space to report, or real
 //   serve                        start the main server and report its port
+//   send <port> <fingerprint> <path>   send a file to a device on this Mac
 //   call <port> <fingerprint>    connect to a device on this Mac and say hello
+//   memory                       the most memory this program has used, in MB
 //   pair <seconds>               start pairing and report the text of the QR code
 //   event                        wait for the next thing pairing would show the person
 //   confirm                      the person says the digits match
@@ -31,7 +34,7 @@ func describe(_ event: PairingSession.Event?) -> [String: Any] {
 let log: @Sendable (String) -> Void = { FileHandle.standardError.write(Data("\($0)\n".utf8)) }
 let identity = try DeviceIdentity.generate()
 let phones = try PairedPhones(store: MemoryStore())
-let server = LinkServer(identity: identity, log: log, isTrusted: { phones.contains($0) })
+var receiver: FileReceiver?
 var session: PairingSession?
 
 try report([
@@ -49,12 +52,29 @@ try report([
     case ("phone", _):
         return ["key": phones.current?.fingerprint.description ?? "", "name": phones.current?.name ?? ""]
     case ("serve", _):
+        let server = LinkServer(identity: identity, receiver: receiver, log: log, isTrusted: { phones.contains($0) })
         return ["port": try await server.start()]
+    case ("receive", _):
+        let folder = URL(filePath: words[2...].joined(separator: " "), directoryHint: .isDirectory)
+        if let free = Int64(words[1]) {
+            receiver = try FileReceiver(folder: folder, freeSpace: { _ in free }, log: log)
+        } else {
+            receiver = try FileReceiver(folder: folder, log: log)
+        }
+    case ("send", _):
+        guard let port = Int(words[1]), let phone = Fingerprint(hex: words[2]) else { return ["error": "bad command"] }
+        let path = words[3...].joined(separator: " ")
+        let sender = FileSender(identity: identity, host: "127.0.0.1", port: port, expecting: phone)
+        try await sender.send(URL(filePath: path))
     case ("call", let device?):
         let port = words.count == 3 ? Int(words[1]) ?? 0 : 0
         let response = try await LinkClient(identity: identity)
             .get("/v1/hello", host: "127.0.0.1", port: port, expecting: device)
         return ["status": response.status, "body": response.body]
+    case ("memory", _):
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        return ["mb": usage.ru_maxrss / 1_000_000]
     case ("pair", _):
         let seconds = words.last.flatMap(Double.init) ?? 120
         let new = PairingSession(identity: identity, phones: phones, lifetime: .seconds(seconds), log: log)

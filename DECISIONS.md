@@ -47,6 +47,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 030 | Pair on a separate, temporary port | Accepted | Chunk 1 |
 | 031 | The Mac app's identifier, and no App Sandbox | Accepted | Chunk 1 |
 | 032 | Send any type of file, of any size | Accepted | Chunk 1 |
+| 033 | How a file is offered, resumed and checked | Accepted | Chunk 1 |
 
 ---
 
@@ -449,6 +450,32 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Other options:** A generous limit, such as 10 GB. It is simpler to test, but it would still surprise someone with a long video.
 
 **Cost:** Very large files need their own tests, for memory use, for resuming and for a full disk.
+
+## 033: How a file is offered, resumed and checked
+**Status:** Accepted, 2026-12-26
+
+**What:**
+1. The sender offers the file with `POST /v1/files`. The answer says from which byte to start, which is past zero if part of it arrived earlier
+2. The sender uploads the rest with `PUT /v1/files/<file_id>`
+3. The receiver checks the SHA-256 of the whole file. Only then does the file appear in its folder
+
+**Why:**
+- The offer needs an answer at once: is there space, and where to start? A request over HTTPS gives one. So `file.offer` goes over HTTPS, and not over the WebSocket as 009 suggested for all messages. Job messages still use the WebSocket
+- The file ID stays the same on every try. A lost connection, a restart or a lost answer never causes a second copy
+
+**Also decided here:**
+- A half-finished file is kept in a hidden folder for seven days, then removed
+- A file never replaces another. The second `photo.jpg` becomes `photo 2.jpg`
+- Received files are marked as coming from elsewhere, as AirDrop does, so macOS checks an app before it is first opened
+- 100 MB of the disk is always left free
+
+**Checked:** 5.4 GB between two copies of the Mac code at about 1.1 GB per second, using about 20 MB of memory on each side. Also dropped connections, a killed app, a damaged file, a disk that really filled up, and several files at once.
+
+**Other options:** Send the offer over the WebSocket and wait for a message back. Send the hash at the end, which avoids reading the file twice but makes resuming harder.
+
+**Cost:** The sender reads the whole file once before it starts. That is a few seconds for 5 GB on a Mac, and probably longer on a phone.
+
+**Revisit if:** That first read feels slow on a real phone in chunk 2.
 
 ---
 

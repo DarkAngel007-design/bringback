@@ -31,10 +31,11 @@ EXPECTED_FAILURES = {
 }
 ENVELOPE_TYPES = sorted(EXPECTED_FAILURES)
 
-# Pairing happens before the two devices trust each other, so it does not use the envelope.
+# These are plain HTTPS requests and answers, so they do not use the envelope.
 EXPECTED_FAILURES |= {
     "pair.qr": ("$.secret", "minLength"),  # a secret short enough to guess
     "pair.request": ("$", "required"),  # does not hold the secret
+    "file.reply": ("$", "required"),  # does not say where to start
     "pair.reply": ("$", "required"),  # refuses without saying what to do next
 }
 MESSAGE_TYPES = sorted(EXPECTED_FAILURES)
@@ -110,7 +111,7 @@ def test_unsafe_file_name_is_refused(bad_name: str) -> None:
 
 
 @pytest.mark.parametrize("message_type", sorted(set(MESSAGE_TYPES) - set(ENVELOPE_TYPES)))
-def test_pairing_message_is_strict(message_type: str) -> None:
+def test_message_without_envelope_is_strict(message_type: str) -> None:
     valid = example("valid", message_type)
     assert errors(message_type, valid | {"v": 2})
     assert errors(message_type, valid | {"surprise": True})
