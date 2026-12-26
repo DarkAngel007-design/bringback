@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let live = LivePhone()
         sending = SendModel(pair: { pairing.pair }, network: network, finder: LiveFinder(live: live))
         receiving = ReceiveModel(network: network, live: live)
-        presence = PresenceModel(live: live, pair: { pairing.pair })
+        presence = PresenceModel(live: live, pair: { pairing.pair }, phoneLeft: { pairing.phoneLeft() })
         jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
     }
 
@@ -56,8 +56,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let models = NotchModels(
             pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs
         )
-        slide = SlideWindow(presence: presence)
-        notch = NotchController(models: models)
+        let slide = SlideWindow(presence: presence)
+        self.slide = slide
+        notch = NotchController(models: models) { await slide.swallow($0, on: $1) }
         followPhone()
         // The notch must know at once whether a phone is paired, before the panel is ever opened.
         Task { await pairing.load() }

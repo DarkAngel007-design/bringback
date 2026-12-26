@@ -21,6 +21,7 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `drag.start` | Phone to Mac | A finger picked this up. Here is its name and a small picture |
 | `drag.move` | Phone to Mac | It is here now, and this far on its way to you |
 | `drag.end` | Phone to Mac | The finger let go, and it was dropped or not |
+| `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. The Mac sends it with `POST /v1/unpair` |
 
 ## Pairing
 

@@ -88,7 +88,7 @@ Every message after pairing uses one envelope:
 { "v": 1, "type": "job.create", "id": "msg_01", "job_id": "job_01", "body": {} }
 ```
 
-Types in version 1: `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result`, `error`, `phone.ready`, `drag.start`, `drag.move`, `drag.end`.
+Types in version 1: `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result`, `error`, `phone.ready`, `drag.start`, `drag.move`, `drag.end`, `pair.end`.
 
 JSON Schemas in `protocol/` are the source of truth. Swift, Kotlin and Python must all validate against the same example messages.
 

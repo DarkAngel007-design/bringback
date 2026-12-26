@@ -15,6 +15,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -30,6 +31,7 @@ class PairingModelTest {
         var saveFails = false
         var loadFails = false
         var starts = 0
+        override val partings = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
         override suspend fun load() = if (loadFails) throw IOException("damaged") else saved
 
@@ -63,6 +65,17 @@ class PairingModelTest {
     private val world = World()
 
     private fun scanning() = PairingModel(world).apply { scan() }
+
+    @Test
+    fun `unpairing on the Mac shows here at once, but does not end a new pairing`() {
+        world.saved = PairedMac(Fingerprint.parse(key)!!, "192.168.1.20")
+        val model = PairingModel(world)
+        world.partings.tryEmit(Unit)
+        assertEquals(Screen.Left, model.screen.value)
+        model.scan()
+        world.partings.tryEmit(Unit)
+        assertEquals(Screen.Scan(), model.screen.value)
+    }
 
     @Test
     fun `first start explains, and a paired phone says so`() {

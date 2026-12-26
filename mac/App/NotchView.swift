@@ -27,6 +27,7 @@ struct NotchView: View {
     private enum Content: Equatable {
         case compare(name: String, code: String, until: Date)
         case paired(String)
+        case left(String)
         case sending(SendModel.Headline)
         case receiving(ReceiveModel.Headline)
         case drop
@@ -42,6 +43,8 @@ struct NotchView: View {
             return .compare(name: name, code: code, until: until)
         }
         if let justPaired { return .paired(justPaired) }
+        if let left = pairing.lastLeft { return .left(left) }
+        if shape.swallows > 0 { return nil }
         if sending.isDragging { return .drop }
         if models.jobs.screen != .idle { return .job }
         let outgoing = sending.headline == retired ? nil : sending.headline
@@ -65,10 +68,17 @@ struct NotchView: View {
         .onChange(of: isTyping) { onTyping(isTyping) }
         .onChange(of: pairing.screen) { before, now in celebrate(before, now) }
         .task(id: sending.headline) { await retireWhenOld() }
+        .task(id: pairing.lastLeft) { await forgetWhoLeft() }
         .task(id: justPaired) {
             try? await Task.sleep(for: .seconds(2.5))
             if !Task.isCancelled { justPaired = nil }
         }
+    }
+
+    private func forgetWhoLeft() async {
+        guard pairing.lastLeft != nil else { return }
+        try? await Task.sleep(for: .seconds(4))
+        if !Task.isCancelled { pairing.lastLeft = nil }
     }
 
     private var isTyping: Bool {
@@ -82,6 +92,9 @@ struct NotchView: View {
                 VStack(spacing: 14) { CompareView(name: name, code: code, until: until, pairing: pairing) }
             case .paired(let name):
                 Label("Paired with \(name)", systemImage: "checkmark.circle.fill")
+                    .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+            case .left(let name):
+                Label("\(name) has unpaired", systemImage: "link.badge.minus")
                     .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
             case .sending(let headline):
                 NotchContent(headline: headline, sending: sending, network: models.network)

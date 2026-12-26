@@ -71,7 +71,8 @@ fun PairingScreen(screen: Screen, transfers: Transfers, isCameraAllowed: Boolean
         Swap(screen, "pairing") { shown ->
             when (shown) {
                 Screen.Loading -> Unit
-                Screen.Welcome -> Welcome(actions)
+                Screen.Welcome -> Welcome(R.string.welcome_title, actions)
+                Screen.Left -> Welcome(R.string.left_title, actions)
                 is Screen.Scan -> if (isCameraAllowed) Scanner(shown.sawOtherCode, actions) else CameraOff(actions)
                 Screen.Connecting -> Connecting(actions)
                 is Screen.Compare -> Compare(shown.code, actions)
@@ -121,14 +122,14 @@ private fun Page(
 private fun Body(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)
 
 @Composable
-private fun Welcome(actions: PairingActions) {
+private fun Welcome(title: Int, actions: PairingActions) {
     val steps = listOf(
         stringResource(R.string.welcome_step_1, stringResource(R.string.app_name)),
         stringResource(R.string.welcome_step_2),
         stringResource(R.string.welcome_step_3)
     )
     Page(
-        stringResource(R.string.welcome_title),
+        stringResource(title),
         text = {
             Panel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {

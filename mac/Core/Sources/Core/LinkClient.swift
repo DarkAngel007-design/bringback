@@ -55,6 +55,16 @@ public struct LinkClient: Sendable {
         return try await send(request, port: port, expecting: expecting)
     }
 
+    /// Tells a phone that it is not paired any more. It checks that this comes from its own Mac.
+    public func unpair(at place: PhoneAddress, expecting: Fingerprint) async throws {
+        let message: [String: Any] = [
+            "v": 1, "type": "pair.end", "id": "msg_" + UUID().uuidString.lowercased(), "body": [String: Any]()
+        ]
+        var request = OutgoingRequest(method: .POST, path: "/v1/unpair", host: place.host, patience: .seconds(5))
+        request.body = .data(try JSONSerialization.data(withJSONObject: message))
+        _ = try await send(request, port: place.port, expecting: expecting)
+    }
+
     func send(_ request: OutgoingRequest, port: Int, expecting: Fingerprint) async throws -> LinkResponse {
         let stream = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
             .connectTimeout(.seconds(10))

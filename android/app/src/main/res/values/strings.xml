@@ -4,6 +4,7 @@
     <string name="app_name" translatable="false">Bringback</string>
 
     <string name="welcome_title">Pair with your Mac</string>
+    <string name="left_title">Your Mac has unpaired</string>
     <string name="welcome_text">Your phone and your Mac then work as one. You do this once, and both need to be on the same Wi-Fi.</string>
     <string name="welcome_step_1">On your Mac, click the %1$s icon in the menu bar.</string>
     <string name="welcome_step_2">Click Show QR Code.</string>
@@ -15,6 +16,7 @@
     <string name="camera_title">The camera is off for %1$s</string>
     <string name="camera_text">It is only used to scan the code on your Mac. No picture is saved.</string>
     <string name="open_settings">Open Settings</string>
+    <string name="back">Back</string>
     <string name="cancel">Cancel</string>
 
     <string name="connecting">Looking for your Mac…</string>
@@ -49,8 +51,7 @@
     <string name="my_mac_title">You and your Mac</string>
     <string name="my_mac_text">Whatever you send lands in Downloads, in the folder %1$s. On your Mac, and on this phone.</string>
     <string name="pull_title">Breaking up?</string>
-    <string name="pull_text">Pull the two apart until the cord snaps. To pair again, you scan a new code. Remove this phone on your Mac too.</string>
-    <string name="stay">Stay together</string>
+    <string name="pull_text">Pull the two apart until the cord snaps, or tap Unpair. Your Mac lets go at the same moment.</string>
     <string name="snapped_title">And… it’s over.</string>
 
     <string name="try_again">Try Again</string>

@@ -322,7 +322,7 @@ public class FileReceiver(
 }
 
 /** Like `readNBytes`, which older versions of Android do not have. */
-private fun InputStream.readNBytesOf(most: Int): ByteArray {
+internal fun InputStream.readNBytesOf(most: Int): ByteArray {
     val bytes = ByteArray(most)
     var count = 0
     while (count < most) {

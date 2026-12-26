@@ -12,6 +12,8 @@ import kotlinx.coroutines.withContext
 class RealPairingWorld(private val context: Context) : PairingWorld {
     private val store = context.bringback.pairedMac
 
+    override val partings = context.bringback.partings
+
     override suspend fun load(): PairedMac? = withContext(Dispatchers.IO) { store.load() }
 
     override suspend fun save(mac: PairedMac) = withContext(Dispatchers.IO) {
@@ -20,9 +22,9 @@ class RealPairingWorld(private val context: Context) : PairingWorld {
     }
 
     override suspend fun forget() = withContext(Dispatchers.IO) {
-        ConnectionService.stop(context)
-        store.forget()
-        context.bringback.arrivals.forget()
+        // While the line is still open. If the Mac is away, it has to be unpaired there as well.
+        context.bringback.line?.sayUnpaired()
+        context.bringback.forgetMac()
     }
 
     override suspend fun start(offer: PairingOffer): PairingWorld.Attempt {

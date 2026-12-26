@@ -19,7 +19,8 @@ final class NotchController {
     /// The drag pasteboard keeps the last drag, so a new one is recognised by its count.
     private var lastDrag = NSPasteboard(name: .drag).changeCount
 
-    init(models: NotchModels) {
+    /// `onSend` shows how files that were dropped for the phone go into the notch of this screen.
+    init(models: NotchModels, onSend: @escaping ([URL], NSScreen?) async -> Void) {
         self.models = models
         window = NotchPanel(
             contentRect: CGRect(origin: .zero, size: Self.roomy),
@@ -36,9 +37,17 @@ final class NotchController {
             self?.fit($0)
         } onTyping: { [window] in window.isTyping = $0 }
         let dropView = NotchDropView(rootView: view)
-        dropView.onDrop = { files, target in
+        dropView.onDrop = { [shape, window] files, target in
             switch target {
-            case .phone: models.sending.add(files)
+            case .phone:
+                if models.pairing.pair != nil {
+                    Task {
+                        shape.swallows += 1
+                        await onSend(files, window.screen)
+                        shape.swallows -= 1
+                    }
+                }
+                models.sending.add(files)
             case .agent: models.jobs.drop(files)
             }
         }
@@ -133,6 +142,8 @@ final class NotchPanel: NSPanel {
 final class NotchShapeModel {
     /// The size of the real notch, or zero on a screen without one.
     var notch = CGSize.zero
+    /// More than zero while files go into the notch. The panel makes room, because it would cover them.
+    var swallows = 0
     /// The half that a file is held over.
     var target: DropTarget?
 }

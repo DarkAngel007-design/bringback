@@ -25,15 +25,29 @@ public sealed interface LiveMessage {
 
     public data class DragEnd(val dragId: String, val dropped: Boolean) : LiveMessage
 
+    /** The person has unpaired on this phone. */
+    public data object Unpaired : LiveMessage
+
     public companion object {
         public const val LONGEST_PREVIEW: Int = 60_000
 
         public fun newDragId(): String = "drag_${UUID.randomUUID()}"
+
+        /** Whether [text] is the Mac saying that the person has unpaired there. */
+        internal fun isUnpaired(text: String): Boolean = try {
+            val message = strictJson.decodeFromString<Envelope<EmptyBody>>(text)
+            message.v == 1 && message.type == UNPAIRED && message.id.startsWith("msg_")
+        } catch (_: IllegalArgumentException) {
+            false
+        }
     }
 }
 
 @Serializable
 private data class Envelope<T>(val v: Int, val type: String, val id: String, val body: T)
+
+@Serializable
+private class EmptyBody
 
 @Serializable
 private data class ReadyBody(val port: Int)
@@ -52,6 +66,8 @@ private data class MoveBody(@SerialName("drag_id") val dragId: String, val acros
 @Serializable
 private data class EndBody(@SerialName("drag_id") val dragId: String, val dropped: Boolean)
 
+private const val UNPAIRED = "pair.end"
+
 private val json = Json(strictJson) { explicitNulls = false }
 
 internal fun LiveMessage.encode(): String = when (this) {
@@ -67,6 +83,7 @@ internal fun LiveMessage.encode(): String = when (this) {
     )
     is LiveMessage.DragMove -> wrap("drag.move", MoveBody(dragId, share(across), share(out)))
     is LiveMessage.DragEnd -> wrap("drag.end", EndBody(dragId, dropped))
+    LiveMessage.Unpaired -> wrap(UNPAIRED, EmptyBody())
 }
 
 /** Three digits are more than a screen can show. */

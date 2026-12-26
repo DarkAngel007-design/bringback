@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             BringbackTheme {
                 val screen by model.screen.collectAsStateWithLifecycle()
-                BackHandler(enabled = screen != Screen.Welcome && screen != Screen.Paired) { model.back() }
+                BackHandler(enabled = screen !in setOf(Screen.Welcome, Screen.Left, Screen.Paired)) { model.back() }
                 val files by bringback.queue.files.collectAsStateWithLifecycle()
                 val arrived by bringback.arrivals.files.collectAsStateWithLifecycle()
                 PairingScreen(screen, Transfers(files, arrived), isCameraAllowed, actions)

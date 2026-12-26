@@ -8,11 +8,20 @@ public final class PresenceModel {
     /// Something on its way out of the phone, under the person's finger.
     public struct Slide: Equatable, Sendable {
         public let drag: Drag
+
+        /// Also for what goes the other way, from this Mac into the notch.
+        public init(drag: Drag, across: Double = 0.5, out: Double = 0, isDropped: Bool = false) {
+            self.drag = drag
+            self.across = across
+            self.out = out
+            self.isDropped = isDropped
+        }
+
         /// From the left edge of the phone (0) to the right (1).
-        public fileprivate(set) var across = 0.5
+        public fileprivate(set) var across: Double
         /// From the phone (0) to far enough to drop (1).
-        public fileprivate(set) var out = 0.0
-        public fileprivate(set) var isDropped = false
+        public fileprivate(set) var out: Double
+        public fileprivate(set) var isDropped: Bool
     }
 
     public private(set) var isHere = false
@@ -22,6 +31,10 @@ public final class PresenceModel {
     private let pair: @MainActor () -> (mac: DeviceIdentity, phone: PairedPhone)?
     private let pauses: [Duration]
     private let linger: Duration
+    /// Called when the person has unpaired on the phone.
+    private let phoneLeft: @MainActor () -> Void
+    private var known: (mac: DeviceIdentity, phone: PairedPhone)?
+    private var leftByItself = false
     private var following: Task<Void, Never>?
     private var calling: Task<Void, Never>?
     private var ending: Task<Void, Never>?
@@ -32,12 +45,14 @@ public final class PresenceModel {
         live: LivePhone,
         pair: @escaping @MainActor () -> (mac: DeviceIdentity, phone: PairedPhone)?,
         pauses: [Duration] = [.seconds(5), .seconds(15), .seconds(30), .seconds(60)],
-        linger: Duration = .seconds(1)
+        linger: Duration = .seconds(1),
+        phoneLeft: @escaping @MainActor () -> Void = {}
     ) {
         self.live = live
         self.pair = pair
         self.pauses = pauses
         self.linger = linger
+        self.phoneLeft = phoneLeft
         // Listens from now on, and not only once the task gets its turn.
         let events = live.events()
         following = Task { [weak self] in
@@ -50,6 +65,17 @@ public final class PresenceModel {
 
     /// Call when a phone was paired, replaced or removed.
     public func phoneChanged() {
+        let now = pair()
+        // Whoever was paired until now should know at once, and not find out by failing.
+        if let old = known, old.phone.fingerprint != now?.phone.fingerprint, !leftByItself,
+           let place = live.address ?? live.lastAddress {
+            Task {
+                // If the phone is away, it cannot hear this. The person then unpairs there too.
+                try? await LinkClient(identity: old.mac).unpair(at: place, expecting: old.phone.fingerprint)
+            }
+        }
+        known = now
+        leftByItself = false
         calling?.cancel()
         live.forget()
     }
@@ -65,12 +91,15 @@ public final class PresenceModel {
             call()
         case .drag(let message):
             follow(message)
+        case .unpaired:
+            leftByItself = true
+            phoneLeft()
         }
     }
 
     private func follow(_ message: LiveMessage) {
         switch message {
-        case .ready: break
+        case .ready, .unpaired: break
         case .dragStarted(let drag):
             ending?.cancel()
             slide = Slide(drag: drag)

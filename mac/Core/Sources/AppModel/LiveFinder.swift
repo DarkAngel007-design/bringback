@@ -21,7 +21,7 @@ public struct LiveFinder: PhoneFinder {
                     switch event {
                     case .here(let address): sightings.yield(.found(address))
                     case .gone: sightings.yield(.lost)
-                    case .drag: continue
+                    case .drag, .unpaired: continue
                     }
                 }
             }

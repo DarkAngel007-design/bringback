@@ -17,10 +17,11 @@ import Testing
         #expect(drag.name == "beach.jpg" && drag.count == 1 && drag.preview?.count == 10)
         #expect(LiveMessage(json: try example("valid/drag.move.json"))
             == .dragMoved(id: "drag_7Hk2", across: 0.42, out: 0.8))
+        #expect(LiveMessage(json: try example("valid/pair.end.json")) == .unpaired)
         #expect(LiveMessage(json: try example("valid/drag.end.json")) == .dragEnded(id: "drag_7Hk2", dropped: true))
     }
 
-    @Test(arguments: ["phone.ready", "drag.start", "drag.move", "drag.end"])
+    @Test(arguments: ["phone.ready", "drag.start", "drag.move", "drag.end", "pair.end"])
     func refusesTheInvalidExamples(type: String) throws {
         #expect(LiveMessage(json: try example("invalid/\(type).json")) == nil)
     }

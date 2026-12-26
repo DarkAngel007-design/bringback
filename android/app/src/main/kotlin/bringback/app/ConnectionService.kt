@@ -102,7 +102,8 @@ class ConnectionService : Service() {
                     { text, error -> Log.w(TAG, text, error) },
                     ::take
                 )
-                PhoneServer(identity, mac.key, receiver, ::macIsAt).also { server = it }.start()
+                val left = { bringback.macLeft(mac.key) }
+                PhoneServer(identity, mac.key, receiver, left, ::macIsAt).also { server = it }.start()
             }
         } catch (error: IOException) {
             // Sending to the Mac still works without it.

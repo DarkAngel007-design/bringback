@@ -16,6 +16,12 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import okhttp3.Request
@@ -190,11 +196,66 @@ class PhoneServerTest {
     }
 
     @Test
+    fun `unpairing on the real Mac reaches this phone, and the other way round`() = RealMac().use { real ->
+        real.ask("trust ${phone.fingerprint}")
+        val macPort = real.ask("serve").getValue("port").toInt()
+        val left = CountDownLatch(1)
+        val server = PhoneServer(phone, real.key, receiver(), { left.countDown() }) {}.also { servers += it }
+        val port = server.start("127.0.0.1")
+        runBlocking {
+            val line = LiveLine(phone, real.key)
+            suspend fun CoroutineScope.open(): Job {
+                val isOpen = CompletableDeferred<Unit>()
+                val held = launch(Dispatchers.IO) {
+                    line.hold(MacAddress("127.0.0.1", macPort), port) { isOpen.complete(Unit) }
+                }
+                isOpen.await()
+                return held
+            }
+
+            val first = open()
+            assertEquals("here", real.ask("live")["event"])
+            assertTrue(line.sayUnpaired())
+            assertEquals("unpaired", real.ask("live")["event"])
+            first.join()
+            assertEquals(1, left.count)
+
+            open()
+            do {
+                val event = real.ask("live")["event"]
+            } while (event != "here")
+            assertNull(real.ask("unpair")["error"])
+            assertTrue(left.await(5, TimeUnit.SECONDS))
+            coroutineContext.cancelChildren()
+        }
+    }
+
+    @Test
+    fun `only the message that we agreed on unpairs`() {
+        val left = CountDownLatch(1)
+        val server = PhoneServer(phone, mac.fingerprint, receiver(), { left.countDown() }) {}.also { servers += it }
+        val port = server.start("127.0.0.1")
+        val good = example("valid/pair.end.json")
+
+        fun say(text: String, who: PhoneIdentity = mac) = call(
+            port,
+            { url(it.addPathSegments("v1/unpair").build()).post(text.toRequestBody(jsonType)) },
+            who
+        )
+        assertEquals("{}", say(example("invalid/pair.end.json")))
+        assertEquals("{}", say("nonsense"))
+        assertFailsWith<IOException> { say(good, RealMac.phone()) }
+        assertEquals(1, left.count)
+        assertEquals("""{"v":1}""", say(good))
+        assertTrue(left.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test
     fun `the real Mac sends to where the open line comes from`() {
         RealMac().use { real ->
             real.ask("trust ${phone.fingerprint}")
             val macPort = real.ask("serve").getValue("port").toInt()
-            val server = PhoneServer(phone, real.key, receiver()) {}.also { servers += it }
+            val server = PhoneServer(phone, real.key, receiver(), {}) {}.also { servers += it }
             val port = server.start("127.0.0.1")
             val line = LiveLine(phone, real.key)
             val opened = CountDownLatch(1)

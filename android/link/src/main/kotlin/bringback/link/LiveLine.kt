@@ -4,8 +4,11 @@ import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.Response
@@ -22,6 +25,10 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
 
     @Volatile
     private var socket: WebSocket? = null
+
+    /** Completed when the line ends. True means that the Mac hung up in good order. */
+    @Volatile
+    private var ended = CompletableDeferred<Boolean>()
 
     /** Why the line has ended, or never opened. */
     public enum class End {
@@ -63,6 +70,16 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
         return line.send(message.encode())
     }
 
+    /**
+     * Tells the Mac that the person has unpaired, and waits a moment until it has heard it. The Mac
+     * then hangs up. Returns false if it could not be reached, so the person has to unpair there too.
+     */
+    public suspend fun sayUnpaired(): Boolean {
+        val end = ended
+        if (!say(LiveMessage.Unpaired)) return false
+        return withTimeoutOrNull(2.seconds) { end.await() } ?: false
+    }
+
     private inner class Listener(
         private val port: Int,
         private val opened: () -> Unit,
@@ -72,6 +89,7 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
 
         override fun onOpen(webSocket: WebSocket, response: Response) {
             wasOpen = true
+            ended = CompletableDeferred()
             webSocket.send(LiveMessage.Ready(port).encode())
             socket = webSocket
             opened()
@@ -79,6 +97,7 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             webSocket.close(NORMAL, null)
+            ended.complete(code == NORMAL)
             end(End.LOST)
         }
 
@@ -95,6 +114,7 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
         )
 
         private fun end(why: End) {
+            ended.complete(false)
             if (waiting.isActive) waiting.resume(why)
         }
     }

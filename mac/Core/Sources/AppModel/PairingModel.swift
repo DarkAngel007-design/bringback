@@ -28,6 +28,9 @@ public final class PairingModel {
     /// The paired phone. Kept here as well as in `phones`, because the app watches it for changes.
     public private(set) var phone: PairedPhone?
 
+    /// The name of a phone that has just unpaired by itself, for a short message.
+    public var lastLeft: String?
+
     private let store: any SecretStore
     private let hosts: [String]?
     private let bindTo: String
@@ -146,6 +149,23 @@ public final class PairingModel {
             logger.error("Could not unpair: \(error)")
             screen = .notice(.couldNotUnpair)
         }
+    }
+
+    /// The person has unpaired on the phone. A new pairing that is under way goes on.
+    public func phoneLeft() {
+        guard let phone else { return }
+        do {
+            try phones?.removeAll()
+        } catch {
+            logger.error("Could not unpair after the phone did: \(error)")
+            screen = .notice(.couldNotUnpair)
+            return
+        }
+        switch screen {
+        case .scan, .compare: self.phone = nil
+        default: goHome()
+        }
+        lastLeft = phone.name
     }
 
     /// The person has read a notice.

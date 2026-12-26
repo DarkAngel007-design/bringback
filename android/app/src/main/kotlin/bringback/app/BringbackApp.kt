@@ -11,12 +11,17 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import bringback.link.FileSender
 import bringback.link.FileSource
+import bringback.link.Fingerprint
 import bringback.link.LiveLine
 import bringback.link.PreparedFile
 import bringback.link.TransferException
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 
 /** Holds what must outlive a screen: the paired Mac and the files on their way. */
@@ -35,11 +40,34 @@ class BringbackApp : Application() {
     @Volatile
     var line: LiveLine? = null
 
+    private val mutablePartings = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Each time the person has unpaired on the Mac. */
+    val partings: SharedFlow<Unit> = mutablePartings.asSharedFlow()
+
     /** What the person has picked in the app and not sent yet. */
     var picked by mutableStateOf(emptyList<Uri>())
 
     /** What the person has put away with Hide or Done. The home screen shows the rest in large. */
     var seen by mutableStateOf(emptySet<Pair<Long, Boolean>>())
+
+    /** Trusts [mac] no longer, unless another one has taken its place already. */
+    fun macLeft(mac: Fingerprint) {
+        val current = try {
+            pairedMac.load()?.key
+        } catch (_: IOException) {
+            null
+        }
+        if (current != null && current != mac) return
+        forgetMac()
+        mutablePartings.tryEmit(Unit)
+    }
+
+    fun forgetMac() {
+        ConnectionService.stop(this)
+        pairedMac.forget()
+        arrivals.forget()
+    }
 
     /**
      * Hands files to the service that sends them. The permission to read them goes along, and lasts

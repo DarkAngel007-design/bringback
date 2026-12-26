@@ -74,6 +74,48 @@ import Testing
         try await server.stop()
     }
 
+    /// Unpairing on one device counts for both.
+    @Test func bothSidesUnpairTogether() async throws {
+        let told = Locked(0)
+        let server = LinkServer(
+            identity: phone, limits: .init(), log: { _ in }, isTrusted: { [mac] in $0 == mac.fingerprint },
+            handler: { request in
+                let body = await request.body.message() ?? Data()
+                if request.path == "/v1/unpair", LiveMessage(json: body) == .unpaired { told.with { $0 += 1 } }
+                return LinkReply(status: 200)
+            }
+        )
+        let port = try await server.start()
+        var paired: PairedPhone? = PairedPhone(fingerprint: phone.fingerprint, name: "Pixel 8")
+        var hasLeft = false
+        let model = PresenceModel(
+            live: live,
+            pair: { [mac] in paired.map { (mac, $0) } },
+            pauses: [.seconds(60)],
+            phoneLeft: { hasLeft = true }
+        )
+        model.phoneChanged()
+        let line = live.opened {}
+        _ = live.received(.ready(port: port), on: line, from: "127.0.0.1")
+
+        // Unpaired on the phone: we follow, and do not tell it what it knows.
+        _ = live.received(.unpaired, on: line, from: "127.0.0.1")
+        try await wait { hasLeft }
+        paired = nil
+        model.phoneChanged()
+
+        // Paired again, and then unpaired here: the phone hears of it.
+        paired = PairedPhone(fingerprint: phone.fingerprint, name: "Pixel 8")
+        model.phoneChanged()
+        let next = live.opened {}
+        _ = live.received(.ready(port: port), on: next, from: "127.0.0.1")
+        #expect(told.with { $0 } == 0)
+        paired = nil
+        model.phoneChanged()
+        try await wait { told.with { $0 } == 1 }
+        try await server.stop()
+    }
+
     @Test func theOpenLineIsFoundWithoutSearching() async throws {
         struct Nobody: PhoneFinder {
             func look(for phone: Fingerprint) -> AsyncStream<PhoneSighting> { AsyncStream { $0.yield(.lost) } }

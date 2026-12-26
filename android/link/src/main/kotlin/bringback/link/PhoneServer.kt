@@ -26,7 +26,8 @@ internal class PhoneRequest(
     val hangUp: () -> Unit = {}
 )
 
-internal class PhoneReply(val status: Int, val json: String)
+/** [after] runs once the Mac has the answer. */
+internal class PhoneReply(val status: Int, val json: String, val after: () -> Unit = {})
 
 /**
  * Takes requests from the paired Mac, and from nobody else. See decision 048.
@@ -34,6 +35,7 @@ internal class PhoneReply(val status: Int, val json: String)
  * It knows just enough HTTP for that one client: one request for each connection, with its length
  * given. Nothing at all is read from a device before TLS has checked its key.
  *
+ * `unpaired` is called when the person has unpaired on the Mac.
  * [macSeenAt] gets the address of each checked connection, in case the Mac has a new one.
  */
 public class PhoneServer internal constructor(
@@ -50,8 +52,9 @@ public class PhoneServer internal constructor(
         identity: PhoneIdentity,
         mac: Fingerprint,
         receiver: FileReceiver,
+        unpaired: () -> Unit,
         macSeenAt: (InetAddress) -> Unit
-    ) : this(identity, mac, Patience(), macSeenAt, receiver::answer)
+    ) : this(identity, mac, Patience(), macSeenAt, { it.unpairedAnswer(unpaired) ?: receiver.answer(it) })
 
     private val listener = ServerSocket()
     private val open = ConcurrentHashMap.newKeySet<Socket>()
@@ -109,7 +112,12 @@ public class PhoneServer internal constructor(
             val input = BufferedInputStream(it.inputStream, 65_536)
             val request = readRequest(input, plain::close) ?: return it.reply(PhoneReply(400, "{}"))
             plain.soTimeout = patience.body
-            it.reply(answer(request))
+            val reply = answer(request)
+            try {
+                it.reply(reply)
+            } finally {
+                reply.after()
+            }
         }
     }
 
@@ -183,6 +191,15 @@ public class PhoneServer internal constructor(
         const val LONGEST_HEAD = 16_384
     }
 }
+
+/** Null if this request is about something else. */
+internal fun PhoneRequest.unpairedAnswer(unpaired: () -> Unit): PhoneReply? {
+    if (method != "POST" || path != "/v1/unpair") return null
+    val text = body.readNBytesOf(LONGEST_GOODBYE).decodeToString()
+    return if (LiveMessage.isUnpaired(text)) PhoneReply(200, """{"v":1}""", unpaired) else PhoneReply(400, "{}")
+}
+
+private const val LONGEST_GOODBYE = 1_024
 
 /** Ends after [left] bytes. If the connection ends earlier, reading fails, so nothing is cut off unseen. */
 private class OnlySoMuch(private val input: InputStream, private var left: Long) : InputStream() {

@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -186,7 +188,12 @@ fun MyMac(close: () -> Unit, unpair: () -> Unit) {
     }
     Stage(
         above = {
-            Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Keeps its place, so nothing jumps while the two fly off.
+                IconButton(close, Modifier.offset(x = (-12).dp), enabled = !isSnapped) {
+                    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSnapped) 0f else 1f)
+                    Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = color)
+                }
                 Text(
                     stringResource(if (isSnapped) R.string.snapped_title else R.string.my_mac_title),
                     Modifier.popIn().semantics {
@@ -218,9 +225,8 @@ fun MyMac(close: () -> Unit, unpair: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                BigButton(stringResource(R.string.stay)) { if (!isSnapped) close() }
                 // For everyone who cannot or does not want to drag.
-                QuietButton(stringResource(if (isSure) R.string.unpair_sure else R.string.unpair)) {
+                BigButton(stringResource(if (isSure) R.string.unpair_sure else R.string.unpair)) {
                     if (!isSure) {
                         isSure = true
                     } else if (!isSnapped) {

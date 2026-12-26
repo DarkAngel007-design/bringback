@@ -48,7 +48,11 @@ struct LiveLine: Sendable {
                 try await hangUp(.protocolError, to: outbound)
                 return false
             }
-            return phone.received(message, on: line, from: host)
+            let counts = phone.received(message, on: line, from: host)
+            guard message == .unpaired else { return counts }
+            // The phone waits for this, to be sure that we heard it.
+            try await hangUp(.normalClosure, to: outbound)
+            return false
         case .ping:
             try await outbound.write(WebSocketFrame(fin: true, opcode: .pong, data: frame.unmaskedData))
             return true

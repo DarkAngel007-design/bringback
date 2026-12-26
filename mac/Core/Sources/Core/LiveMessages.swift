@@ -7,6 +7,13 @@ public struct Drag: Equatable, Sendable {
     public let count: Int
     /// A small JPEG, straight from the phone. Treat it like any other picture from outside.
     public let preview: Data?
+
+    public init(id: String, name: String, count: Int, preview: Data?) {
+        self.id = id
+        self.name = name
+        self.count = count
+        self.preview = preview
+    }
 }
 
 /// What the phone says on its open line. See `protocol/schemas/phone.ready.schema.json` and `drag.*`.
@@ -17,6 +24,8 @@ public enum LiveMessage: Equatable, Sendable {
     /// `across` goes from the left edge of the phone to the right, and `out` from the phone to the Mac.
     case dragMoved(id: String, across: Double, out: Double)
     case dragEnded(id: String, dropped: Bool)
+    /// The person has unpaired on the phone.
+    case unpaired
 
     /// Previews make a message long. Nothing longer than this is read.
     static let longest = 131_072
@@ -62,6 +71,8 @@ public enum LiveMessage: Equatable, Sendable {
                 return nil
             }
             return .dragEnded(id: id, dropped: dropped)
+        case "pair.end":
+            return body.has([]) ? .unpaired : nil
         default:
             return nil
         }

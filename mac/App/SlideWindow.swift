@@ -1,12 +1,14 @@
 import AppKit
 import AppModel
 import Core
+import QuickLookThumbnailing
 import SwiftUI
 
 /// Shows what the person is sliding over from the phone: it comes out from under the notch and
 /// follows the finger. The window covers a large area, but every click goes through it.
 @MainActor
 final class SlideWindow {
+    private let outgoing = OutgoingModel()
     private static let size = CGSize(width: 820, height: 520)
     private let window: NSPanel
 
@@ -23,7 +25,8 @@ final class SlideWindow {
         window.hasShadow = false
         window.hidesOnDeactivate = false
         window.ignoresMouseEvents = true
-        window.contentView = NSHostingView(rootView: SlideView(presence: presence, notch: Self.notch))
+        let view = SlideView(presence: presence, outgoing: outgoing, notch: Self.notch(of: NotchController.homeScreen))
+        window.contentView = NSHostingView(rootView: view)
         place()
         window.orderFrontRegardless()
         NotificationCenter.default.addObserver(
@@ -33,25 +36,81 @@ final class SlideWindow {
         }
     }
 
+    /// Files on their way to the phone: the notch reaches for them and pulls them in.
+    /// Returns when that is done, or at once if the person has turned animations off.
+    func swallow(_ files: [URL], on screen: NSScreen?) async {
+        guard let first = files.first, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        place(on: screen)
+        await outgoing.show(first, count: files.count)
+        if outgoing.slide == nil { place() }
+    }
+
     /// The real notch, or a drop in the middle of the edge.
-    private static var notch: CGSize {
-        guard let screen = NotchController.homeScreen, screen.safeAreaInsets.top > 0 else {
+    private static func notch(of screen: NSScreen?) -> CGSize {
+        guard let screen, screen.safeAreaInsets.top > 0 else {
             return CGSize(width: 150, height: 4)
         }
         let sides = (screen.auxiliaryTopLeftArea?.width ?? 0) + (screen.auxiliaryTopRightArea?.width ?? 0)
         return CGSize(width: screen.frame.width - sides, height: screen.safeAreaInsets.top)
     }
 
-    private func place() {
-        guard let screen = NotchController.homeScreen else { return }
+    private func place(on screen: NSScreen? = nil) {
+        guard let screen = screen ?? NotchController.homeScreen else { return }
         let origin = CGPoint(x: screen.frame.midX - Self.size.width / 2, y: screen.frame.maxY - Self.size.height)
         window.setFrame(CGRect(origin: origin, size: Self.size), display: true)
-        (window.contentView as? NSHostingView<SlideView>)?.rootView.notch = Self.notch
+        (window.contentView as? NSHostingView<SlideView>)?.rootView.notch = Self.notch(of: screen)
+    }
+}
+
+/// What was just dropped here for the phone, for the second that it can be seen.
+@MainActor @Observable
+final class OutgoingModel {
+    private(set) var slide: PresenceModel.Slide?
+    private var round = 0
+
+    func show(_ file: URL, count: Int) async {
+        round += 1
+        let mine = round
+        let picture = await Self.quickPreview(of: file)
+        guard mine == round else { return }
+        let drag = Drag(id: "drag_out_\(mine)", name: file.lastPathComponent, count: count, preview: picture)
+        slide = PresenceModel.Slide(drag: drag, across: 0.42, out: 0.93)
+        try? await Task.sleep(for: .milliseconds(420))
+        guard mine == round else { return }
+        slide = PresenceModel.Slide(drag: drag, across: 0.42, out: 1, isDropped: true)
+        try? await Task.sleep(for: .seconds(1))
+        if mine == round { slide = nil }
+    }
+
+    /// Nothing if it takes too long. A large file must not hold up the notch.
+    private static func quickPreview(of file: URL) async -> Data? {
+        let (answers, answer) = AsyncStream.makeStream(of: Data?.self)
+        let making = Task { answer.yield(await preview(of: file)) }
+        let waiting = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            answer.yield(nil)
+        }
+        defer {
+            making.cancel()
+            waiting.cancel()
+        }
+        for await first in answers { return first }
+        return nil
+    }
+
+    private static func preview(of file: URL) async -> Data? {
+        let size = CGSize(width: 240, height: 240)
+        let request = QLThumbnailGenerator.Request(
+            fileAt: file, size: size, scale: 2, representationTypes: .thumbnail
+        )
+        let image = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).cgImage
+        return image.flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
     }
 }
 
 struct SlideView: View {
     let presence: PresenceModel
+    let outgoing: OutgoingModel
     /// The size of the real notch. A screen without one gets a drop from its edge.
     var notch = CGSize(width: 180, height: 32)
 
@@ -64,7 +123,7 @@ struct SlideView: View {
     static let side = 190.0
 
     var body: some View {
-        let slide = presence.slide
+        let slide = presence.slide ?? outgoing.slide
         let isIn = slide != nil && slide?.isDropped == false
         let out = isIn ? slide?.out ?? 0 : 0
         let across = shown?.across ?? 0.5
@@ -109,10 +168,10 @@ struct SlideView: View {
     }
 
     /// How far beside the notch the card is.
-    static func shift(_ across: Double) -> Double { (across - 0.5) * 420 }
+    nonisolated static func shift(_ across: Double) -> Double { (across - 0.5) * 420 }
 
     /// How far below the top edge its upper side is.
-    static func depth(_ out: Double) -> Double { -125 + out * 265 }
+    nonisolated static func depth(_ out: Double) -> Double { -125 + out * 265 }
 
     /// Violet and pink, like in the app on the phone.
     private func light(strength: Double) -> some View {
@@ -152,7 +211,7 @@ struct SlideView: View {
                 }
             }
             .shadow(color: .black.opacity(0.35), radius: 18, y: 10)
-            Text(slide.out >= 1 ? "Let go to drop" : slide.drag.name)
+            Text(slide.out >= 1 && isIn ? "Let go to drop" : slide.drag.name)
                 .font(.callout.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14).padding(.vertical, 7)

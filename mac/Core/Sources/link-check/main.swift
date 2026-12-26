@@ -7,6 +7,7 @@
 //   serve                        start the main server and report its port
 //   send <port> <fingerprint> <path>   send a file to a device on this Mac
 //   live                         wait for the next thing the phone says on its open line
+//   unpair                       tell the phone that it is not paired any more, and forget it
 //   deliver <path>               send a file to the phone, to where its open line comes from
 //   call <port> <fingerprint>    connect to a device on this Mac and say hello
 //   find <fingerprint>           look for this phone on the network and report its address
@@ -44,7 +45,8 @@ func describe(live event: LivePhone.Event) -> [String: Any] {
         ["event": "start", "id": drag.id, "name": drag.name, "count": drag.count, "preview": drag.preview?.count ?? 0]
     case .drag(.dragMoved(let id, let across, let out)): ["event": "move", "id": id, "across": across, "out": out]
     case .drag(.dragEnded(let id, let dropped)): ["event": "end", "id": id, "dropped": dropped]
-    case .drag(.ready): ["event": "none"]
+    case .unpaired: ["event": "unpaired"]
+    case .drag(.ready), .drag(.unpaired): ["event": "none"]
     }
 }
 
@@ -118,6 +120,10 @@ try report([
     case "live":
         for await event in liveEvents { return describe(live: event) }
         return ["event": "none"]
+    case "unpair":
+        guard let place = live.address, let phone = phones.current else { return ["error": "no phone"] }
+        try await LinkClient(identity: identity).unpair(at: place, expecting: phone.fingerprint)
+        try phones.removeAll()
     case "deliver":
         guard let place = live.address, let phone = phones.current else { return ["error": "no phone"] }
         let sender = FileSender(

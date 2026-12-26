@@ -20,6 +20,8 @@ public final class LivePhone: Sendable {
         case here(PhoneAddress)
         case gone
         case drag(LiveMessage)
+        /// The person has unpaired on the phone.
+        case unpaired
     }
 
     private struct State: Sendable {
@@ -89,7 +91,7 @@ public final class LivePhone: Sendable {
                 return true
             }
             guard state.address != nil else { return false }
-            state.tell(.drag(message))
+            state.tell(message == .unpaired ? .unpaired : .drag(message))
             return true
         }
     }

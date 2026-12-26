@@ -12,6 +12,8 @@ Versions follow [semantic versioning](https://semver.org).
 - The Mac sends files to the phone too. They land in Downloads, with a notification, and continue after a lost connection
 - The phone and the Mac stay connected, and both show whether the other one is there
 - Slide a photo up on the phone, and it comes out of the notch on the Mac, which turns liquid for it
+- Unpairing on one device unpairs the other at the same moment, if both are on
+- Files dropped on the notch for the phone are pulled into it
 - The phone says what is wrong when the Mac is there but does not let it in, for example because it has an older version
 - Protocol: `phone.ready`, `drag.start`, `drag.move` and `drag.end`
 - An icon for both apps: a boomerang, drawn in pencil. It is also in the Mac's menu bar
