@@ -1,6 +1,7 @@
 """Writing notes, with scripted answers in place of a model. No model is needed to run these."""
 
 import asyncio
+import json
 from typing import Any
 
 import pytest
@@ -70,7 +71,7 @@ def test_lines_strung_together_are_sent_back() -> None:
     items = ["Call the printer", "Order chairs", "Test the demo", "Write the report"]
     script = Script(answer("Tasks", " ".join(items)), answer("Tasks", *items))
     assert write(script, "\n".join(items)).count("\n- ") == 4
-    assert "one point of each line" in script.complaint
+    assert "one point of each fact" in script.complaint
 
 
 def test_photos_that_fail_together_are_tried_one_by_one() -> None:
@@ -81,7 +82,7 @@ def test_photos_that_fail_together_are_tried_one_by_one() -> None:
 
 
 def test_text_the_model_cannot_handle_is_kept_as_it_was_read() -> None:
-    assert write(Script(WRONG, WRONG, WRONG), TEXT) == (
+    assert write(Script(*[WRONG] * 6), TEXT) == (
         f"# Notes\n\n## {AS_READ}\n\n"
         "- Project kickoff\n- Budget 12,500 EUR\n- Tom sends the offer\n"
     )
@@ -141,3 +142,61 @@ def test_every_part_ends_up_in_one_document() -> None:
 def test_marks_from_the_model_do_not_break_the_layout() -> None:
     notes = Notes.model_validate(answer("# Plan\nB", "- one", "• two\nlines", heading="## Now"))
     assert as_markdown([notes]) == "# Plan B\n\n## Now\n\n- one\n- two lines\n"
+
+
+def test_model_never_sees_a_drawing_and_it_stays_whole() -> None:
+    text = "Sugar\n```\n    CHO\n    |\nH - C - OH\n```\nSweet"
+    script = Script(answer("Sugar", "[drawing 1]", "Sweet"))
+    assert write(script, text).endswith("```\n    CHO\n    |\nH - C - OH\n```\n\n- Sweet\n")
+    assert "CHO" not in script.question
+
+
+def test_forgotten_drawing_is_asked_for_once_and_then_added() -> None:
+    text = "Sugar is sweet\n```\nC - H\n```"
+    without = answer("Sugar", "Sugar is sweet")
+    script = Script(without, without)
+    assert "C - H" in write(script, text)
+    assert "[drawing 1]" in script.complaint
+
+
+def test_a_line_is_not_lumped_because_its_words_also_stand_alone() -> None:
+    line = "Phospho gluco mutase changes the position of phosphate"
+    text = f"{line}\nPhospho\ngluco mutase\nchanges the position\nphosphate"
+    points = (line, "Phospho", "gluco mutase", "changes the position", "phosphate")
+    script = Script(answer("Enzymes", *points))
+    assert AS_READ not in write(script, text)
+    assert len(script.asked) == 1
+
+
+def test_a_sentence_over_several_lines_does_not_spoil_the_notes() -> None:
+    text = "Phospho\ngluco mutase\nchanges the position\nof phosphate\nin muscles we stop"
+    joined = answer(
+        "Enzymes", "Phospho gluco mutase changes the position of phosphate", "in muscles we stop"
+    )
+    script = Script(joined, joined)
+    assert AS_READ not in write(script, text)
+    assert "one point of each fact" in script.complaint
+
+
+def test_list_written_as_a_text_is_understood() -> None:
+    """Taken from a real answer, with its bracket too many."""
+    wrapped = {**GOOD, "sections": json.dumps(GOOD["sections"]) + "]"}
+    script = Script(wrapped)
+    assert "- Tom sends the offer" in write(script, TEXT)
+    assert len(script.asked) == 1
+
+
+def test_added_words_are_sent_back() -> None:
+    text = "Glucose-6-phosphate\nin liver: glucose-6-phosphatase\nin musc1es we stap here"
+    true = answer(
+        "Liver", "Glucose-6-phosphate", "in liver: glucose-6-phosphatase", "in muscles we stop here"
+    )
+    false = answer(
+        "Liver",
+        "in liver: glucose-6-phosphatase converts to Glucose-6-phosphate",
+        "in muscles we stop here",
+    )
+    script = Script(false, true)
+    assert "converts" not in write(script, text)
+    assert "converts" in script.complaint
+    assert "muscles" not in script.complaint  # a corrected reading mistake is fine

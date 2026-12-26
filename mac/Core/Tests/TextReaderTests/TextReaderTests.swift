@@ -12,10 +12,10 @@ import UniformTypeIdentifiers
 
     private func read(
         _ image: CGImage, as type: UTType = .png, orientation: Int = 1
-    ) throws -> String {
+    ) async throws -> String {
         let file = folder.appending(path: "photo.\(type.preferredFilenameExtension ?? "png")")
         try Drawing.save(image, to: file, as: type, orientation: orientation)
-        return try TextReader.read(file).text
+        return try await Photos.alone { try TextReader.read(file).text }
     }
 
     private let page: [Drawing.Words] = [
@@ -26,28 +26,28 @@ import UniformTypeIdentifiers
     private let pageText = "Project meeting\nSend the budget by Friday\nBook a room for 12 people"
 
     @Test(arguments: [UTType.png, .jpeg, .heic, .tiff])
-    func readsAPage(type: UTType) throws {
-        #expect(try read(Drawing().image(page), as: type) == pageText)
+    func readsAPage(type: UTType) async throws {
+        #expect(try await read(Drawing().image(page), as: type) == pageText)
     }
 
-    @Test func readsAPhotoThatIsStoredSideways() throws {
+    @Test func readsAPhotoThatIsStoredSideways() async throws {
         // 6 means: turn a quarter to the right to see it the right way up.
         let stored = try Drawing.sideways(Drawing().image(page))
-        #expect(try read(stored, as: .jpeg, orientation: 6) == pageText)
+        #expect(try await read(stored, as: .jpeg, orientation: 6) == pageText)
     }
 
-    @Test func readsAHandwritingStyleOnATiltedDimPhoto() throws {
+    @Test func readsAHandwritingStyleOnATiltedDimPhoto() async throws {
         var drawing = Drawing()
         drawing.font = "Bradley Hand"
         drawing.paper = CGColor(gray: 0.55, alpha: 1)
         drawing.ink = CGColor(red: 0.1, green: 0.1, blue: 0.4, alpha: 1)
         drawing.tilt = 4
         // A capital may be read as a small letter, which does not change the meaning.
-        #expect(try read(drawing.image(page), as: .jpeg).lowercased() == pageText.lowercased())
+        #expect(try await read(drawing.image(page), as: .jpeg).lowercased() == pageText.lowercased())
     }
 
-    @Test func readsOneColumnBeforeTheNext() throws {
-        let text = try read(Drawing().image([
+    @Test func readsOneColumnBeforeTheNext() async throws {
+        let text = try await read(Drawing().image([
             .init(text: "This week", left: 100, top: 100),
             .init(text: "Call the printer", left: 100, top: 180),
             .init(text: "Order new chairs", left: 100, top: 260),
@@ -66,10 +66,10 @@ import UniformTypeIdentifiers
         """)
     }
 
-    @Test func keepsEachPriceBesideItsItemOnAReceipt() throws {
+    @Test func keepsEachPriceBesideItsItemOnAReceipt() async throws {
         var drawing = Drawing()
         drawing.size = CGSize(width: 900, height: 1200)
-        let text = try read(drawing.image([
+        let text = try await read(drawing.image([
             .init(text: "Corner Cafe", left: 280, top: 80),
             .init(text: "24/12/2026", left: 300, top: 150),
             .init(text: "Coffee", left: 60, top: 300), .init(text: "3.50", left: 720, top: 300),
@@ -81,11 +81,11 @@ import UniformTypeIdentifiers
 
     // Every angle a hand-held photo is likely to have. Small ones are the hardest to notice.
     @Test(arguments: Array(-8...8))
-    func keepsPricesBesideTheirItemsOnATiltedReceipt(tilt: Int) throws {
+    func keepsPricesBesideTheirItemsOnATiltedReceipt(tilt: Int) async throws {
         var drawing = Drawing()
         drawing.size = CGSize(width: 1100, height: 1000)
         drawing.tilt = CGFloat(tilt)
-        let text = try read(drawing.image([
+        let text = try await read(drawing.image([
             .init(text: "Coffee", left: 150, top: 350), .init(text: "3.50", left: 850, top: 350),
             .init(text: "Carrot cake", left: 150, top: 420), .init(text: "4.25", left: 850, top: 420),
             .init(text: "Total", left: 150, top: 490), .init(text: "7.75", left: 850, top: 490)
@@ -99,8 +99,8 @@ import UniformTypeIdentifiers
         }
     }
 
-    @Test func emptyWallHasNoText() throws {
-        #expect(try read(Drawing().image([])) == "")
+    @Test func emptyWallHasNoText() async throws {
+        #expect(try await read(Drawing().image([])) == "")
     }
 
     @Test func otherFilesAreNotPhotos() throws {

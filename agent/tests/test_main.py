@@ -8,7 +8,7 @@ from agent.files import collect, free_name
 from agent.planner.planner import Plan
 from agent.runner import run as runner
 from agent.tests.scripted import Script
-from agent.tools.ocr_image import PhotoText
+from agent.tools.read_photos import Reading
 
 PLAN = {
     "steps": [
@@ -23,9 +23,11 @@ def photo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     photo = tmp_path / "in" / "board.jpg"
     photo.parent.mkdir()
     photo.write_bytes(b"the original")
-    monkeypatch.setattr(
-        runner, "ocr_image", lambda photos: [PhotoText(file=str(photo), text="Hello", lines=())]
-    )
+
+    async def read(*_: object) -> list[Reading]:
+        return [Reading(photo, "Hello")]
+
+    monkeypatch.setattr(runner, "read_photos", read)
     monkeypatch.setattr(runner, "make_pdf", lambda text, file: file.write_text(text))
     return photo
 

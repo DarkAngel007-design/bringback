@@ -32,7 +32,7 @@ So far `Core` holds the secure link, pairing and file transfers:
 | `AppModel/JobModel.swift` | One job for the agent, from the dropped files to the result |
 | `AppModel/NetworkAccess.swift` | Explains the local network once, before macOS asks |
 
-`Sources/TextReader` reads the text in photos with Apple's Vision. The agent runs it as a program of its own, `read-text`, so a photo that breaks it cannot take the app down. Start with `ReadingOrder.swift` for how columns and receipts are told apart.
+`Sources/TextReader` reads the text in photos with Apple's Vision. The agent runs it as a program of its own, `read-text`, so a photo that breaks it cannot take the app down. Start with `ReadingOrder.swift` for how columns and receipts are told apart. The agent now asks the model to read first (decision 039), and uses this when the model gets stuck. `PictureMaker.swift`, run as `photo-for-model`, prepares the photo for the model.
 
 `Sources/DocumentWriter` lays out a PDF, and the agent runs it as `write-pdf`.
 

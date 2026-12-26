@@ -66,14 +66,31 @@ public enum TextReader {
 
     /// Reads one photo. The lines are in the order a person would read them.
     public static func read(_ file: URL) throws -> PhotoText {
-        let image = try upright(file)
+        var image = try upright(file)
+        var results = try recognize(image)
+        let quarters = Direction.quarters(of: results, in: CGSize(width: image.width, height: image.height))
+        if quarters != 0 {
+            image = try Direction.turned(image, quarters: quarters)
+            results = try recognize(image)
+        }
         let aspect = CGFloat(image.width) / CGFloat(image.height)
-        let (lines, slope) = try lines(in: image)
+        let (lines, slope) = lines(from: results)
         return PhotoText(blocks: ReadingOrder.blocks(lines, aspect: aspect, slope: slope))
     }
 
-    /// Loads the photo the right way up. Phones often save photos sideways, with a note saying so.
-    static func upright(_ file: URL) throws -> CGImage {
+    /// A white sheet to draw on. White, because see-through parts would turn black and hide dark writing.
+    static func canvas(width: Int, height: Int) -> CGContext? {
+        guard let colors = CGColorSpace(name: CGColorSpace.sRGB), let canvas = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: colors, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        canvas.setFillColor(CGColor(gray: 1, alpha: 1))
+        canvas.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        return canvas
+    }
+
+    /// Loads the photo as the phone meant it. Phones often save photos sideways, with a note saying so.
+    static func upright(_ file: URL, longestSide: Int = TextReader.longestSide) throws -> CGImage {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -85,15 +102,18 @@ public enum TextReader {
         return image
     }
 
-    /// Also returns how far a line sinks from the left edge of the photo to the right edge, as a part
-    /// of the photo's height. It is zero when the photo was taken straight.
-    static func lines(in image: CGImage) throws -> (lines: [TextLine], slope: CGFloat) {
+    static func recognize(_ image: CGImage) throws -> [VNRecognizedTextObservation] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         request.automaticallyDetectsLanguage = true
         try VNImageRequestHandler(cgImage: image).perform([request])
-        let results = request.results ?? []
+        return request.results ?? []
+    }
+
+    /// Also returns how far a line sinks from the left edge of the photo to the right edge, as a part
+    /// of the photo's height. It is zero when the photo was taken straight.
+    static func lines(from results: [VNRecognizedTextObservation]) -> (lines: [TextLine], slope: CGFloat) {
         let slope = Tilt.slope(of: results.filter { $0.topRight.x > $0.topLeft.x }.map { found in
             let (left, right) = (found.topLeft, found.topRight)
             // Vision counts from the bottom, so turn the height around.

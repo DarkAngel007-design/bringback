@@ -87,7 +87,7 @@ class BaseStep(Strict):
 
 
 class OcrImage(BaseStep):
-    """Reads the text in images."""
+    """Reads the text in images, word for word. Handwriting too. The result is typed text."""
 
     reads = Kind.FILES
     makes = Kind.TEXT
@@ -96,7 +96,10 @@ class OcrImage(BaseStep):
 
 
 class WriteNotes(BaseStep):
-    """Turns text into clean notes."""
+    """Rewrites text as new, shorter notes. Only if the person asks to make notes or to sum up.
+
+    Never to type out, digitise, extract or convert text, because it changes the words.
+    """
 
     reads = Kind.TEXT
     makes = Kind.TEXT

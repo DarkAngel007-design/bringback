@@ -11,7 +11,7 @@ from agent.files import JobFile
 from agent.planner.plan import MakePdf, OcrImage, Plan, WriteNotes
 from agent.tools.helper import ToolError
 from agent.tools.make_pdf import make_pdf
-from agent.tools.ocr_image import ocr_image
+from agent.tools.read_photos import read_photos
 from agent.tools.write_notes import write_notes
 
 
@@ -35,12 +35,11 @@ class Result:
 
 async def _ocr_image(step: OcrImage, given: Result, job: Job) -> Result:
     texts: list[str] = []
-    # In a thread, so that the job can still be cancelled while the photos are read.
-    for photo in await asyncio.to_thread(ocr_image, given.files):
+    for photo in await read_photos(given.files, job.model):
         if photo.text:
             texts.append(photo.text)
-        else:
-            job.remarks.append(f"{Path(photo.file).name}: {photo.error or 'No text was found.'}")
+        if photo.remark:
+            job.remarks.append(f"{photo.file.name}: {photo.remark}")
     return Result(texts=tuple(texts))
 
 
