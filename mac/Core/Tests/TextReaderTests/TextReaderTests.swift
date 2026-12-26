@@ -79,7 +79,8 @@ import UniformTypeIdentifiers
         #expect(text == "Corner Cafe\n24/12/2026\n\nCoffee\t3.50\nCarrot cake\t4.25\nTotal\t7.75")
     }
 
-    @Test(arguments: [-6, 6])
+    // Every angle a hand-held photo is likely to have. Small ones are the hardest to notice.
+    @Test(arguments: Array(-8...8))
     func keepsPricesBesideTheirItemsOnATiltedReceipt(tilt: Int) throws {
         var drawing = Drawing()
         drawing.size = CGSize(width: 1100, height: 1000)
@@ -89,7 +90,13 @@ import UniformTypeIdentifiers
             .init(text: "Carrot cake", left: 150, top: 420), .init(text: "4.25", left: 850, top: 420),
             .init(text: "Total", left: 150, top: 490), .init(text: "7.75", left: 850, top: 490)
         ]))
-        #expect(text == "Coffee\t3.50\nCarrot cake\t4.25\nTotal\t7.75")
+        // Tilted letters are sometimes misread, and differently on each version of macOS. What must
+        // never happen is a price beside the wrong item, so look only at the parts that say which is which.
+        let rows = text.split(separator: "\n")
+        #expect(rows.count == 3)
+        for (row, (item, price)) in zip(rows, [("offee", "50"), ("cake", "25"), ("otal", "75")]) {
+            #expect(row.contains(item) && row.hasSuffix(price), "\(text)")
+        }
     }
 
     @Test func emptyWallHasNoText() throws {
@@ -155,5 +162,41 @@ import UniformTypeIdentifiers
     @Test func linesSurviveBeingWrittenAndRead() throws {
         let line = line("Hello", 0.1, 0.2)
         #expect(try JSONDecoder().decode(TextLine.self, from: JSONEncoder().encode(line)) == line)
+    }
+}
+
+@Suite struct TiltTests {
+    /// Items on the left and prices on the right, on a photo with this slope. `errors` are added to
+    /// what each line says about its own slope.
+    private func receipt(slope: CGFloat, rows: Int = 4, errors: [CGFloat] = [0]) -> [Tilt.Sample] {
+        (0..<rows).flatMap { row in
+            [(CGFloat(0.1), CGFloat(0.2)), (0.8, 0.08)].enumerated().map { side, place in
+                let middle = 0.3 + 0.07 * CGFloat(row) + slope * (place.0 + place.1 / 2)
+                let error = errors[(row * 2 + side) % errors.count]
+                return Tilt.Sample(
+                    box: CGRect(x: place.0, y: middle - 0.024, width: place.1, height: 0.048), slope: slope + error
+                )
+            }
+        }
+    }
+
+    @Test(arguments: [-0.15, -0.06, 0, 0.03, 0.06, 0.15])
+    func survivesWhatShortWordsGetWrong(slope: Double) {
+        // As large as the errors measured on real recognition of short words.
+        for errors in [[0.06, 0.06], [-0.06, 0.02, -0.05], [0.05, -0.1]] as [[CGFloat]] {
+            let found = Tilt.slope(of: receipt(slope: slope, errors: errors))
+            #expect(abs(found - slope) < 0.02)
+        }
+    }
+
+    @Test func oneColumnKeepsTheAngleOfItsLines() {
+        let lines = (0..<5).map { row in
+            Tilt.Sample(box: CGRect(x: 0.1, y: 0.1 * CGFloat(row), width: 0.6, height: 0.04), slope: 0.05)
+        }
+        #expect(abs(Tilt.slope(of: lines) - 0.05) < 0.001)
+    }
+
+    @Test func nothingIsNotTilted() {
+        #expect(Tilt.slope(of: []) == 0)
     }
 }
