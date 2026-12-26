@@ -36,19 +36,25 @@ public final class SendModel {
         case sending(name: String, progress: Double?, more: Int)
         case waiting(phone: String, count: Int)
         case sent(name: String)
+
+        /// True when the person has to do something, so nothing else should hide it.
+        public var needsPerson: Bool {
+            switch self {
+            case .drop, .notPaired, .explainNetwork, .networkBlocked, .failed: true
+            case .sending, .waiting, .sent: false
+            }
+        }
     }
 
     public private(set) var items: [Item] = []
     /// True while the person is dragging a file somewhere on the screen.
     public var isDragging = false
 
-    private var needsExplanation = false
-    private var isBlocked = false
     private var showsNotPaired = false
 
     private let pair: @MainActor () -> (mac: DeviceIdentity, phone: PairedPhone)?
     private let finder: any PhoneFinder
-    private let defaults: UserDefaults
+    private let network: NetworkAccess
     private let pause: Duration
     private let linger: Duration
     private let logger = Logger(subsystem: AppInfo.name, category: "sending")
@@ -56,20 +62,18 @@ public final class SendModel {
     private var current: (id: UUID, task: Task<Void, any Error>)?
     private var working: Task<Void, Never>?
 
-    private static let explainedKey = "hasExplainedLocalNetwork"
-
     /// `pause` is the wait before looking for the phone again, and `linger` is how long a finished
     /// file stays visible.
     public init(
         pair: @escaping @MainActor () -> (mac: DeviceIdentity, phone: PairedPhone)?,
+        network: NetworkAccess,
         finder: any PhoneFinder = BonjourFinder(),
-        defaults: UserDefaults = .standard,
         pause: Duration = .seconds(5),
         linger: Duration = .seconds(3)
     ) {
         self.pair = pair
         self.finder = finder
-        self.defaults = defaults
+        self.network = network
         self.pause = pause
         self.linger = linger
     }
@@ -78,8 +82,8 @@ public final class SendModel {
         let phone = pair()?.phone.name
         if isDragging { return phone.map(Headline.drop) ?? .notPaired }
         if showsNotPaired { return .notPaired }
-        if needsExplanation { return .explainNetwork }
-        if isBlocked { return .networkBlocked }
+        if network.isAsking { return .explainNetwork }
+        if network.isBlocked, next != nil { return .networkBlocked }
         for item in items {
             if case .failed(let notice) = item.status { return .failed(name: item.name, notice) }
         }
@@ -109,19 +113,11 @@ public final class SendModel {
         work()
     }
 
-    /// The person has read why the app needs the local network.
-    public func continueToNetwork() {
-        defaults.set(true, forKey: Self.explainedKey)
-        needsExplanation = false
-        work()
-    }
-
     /// Stops sending a file, or clears one that failed.
     public func remove(_ id: UUID) {
         if current?.id == id { current?.task.cancel() }
         items.removeAll { $0.id == id }
         prepared[id] = nil
-        if items.isEmpty { needsExplanation = false }
     }
 
     public func clearFailed() {
@@ -139,7 +135,6 @@ public final class SendModel {
             // Let it finish first, so an interrupted file is back in the queue before we look again.
             await earlier?.value
             working = nil
-            isBlocked = false
             work()
         }
     }
@@ -148,10 +143,11 @@ public final class SendModel {
 
     private func work() {
         guard working == nil, next != nil, pair() != nil else { return }
-        guard defaults.bool(forKey: Self.explainedKey) else {
-            needsExplanation = true
-            return
-        }
+        network.whenExplained { [weak self] in self?.startWorking() }
+    }
+
+    private func startWorking() {
+        guard working == nil, next != nil else { return }
         working = Task {
             while next != nil, let (mac, phone) = pair(), !Task.isCancelled {
                 await sendWhenFound(mac: mac, phone: phone)
@@ -165,7 +161,7 @@ public final class SendModel {
     /// Looks for the phone only while something is waiting, then sends everything that is.
     private func sendWhenFound(mac: DeviceIdentity, phone: PairedPhone) async {
         for await sighting in finder.look(for: phone.fingerprint) {
-            isBlocked = sighting == .notAllowed
+            network.isBlocked = sighting == .notAllowed
             // Everything may have been removed while we were looking.
             guard next != nil else { return }
             guard case .found(let address) = sighting else { continue }

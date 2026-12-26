@@ -12,6 +12,7 @@ public actor LinkServer {
     private let log: @Sendable (String) -> Void
     private let handler: RequestHandler
     private var channel: (any Channel)?
+    private let connections = OpenConnections()
 
     struct Limits: Sendable {
         /// Time to finish the TLS handshake and start asking.
@@ -55,8 +56,9 @@ public actor LinkServer {
         guard channel == nil else { throw LinkError.alreadyRunning }
         let channel = try await ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton)
             .serverChannelOption(.socketOption(.so_reuseaddr), value: 1)
-            .childChannelInitializer { [identity, isTrusted, limits, log, handler] channel in
+            .childChannelInitializer { [identity, isTrusted, limits, log, handler, connections] channel in
                 channel.eventLoop.makeCompletedFuture {
+                    connections.add(channel)
                     let pipeline = channel.pipeline.syncOperations
                     try pipeline.addHandler(LinkTLS.serverHandler(identity: identity, isTrusted: isTrusted))
                     // One request per connection, so there is nothing to queue up.
@@ -78,5 +80,26 @@ public actor LinkServer {
     public func stop() async throws {
         try await channel?.close()
         channel = nil
+    }
+
+    /// Stops at once, and hangs up on everyone. For when a phone is no longer trusted.
+    public func cutOff() async throws {
+        try await stop()
+        connections.closeAll()
+    }
+}
+
+private final class OpenConnections: @unchecked Sendable {
+    private let lock = NSLock()
+    private var channels: [ObjectIdentifier: any Channel] = [:]
+
+    func add(_ channel: any Channel) {
+        let id = ObjectIdentifier(channel)
+        lock.withLock { channels[id] = channel }
+        channel.closeFuture.whenComplete { [self] _ in lock.withLock { channels[id] = nil } }
+    }
+
+    func closeAll() {
+        for channel in lock.withLock({ Array(channels.values) }) { channel.close(promise: nil) }
     }
 }

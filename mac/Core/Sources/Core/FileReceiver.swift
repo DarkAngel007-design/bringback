@@ -5,10 +5,19 @@ import Foundation
 /// The sender first offers a file with `POST /v1/files`. The answer says where to start, which is
 /// past zero if part of it arrived earlier. The bytes follow with `PUT /v1/files/<file_id>`.
 public actor FileReceiver {
+    /// What to tell the person about a file on its way in.
+    public enum Report: Equatable, Sendable {
+        /// `progress` goes from 0 to 1, and is reported at most once per percent.
+        case arriving(id: String, name: String, progress: Double)
+        case saved(id: String, URL)
+        /// It stopped. The phone usually comes back and continues.
+        case stopped(id: String)
+    }
+
     private let folder: URL
     private let freeSpace: @Sendable (URL) throws -> Int64
     private let log: @Sendable (String) -> Void
-    private let received: @Sendable (URL) -> Void
+    private let report: @Sendable (Report) -> Void
     private var arriving: [String: IncomingFile] = [:]
 
     /// Saved next to each arriving file, so it can continue after the app was closed.
@@ -21,17 +30,16 @@ public actor FileReceiver {
     private static let reserve: Int64 = 100_000_000
     private static let keepDays: TimeInterval = 7
 
-    /// `received` is called with each finished file.
     public init(
         folder: URL,
         freeSpace: @escaping @Sendable (URL) throws -> Int64 = FileReceiver.freeSpace,
         log: @escaping @Sendable (String) -> Void = { _ in },
-        received: @escaping @Sendable (URL) -> Void = { _ in }
+        report: @escaping @Sendable (Report) -> Void = { _ in }
     ) throws {
         self.folder = folder
         self.freeSpace = freeSpace
         self.log = log
-        self.received = received
+        self.report = report
         try FileManager.default.createDirectory(at: Self.waiting(in: folder), withIntermediateDirectories: true)
         try Self.tidy(folder)
     }
@@ -93,7 +101,14 @@ public actor FileReceiver {
         let start = await file.received
         guard offset == start else { return .send(from: start) }
         do {
-            while let piece = try await request.body.next() { try await file.append(piece, turn: turn) }
+            var percent = -1
+            while let piece = try await request.body.next() {
+                let received = try await file.append(piece, turn: turn)
+                let reached = Int(Double(received) / Double(file.offer.size) * 100)
+                guard reached > percent else { continue }
+                percent = reached
+                report(.arriving(id: id, name: file.offer.name, progress: Double(reached) / 100))
+            }
             guard await file.received == file.offer.size else { return .send(from: await file.received) }
             switch try await file.finish(turn: turn, in: folder) {
             case .damaged:
@@ -102,16 +117,22 @@ public actor FileReceiver {
             case .saved(let url):
                 arriving[id] = nil
                 markDone(id)
-                received(url)
+                report(.saved(id: id, url))
                 return .done
             }
+        } catch IncomingFile.Failure.replaced {
+            // The phone came back on a new connection, which reports from now on.
+            return .send(from: await file.received)
         } catch IncomingFile.Failure.tooLong {
+            report(.stopped(id: id))
             return .badRequest
         } catch where Self.isDiskFull(error) {
+            report(.stopped(id: id))
             return .diskFull(missing: file.offer.size - (await file.received))
         } catch {
             // Usually the connection was lost. What arrived is kept, and the sender comes back.
             log("A file stopped arriving: \(error)")
+            report(.stopped(id: id))
             return .send(from: await file.received)
         }
     }

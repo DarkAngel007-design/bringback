@@ -90,6 +90,26 @@ private let examples = URL(filePath: #filePath)
         try await server.stop()
     }
 
+    @Test func cuttingOffHangsUpAtOnce() async throws {
+        let server = LinkServer(
+            identity: mac, limits: .init(), log: { _ in }, isTrusted: { _ in true },
+            handler: { _ in
+                try? await Task.sleep(for: .seconds(20))
+                return LinkReply(status: 200)
+            }
+        )
+        let port = try await server.start()
+        let client = LinkClient(identity: phone)
+        let waiting = Task { [mac] in
+            try await client.get("/", host: "127.0.0.1", port: port, expecting: mac.fingerprint)
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        let start = ContinuousClock.now
+        try await server.cutOff()
+        await #expect(throws: (any Error).self) { try await waiting.value }
+        #expect(ContinuousClock.now - start < .seconds(5))
+    }
+
     @Test func givesUpWhenNobodyAnswers() async throws {
         let (server, port) = try await startServer()
         try await server.stop()

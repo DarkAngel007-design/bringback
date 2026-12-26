@@ -31,6 +31,7 @@ private final class TestFinder: PhoneFinder, @unchecked Sendable {
     private let phone: DeviceIdentity
     private let finder = TestFinder()
     private let folder = FileManager.default.temporaryDirectory.appending(path: "Sending \(UUID())")
+    private var network: NetworkAccess?
     private let suite = "sending \(UUID())"
     private var inbox: URL { folder.appending(path: "phone") }
 
@@ -48,13 +49,14 @@ private final class TestFinder: PhoneFinder, @unchecked Sendable {
     private func model(
         paired: Bool = true, explained: Bool = true, linger: Duration = .seconds(30)
     ) throws -> SendModel {
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let network = NetworkAccess(defaults: try #require(UserDefaults(suiteName: suite)))
         let saved = PairedPhone(fingerprint: phone.fingerprint, name: "Pixel 8")
         let model = SendModel(
-            pair: { [mac] in paired ? (mac, saved) : nil }, finder: finder, defaults: defaults,
+            pair: { [mac] in paired ? (mac, saved) : nil }, network: network, finder: finder,
             pause: .milliseconds(20), linger: linger
         )
-        if explained { model.continueToNetwork() }
+        if explained { network.proceed() }
+        self.network = network
         return model
     }
 
@@ -110,7 +112,7 @@ private final class TestFinder: PhoneFinder, @unchecked Sendable {
         try await Task.sleep(for: .milliseconds(50))
         #expect(model.headline == .explainNetwork)
         #expect(model.items.map(\.status) == [.waiting])
-        model.continueToNetwork()
+        network?.proceed()
         try await wait(model) { $0.items.allSatisfy { $0.status == .sent } }
         try await server.stop()
     }
@@ -175,11 +177,11 @@ private final class TestFinder: PhoneFinder, @unchecked Sendable {
     @Test func waitingFileGoesToANewlyPairedPhone() async throws {
         let stranger = PairedPhone(fingerprint: try DeviceIdentity.generate().fingerprint, name: "Old phone")
         var paired = stranger
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let network = NetworkAccess(defaults: try #require(UserDefaults(suiteName: suite)))
+        network.proceed()
         let model = SendModel(
-            pair: { [mac] in (mac, paired) }, finder: finder, defaults: defaults, pause: .milliseconds(20)
+            pair: { [mac] in (mac, paired) }, network: network, finder: finder, pause: .milliseconds(20)
         )
-        model.continueToNetwork()
         model.add([try file("a.txt")])
         #expect(model.headline == .waiting(phone: "Old phone", count: 1))
         paired = PairedPhone(fingerprint: phone.fingerprint, name: "Pixel 8")

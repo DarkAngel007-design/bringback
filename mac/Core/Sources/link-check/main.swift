@@ -8,6 +8,7 @@
 //   send <port> <fingerprint> <path>   send a file to a device on this Mac
 //   call <port> <fingerprint>    connect to a device on this Mac and say hello
 //   find <fingerprint>           look for this phone on the network and report its address
+//   announce <port>              announce this Mac on the network, until the program ends
 //   memory                       the most memory this program has used, in MB
 //   pair <seconds>               start pairing and report the text of the QR code
 //   event                        wait for the next thing pairing would show the person
@@ -37,6 +38,7 @@ let log: @Sendable (String) -> Void = { FileHandle.standardError.write(Data("\($
 let identity = try DeviceIdentity.generate()
 let phones = try PairedPhones(store: MemoryStore())
 var receiver: FileReceiver?
+var announcement: AnyObject?
 var session: PairingSession?
 
 try report([
@@ -82,6 +84,11 @@ try report([
             }
         }
         return ["error": "stopped looking"]
+    case ("announce", _):
+        let (results, send) = AsyncStream<Bool>.makeStream()
+        let port = words.last.flatMap { Int($0) } ?? 0
+        announcement = BonjourAnnouncer().announce(identity.fingerprint, port: port) { send.yield($0) }
+        for await isAllowed in results { return ["allowed": isAllowed] }
     case ("memory", _):
         var usage = rusage()
         getrusage(RUSAGE_SELF, &usage)

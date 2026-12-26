@@ -25,6 +25,8 @@ public final class PairingModel {
     }
 
     public private(set) var screen = Screen.loading
+    /// The paired phone. Kept here as well as in `phones`, because the app watches it for changes.
+    public private(set) var phone: PairedPhone?
 
     private let store: any SecretStore
     private let hosts: [String]?
@@ -38,8 +40,14 @@ public final class PairingModel {
 
     /// This Mac's key and the phone it is paired with, or nil if either is missing.
     public var pair: (mac: DeviceIdentity, phone: PairedPhone)? {
-        guard let identity, let phone = phones?.current else { return nil }
+        guard let identity, let phone else { return nil }
         return (identity, phone)
+    }
+
+    /// Which phones may connect right now. Nobody, until the saved phone has been read.
+    public var trust: TrustCheck {
+        guard let phones else { return { _ in false } }
+        return { phones.contains($0) }
     }
 
     /// `hosts`, `bindTo` and `lifetime` are there for tests. The app uses the defaults.
@@ -148,7 +156,9 @@ public final class PairingModel {
     private var deadline: Date { Date().addingTimeInterval(lifetime) }
 
     private func goHome() {
-        screen = phones?.current.map(Screen.paired) ?? .notPaired
+        let current = phones?.current
+        if phone != current { phone = current }
+        screen = current.map(Screen.paired) ?? .notPaired
     }
 
     private func stopPairing() async {

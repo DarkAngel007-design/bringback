@@ -11,15 +11,16 @@ final class NotchController {
     /// it easy to hit.
     private static let roomy = CGSize(width: 420, height: 200)
 
-    private let sending: SendModel
+    private var sending: SendModel { models.sending }
+    private let models: NotchModels
     private let window: NSPanel
     private let shape = NotchShapeModel()
     private var monitors: [Any] = []
     /// The drag pasteboard keeps the last drag, so a new one is recognised by its count.
     private var lastDrag = NSPasteboard(name: .drag).changeCount
 
-    init(pairing: PairingModel, sending: SendModel) {
-        self.sending = sending
+    init(models: NotchModels) {
+        self.models = models
         window = NSPanel(
             contentRect: CGRect(origin: .zero, size: Self.roomy),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
@@ -31,9 +32,9 @@ final class NotchController {
         window.hasShadow = false
         window.hidesOnDeactivate = false
         window.ignoresMouseEvents = true
-        let view = NotchView(pairing: pairing, sending: sending, shape: shape) { [weak self] in self?.fit($0) }
+        let view = NotchView(models: models, shape: shape) { [weak self] in self?.fit($0) }
         let dropView = NotchDropView(rootView: view)
-        dropView.onDrop = { sending.add($0) }
+        dropView.onDrop = { models.sending.add($0) }
         dropView.onHover = { [shape] in shape.isTargeted = $0 }
         window.contentView = dropView
         place(on: Self.homeScreen)

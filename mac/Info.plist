@@ -6,6 +6,8 @@
 	<array>
 		<string>_bringback._tcp</string>
 	</array>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Files from your phone are saved in a Bringback folder in Downloads.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Bringback finds your phone on this network, so files can go straight to it.</string>
 </dict>
