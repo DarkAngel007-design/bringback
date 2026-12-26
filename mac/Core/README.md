@@ -4,7 +4,7 @@ Everything in the Mac app that is not drawing, so it can be tested without openi
 
 `Sources/Core` talks to the phone. `Sources/AppModel` decides what the app shows, and `mac/App` draws it.
 
-So far `Core` holds the secure link, pairing and file transfers. The app does not use the transfers yet:
+So far `Core` holds the secure link, pairing and file transfers. The app can send files, but does not take any yet:
 
 | File | What it does |
 | --- | --- |
@@ -25,6 +25,8 @@ So far `Core` holds the secure link, pairing and file transfers. The app does no
 | `SecretStore.swift` | Saves secrets in the Keychain |
 | `AppModel/PairingModel.swift` | Which pairing screen to show, and what each button does |
 | `AppModel/QRCode.swift` | Draws the QR code |
+| `AppModel/SendModel.swift` | The files on their way to the phone, and what the notch says about them |
+| `AppModel/PhoneFinder.swift` | Finds the phone on the network |
 
 `link-check` is a development tool that lets `scripts/tests/test_link.py` drive this code.
 

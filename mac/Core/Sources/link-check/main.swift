@@ -7,6 +7,7 @@
 //   serve                        start the main server and report its port
 //   send <port> <fingerprint> <path>   send a file to a device on this Mac
 //   call <port> <fingerprint>    connect to a device on this Mac and say hello
+//   find <fingerprint>           look for this phone on the network and report its address
 //   memory                       the most memory this program has used, in MB
 //   pair <seconds>               start pairing and report the text of the QR code
 //   event                        wait for the next thing pairing would show the person
@@ -14,6 +15,7 @@
 //   decline                      the person says they do not
 //
 // Everything is kept in memory, so it never touches the Keychain.
+import AppModel
 import Core
 import Foundation
 
@@ -71,23 +73,40 @@ try report([
         let response = try await LinkClient(identity: identity)
             .get("/v1/hello", host: "127.0.0.1", port: port, expecting: device)
         return ["status": response.status, "body": response.body]
+    case ("find", let device?):
+        for await sighting in BonjourFinder().look(for: device) {
+            switch sighting {
+            case .found(let address): return ["host": address.host, "port": address.port]
+            case .notAllowed: return ["error": "macOS does not allow access to the local network"]
+            case .lost: continue
+            }
+        }
+        return ["error": "stopped looking"]
     case ("memory", _):
         var usage = rusage()
         getrusage(RUSAGE_SELF, &usage)
         return ["mb": usage.ru_maxrss / 1_000_000]
-    case ("pair", _):
+    default:
+        return try await runPairing(words)
+    }
+    return ["ok": true]
+}
+
+@MainActor func runPairing(_ words: [String]) async throws -> [String: Any] {
+    switch words.first {
+    case "pair":
         let seconds = words.last.flatMap(Double.init) ?? 120
         let new = PairingSession(identity: identity, phones: phones, lifetime: .seconds(seconds), log: log)
         session = new
         let offer = try await new.open(hosts: ["127.0.0.1"], bindTo: "127.0.0.1")
         return ["qr": String(data: try offer.qrContent(), encoding: .utf8) ?? ""]
-    case ("event", _):
+    case "event":
         guard let session else { return describe(nil) }
         for await event in session.events { return describe(event) }
         return describe(nil)
-    case ("confirm", _):
+    case "confirm":
         try await session?.confirm()
-    case ("decline", _):
+    case "decline":
         await session?.decline()
     default:
         return ["error": "unknown command"]

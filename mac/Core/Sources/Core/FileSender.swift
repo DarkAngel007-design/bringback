@@ -11,8 +11,25 @@ public enum TransferError: Error, Equatable {
     case fileChanged
     /// The other device said no. Both texts can be shown to the person.
     case refused(message: String, nextStep: String)
-    /// The other device stayed out of reach. Sending the same file again continues where it stopped.
+    /// The other device stayed out of reach. Sending the same `PreparedFile` again continues where it stopped.
     case unreachable
+}
+
+/// A file that has been read once and is ready to send.
+///
+/// Keep it between tries. It carries the ID that lets the other device continue a file it already
+/// has part of.
+public struct PreparedFile: Sendable {
+    public let url: URL
+    public var name: String { offer.name }
+    public var size: Int64 { offer.size }
+    let offer: FileOffer
+
+    /// Reads the whole file, to work out the hash that lets the other side check it.
+    public init(_ url: URL) async throws {
+        self.url = url
+        offer = try await FileSender.describe(url)
+    }
 }
 
 /// Sends files to the paired phone, of any type and any size.
@@ -45,16 +62,19 @@ public struct FileSender: Sendable {
     }
 
     /// Sends one file and returns when the other device has checked and saved it.
-    ///
-    /// The file is read once first, to work out the hash that lets the other side check it.
     public func send(_ file: URL, progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws {
-        let offer = try await Self.describe(file)
+        try await send(PreparedFile(file), progress: progress)
+    }
+
+    /// The same, for a file that is already prepared. Use this to try again later.
+    public func send(_ file: PreparedFile, progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws {
+        let offer = file.offer
         var failures = 0
         var damaged = 0
         var furthest: Int64 = -1
         while true {
             do {
-                switch try await deliver(offer, file: file, progress: progress) {
+                switch try await deliver(offer, file: file.url, progress: progress) {
                 case .done: return
                 case .refused(let message, let nextStep):
                     throw TransferError.refused(message: message, nextStep: nextStep)
@@ -112,7 +132,7 @@ public struct FileSender: Sendable {
         }
     }
 
-    private static func describe(_ file: URL) async throws -> FileOffer {
+    static func describe(_ file: URL) async throws -> FileOffer {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isFolder) else {
             throw TransferError.unreadable

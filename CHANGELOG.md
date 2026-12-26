@@ -14,4 +14,5 @@ Versions follow [semantic versioning](https://semver.org).
 - Pairing in `mac/Core`: a QR code with a one-time secret, a six-digit code to compare on both screens, and the key and paired phone saved in the Keychain
 - The Mac app: a menu bar icon with a panel to pair, replace and unpair a phone
 - File transfers in `mac/Core`, both ways: any type and any size, continuing after a lost connection, checked on arrival
+- Drop files on the notch to send them to the paired phone. If it is out of reach, they wait until it is back
 - The plan format in `agent/planner/plan.py`: what a plan can contain, with PDF, Word, CSV, Excel and converted images as results, and `check_plan`, which refuses plans that make no sense

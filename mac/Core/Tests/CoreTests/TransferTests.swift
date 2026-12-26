@@ -97,6 +97,16 @@ private let examples = URL(filePath: #filePath)
         await #expect(throws: TransferError.unreachable) { try await sender(port: port).send(file) }
     }
 
+    @Test func aLaterTryIsTheSameFileAndNotASecondCopy() async throws {
+        let prepared = try await PreparedFile(try file("a.txt", Data("x".utf8)))
+        let (server, port) = try await startServer()
+        try await sender(port: port).send(prepared)
+        try await sender(port: port).send(prepared)
+        let saved = try FileManager.default.contentsOfDirectory(atPath: inbox.path).filter { !$0.hasPrefix(".") }
+        #expect(saved == ["a.txt"])
+        try await server.stop()
+    }
+
     @Test func foldersAndMissingFilesAreClearErrors() async throws {
         await #expect(throws: TransferError.isFolder) { try await sender(port: 1).send(folder) }
         await #expect(throws: TransferError.unreadable) {

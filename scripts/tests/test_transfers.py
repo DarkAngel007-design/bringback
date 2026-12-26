@@ -345,3 +345,24 @@ def test_large_files_need_little_memory(
     assert (folder / "in.bin").stat().st_size == len(content)
     assert send(Inbox(), content, "out.bin") == {"ok": True}
     assert mac.ask("memory")["mb"] < 100
+
+
+# Finding the phone
+
+
+def test_mac_finds_the_phone_and_sends_to_it(mac: Mac, phone: FakePhone, tmp_path: Path) -> None:
+    """Over the real network, with a second phone announcing itself as well."""
+    inbox, content = Inbox(), os.urandom(MB)
+    path = tmp_path / "a.bin"
+    path.write_bytes(content)
+    other = FakePhone.create(tmp_path)
+    with (
+        phone.serving(mac.certificate_der, inbox.respond, address="") as (port, _),
+        other.announced(1),
+        phone.announced(port),
+    ):
+        found = mac.ask(f"find {phone.fingerprint}")
+        assert found["port"] == port
+        assert not found["host"].startswith("127.")
+        assert mac.ask(f"send {port} {phone.fingerprint} {path}") == {"ok": True}
+    assert list(inbox.finished.values()) == [content]
