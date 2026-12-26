@@ -6,6 +6,8 @@
 //   receive <free> <folder>      take files into this folder. free is the space to report, or real
 //   serve                        start the main server and report its port
 //   send <port> <fingerprint> <path>   send a file to a device on this Mac
+//   live                         wait for the next thing the phone says on its open line
+//   deliver <path>               send a file to the phone, to where its open line comes from
 //   call <port> <fingerprint>    connect to a device on this Mac and say hello
 //   find <fingerprint>           look for this phone on the network and report its address
 //   announce <port>              announce this Mac on the network, until the program ends
@@ -34,10 +36,24 @@ func describe(_ event: PairingSession.Event?) -> [String: Any] {
     }
 }
 
+func describe(live event: LivePhone.Event) -> [String: Any] {
+    switch event {
+    case .here(let address): ["event": "here", "port": address.port]
+    case .gone: ["event": "gone"]
+    case .drag(.dragStarted(let drag)):
+        ["event": "start", "id": drag.id, "name": drag.name, "count": drag.count, "preview": drag.preview?.count ?? 0]
+    case .drag(.dragMoved(let id, let across, let out)): ["event": "move", "id": id, "across": across, "out": out]
+    case .drag(.dragEnded(let id, let dropped)): ["event": "end", "id": id, "dropped": dropped]
+    case .drag(.ready): ["event": "none"]
+    }
+}
+
 let log: @Sendable (String) -> Void = { FileHandle.standardError.write(Data("\($0)\n".utf8)) }
 let identity = try DeviceIdentity.generate()
 let phones = try PairedPhones(store: MemoryStore())
 var receiver: FileReceiver?
+let live = LivePhone()
+let liveEvents = live.events()
 var announcement: AnyObject?
 var session: PairingSession?
 
@@ -56,7 +72,9 @@ try report([
     case ("phone", _):
         return ["key": phones.current?.fingerprint.description ?? "", "name": phones.current?.name ?? ""]
     case ("serve", _):
-        let server = LinkServer(identity: identity, receiver: receiver, log: log, isTrusted: { phones.contains($0) })
+        let server = LinkServer(
+            identity: identity, receiver: receiver, live: live, log: log, isTrusted: { phones.contains($0) }
+        )
         return ["port": try await server.start()]
     case ("receive", _):
         let folder = URL(filePath: words[2...].joined(separator: " "), directoryHint: .isDirectory)
@@ -93,6 +111,23 @@ try report([
         var usage = rusage()
         getrusage(RUSAGE_SELF, &usage)
         return ["mb": usage.ru_maxrss / 1_000_000]
+    default:
+        return try await runLive(words)
+    }
+    return ["ok": true]
+}
+
+@MainActor func runLive(_ words: [String]) async throws -> [String: Any] {
+    switch words.first {
+    case "live":
+        for await event in liveEvents { return describe(live: event) }
+        return ["event": "none"]
+    case "deliver":
+        guard let place = live.address, let phone = phones.current else { return ["error": "no phone"] }
+        let sender = FileSender(
+            identity: identity, host: place.host, port: place.port, expecting: phone.fingerprint
+        )
+        try await sender.send(URL(filePath: words[1...].joined(separator: " ")))
     default:
         return try await runPairing(words)
     }

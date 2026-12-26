@@ -17,6 +17,10 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `plan.decision` | Phone to Mac | Approve or reject that exact plan |
 | `job.result` | Mac to phone | The job is done, and these are its files |
 | `error` | Either way | This went wrong, and here is what to do next |
+| `phone.ready` | Phone to Mac | I can take files now, at this port |
+| `drag.start` | Phone to Mac | A finger picked this up. Here is its name and a small picture |
+| `drag.move` | Phone to Mac | It is here now, and this far on its way to you |
+| `drag.end` | Phone to Mac | The finger let go, and it was dropped or not |
 
 ## Pairing
 
@@ -38,7 +42,9 @@ Both devices work out the six digits themselves and never send them:
 
 ## Transport
 
-Messages about jobs travel over a WebSocket. Files travel over HTTPS, from the sender to the other device's server:
+The phone opens one WebSocket to the Mac, at `/v1/live`, and keeps it open. Its first message is `phone.ready`. If a second one comes, the Mac keeps the newest. The phone sends a ping every 20 seconds, and the Mac hangs up after 60 seconds of silence.
+
+Messages about jobs and about sliding travel over that WebSocket. Files travel over HTTPS, from the sender to the other device's server:
 
 1. `POST /v1/files` with a `file.offer`. The answer is a `file.reply`
 2. If its state is `send`, `PUT /v1/files/<file_id>` with the bytes from `offset` on, and that offset in the header `Upload-Offset`. The answer is a `file.reply` again

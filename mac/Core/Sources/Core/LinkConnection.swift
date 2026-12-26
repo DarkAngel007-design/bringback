@@ -12,11 +12,8 @@ struct LinkConnection: Sendable {
     let log: @Sendable (String) -> Void
     let handler: RequestHandler
 
-    func serve() async {
-        let connecting = Watchdog(channel: stream.channel, limit: limits.connect) { [log] in
-            log("Closed a connection that took too long to connect or ask")
-        }
-        connecting.arm()
+    /// `connecting` has been watching since the device connected.
+    func serve(connecting: Watchdog) async {
         do {
             try await stream.executeThenClose { inbound, outbound in
                 var parts = inbound.makeAsyncIterator()

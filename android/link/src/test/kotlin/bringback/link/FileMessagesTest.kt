@@ -1,6 +1,5 @@
 package bringback.link
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -8,8 +7,6 @@ import kotlin.test.assertNull
 import kotlinx.serialization.SerializationException
 
 class FileMessagesTest {
-    private fun example(path: String) = File(System.getProperty("examples"), path).readText()
-
     @Test
     fun `offers fit the shared example`() {
         val shared = strictJson.decodeFromString<FileOffer.Message>(example("valid/file.offer.json"))

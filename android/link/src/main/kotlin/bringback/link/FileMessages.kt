@@ -31,6 +31,36 @@ internal data class FileOffer(
     companion object {
         private val withoutNulls = kotlinx.serialization.json.Json(strictJson) { explicitNulls = false }
 
+        /** Reads a whole `file.offer` message, and refuses anything the schema refuses. */
+        fun read(text: String): FileOffer? {
+            val message = try {
+                strictJson.decodeFromString<Message>(text)
+            } catch (_: IllegalArgumentException) {
+                return null
+            }
+            val body = message.body
+            val isRight = message.v == 1 &&
+                message.type == "file.offer" &&
+                isId(message.id, "msg_") &&
+                (message.jobId == null || isId(message.jobId, "job_")) &&
+                isId(body.id, "file_") &&
+                isSafe(body.name) &&
+                body.size >= 0 &&
+                Fingerprint.parse(body.sha256) != null &&
+                body.mimeType.length in 3..127 &&
+                anyMimeType.matches(body.mimeType)
+            return body.takeIf { isRight }
+        }
+
+        private fun isId(text: String, prefix: String) =
+            text.startsWith(prefix) && text.length in 6..64 && safeId.matches(text)
+
+        /** A bare name, never a path. */
+        private fun isSafe(name: String) = name.codePointCount(0, name.length) in 1..255 &&
+            name != "." &&
+            name != ".." &&
+            name.none { it == '/' || it == '\\' || it < ' ' || it == '\u007f' }
+
         fun newId(): String = "file_${UUID.randomUUID()}"
 
         /** A bare name that every system accepts. Other apps may hand us anything. */
@@ -49,12 +79,23 @@ internal data class FileOffer(
 
         // File systems count bytes, and one letter can take four of them.
         private const val LONGEST_NAME = 120
+        private val safeId = Regex("[0-9A-Za-z_-]+")
+        private val anyMimeType = Regex("[a-z]+/[0-9A-Za-z!#$&^_.+/-]*")
         private val mimeType = Regex("[a-z]+/[0-9a-z!#$&^_.+-]+")
     }
 }
 
 /** The Mac's answer. See `protocol/schemas/file.reply.schema.json`. */
 internal sealed interface FileReply {
+    fun http(): PhoneReply {
+        val fields = when (this) {
+            is Send -> Fields(v = 1, state = "send", offset = offset)
+            Done -> Fields(v = 1, state = "done")
+            is Refused -> Fields(v = 1, state = "refused", message = message, nextStep = nextStep)
+        }
+        return PhoneReply(if (this is Refused) 409 else 200, withoutNulls.encodeToString(fields))
+    }
+
     /** Send the bytes from here on. Zero means from the start. */
     data class Send(val offset: Long) : FileReply
 
@@ -72,6 +113,8 @@ internal sealed interface FileReply {
     )
 
     companion object {
+        private val withoutNulls = kotlinx.serialization.json.Json(strictJson) { explicitNulls = false }
+
         /** Null if the answer makes no sense. */
         fun read(text: String): FileReply? {
             val fields = try {

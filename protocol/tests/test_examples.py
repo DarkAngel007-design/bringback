@@ -28,6 +28,10 @@ EXPECTED_FAILURES = {
     "plan.decision": ("$.body", "required"),  # does not say which plan is approved
     "job.result": ("$", "required"),  # does not say which job finished
     "error": ("$.body", "required"),  # does not say what to do next
+    "phone.ready": ("$.body.port", "minimum"),  # a port that nothing can listen on
+    "drag.start": ("$.body.count", "minimum"),  # slides nothing at all
+    "drag.move": ("$.body.out", "maximum"),  # further away than there is
+    "drag.end": ("$.body", "required"),  # does not say whether it was dropped
 }
 ENVELOPE_TYPES = sorted(EXPECTED_FAILURES)
 

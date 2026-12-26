@@ -77,7 +77,7 @@ struct FileOffer: Codable, Equatable, Sendable {
     }
 
     /// A bare name, never a path.
-    private static func isSafe(name: String) -> Bool {
+    static func isSafe(name: String) -> Bool {
         (1...255).contains(name.unicodeScalars.count) && name != "." && name != ".."
             && !name.unicodeScalars.contains { $0 == "/" || $0 == "\\" || $0.value < 0x20 || $0.value == 0x7F }
     }

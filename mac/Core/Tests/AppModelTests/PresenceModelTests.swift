@@ -1,0 +1,90 @@
+import AppModel
+@testable import Core
+import Foundation
+import Testing
+
+@MainActor @Suite(.timeLimit(.minutes(1))) struct PresenceModelTests {
+    private let mac: DeviceIdentity
+    private let phone: DeviceIdentity
+    private let live = LivePhone()
+
+    init() throws {
+        mac = try .generate()
+        phone = try .generate()
+    }
+
+    private func model(pauses: [Duration] = [.seconds(60)], linger: Duration = .seconds(60)) -> PresenceModel {
+        let saved = PairedPhone(fingerprint: phone.fingerprint, name: "Pixel 8")
+        return PresenceModel(live: live, pair: { [mac] in (mac, saved) }, pauses: pauses, linger: linger)
+    }
+
+    private func wait(until isRight: () -> Bool) async throws {
+        while !isRight() { try await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    @Test func followsAFingerUntilItLetsGo() async throws {
+        let model = model()
+        let line = live.opened {}
+        let say = { [live] (message: LiveMessage) in _ = live.received(message, on: line, from: "127.0.0.1") }
+        say(.ready(port: 1))
+        try await wait { model.isHere }
+        let drag = Drag(id: "drag_1", name: "beach.jpg", count: 1, preview: nil)
+        say(.dragStarted(drag))
+        say(.dragMoved(id: "drag_1", across: 0.2, out: 0.6))
+        try await wait { model.slide?.out == 0.6 }
+        say(.dragMoved(id: "drag_other", across: 0.9, out: 0.9))
+        say(.dragEnded(id: "drag_1", dropped: false))
+        try await wait { model.slide == nil }
+
+        say(.dragStarted(drag))
+        say(.dragEnded(id: "drag_1", dropped: true))
+        try await wait { model.slide?.isDropped == true }
+        model.fileArrived()
+        #expect(model.slide == nil)
+    }
+
+    @Test func nothingStaysWhenThePhoneLeaves() async throws {
+        let model = model()
+        let line = live.opened {}
+        _ = live.received(.ready(port: 1), on: line, from: "127.0.0.1")
+        _ = live.received(
+            .dragStarted(Drag(id: "drag_1", name: "a", count: 1, preview: nil)), on: line, from: "127.0.0.1"
+        )
+        try await wait { model.slide != nil }
+        live.closed(line)
+        try await wait { !model.isHere && model.slide == nil }
+    }
+
+    /// After the Mac got a new address, only it can tell the phone.
+    @Test func callsAPhoneThatIsGone() async throws {
+        let calls = Locked(0)
+        let server = LinkServer(
+            identity: phone, limits: .init(), log: { _ in }, isTrusted: { [mac] in $0 == mac.fingerprint },
+            handler: { request in
+                if request.path == "/v1/hello" { calls.with { $0 += 1 } }
+                return LinkReply(status: 200, json: ["v": 1])
+            }
+        )
+        let port = try await server.start()
+        let model = model(pauses: [.milliseconds(20)])
+        let line = live.opened {}
+        _ = live.received(.ready(port: port), on: line, from: "127.0.0.1")
+        try await wait { model.isHere }
+        live.closed(line)
+        try await wait { calls.with { $0 } >= 2 }
+        try await server.stop()
+    }
+
+    @Test func theOpenLineIsFoundWithoutSearching() async throws {
+        struct Nobody: PhoneFinder {
+            func look(for phone: Fingerprint) -> AsyncStream<PhoneSighting> { AsyncStream { $0.yield(.lost) } }
+        }
+        let line = live.opened {}
+        _ = live.received(.ready(port: 77), on: line, from: "10.0.0.9")
+        for await sighting in LiveFinder(live: live, search: Nobody()).look(for: phone.fingerprint) {
+            guard case .found(let address) = sighting else { continue }
+            #expect(address == PhoneAddress(host: "10.0.0.9", port: 77))
+            break
+        }
+    }
+}

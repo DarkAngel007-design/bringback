@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/drag.end.schema.json",
+  "title": "The finger let go",
+  "description": "dropped says whether the person let go far enough. The file then follows as a file.offer, like any other.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "drag.end"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "drag_id": {
+          "$ref": "common.schema.json#/$defs/drag_id"
+        },
+        "dropped": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "drag_id",
+        "dropped"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

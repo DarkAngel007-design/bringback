@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-private fun example(path: String) = File(System.getProperty("examples"), path).readText()
+internal fun example(path: String) = File(System.getProperty("examples"), path).readText()
 
 class PairingRulesTest {
     @Serializable

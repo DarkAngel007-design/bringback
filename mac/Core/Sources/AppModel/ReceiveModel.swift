@@ -30,6 +30,7 @@ public final class ReceiveModel {
     private let folder: URL
     private let network: NetworkAccess
     private let announcer: any MacAnnouncer
+    private let live: LivePhone?
     private let bindTo: String
     private let linger: Duration
     private let logger = Logger(subsystem: AppInfo.name, category: "receiving")
@@ -43,15 +44,17 @@ public final class ReceiveModel {
         URL.downloadsDirectory.appending(path: AppInfo.name, directoryHint: .isDirectory)
     }
 
-    /// `linger` is how long an arrived file stays at the notch.
+    /// `live` is where the phone's open line goes. `linger` is how long an arrived file stays at the notch.
     public init(
         network: NetworkAccess,
+        live: LivePhone? = nil,
         folder: URL = ReceiveModel.downloads,
         announcer: any MacAnnouncer = BonjourAnnouncer(),
         bindTo: String = "0.0.0.0",
         linger: Duration = .seconds(10)
     ) {
         self.network = network
+        self.live = live
         self.folder = folder
         self.announcer = announcer
         self.bindTo = bindTo
@@ -108,7 +111,7 @@ public final class ReceiveModel {
             let receiver = try await Task.detached { [folder] in
                 try FileReceiver(folder: folder, log: log, report: { send.yield($0) })
             }.value
-            let server = LinkServer(identity: mac, receiver: receiver, log: log, isTrusted: trust)
+            let server = LinkServer(identity: mac, receiver: receiver, live: live, log: log, isTrusted: trust)
             let port = try await server.start(host: bindTo)
             self.server = server
             problem = nil

@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "phone.ready",
+  "id": "msg_01HZX",
+  "body": {
+    "port": 49731
+  }
+}
