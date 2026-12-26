@@ -42,6 +42,23 @@ import Testing
         #expect(picture.width > picture.height)
     }
 
+    /// The phone says nothing here, so only the writing tells which way is up.
+    @Test(arguments: 0...3) func pageIsTurnedUntilItsTextIsUpright(quarters: Int) throws {
+        var drawing = Drawing()
+        drawing.size = CGSize(width: 1200, height: 800)
+        let page = try drawing.image([
+            .init(text: "Glycogen is stored", left: 100, top: 100), .init(text: "in the liver", left: 100, top: 200)
+        ])
+        try Drawing.save(Direction.turned(page, quarters: quarters), to: file, as: .jpeg)
+        let picture = try open(PictureMaker.jpeg(of: file))
+        #expect(picture.width > picture.height)
+        let lines = try TextReader.recognize(picture)
+        #expect(Direction.quarters(of: lines, in: CGSize(width: picture.width, height: picture.height)) == 0)
+        #expect(lines.first?.topCandidates(1).first?.string == "Glycogen is stored")
+        // The second reader turns the page too.
+        #expect(try TextReader.read(file).text == "Glycogen is stored\nin the liver")
+    }
+
     @Test func seeThroughPartsBecomeWhite() throws {
         let canvas = try #require(CGContext(
             data: nil, width: 50, height: 50, bitsPerComponent: 8, bytesPerRow: 0,

@@ -562,11 +562,15 @@ The PDF is laid out by a small Swift program with Apple's text engine.
 
 **What:** The agent shows each photo to the model and asks for the exact text. Apple's text recognition is now the second reader. It is used when the model gets stuck, and the person is then told to check that photo.
 
+Before that, Apple's recognition finds out which way the writing runs, and the photo is turned upright.
+
 Chemical structures are found by code, not by the model. They keep their shape in the PDF, and the step that writes notes never sees them, so it cannot change them.
 
 "Make notes" rewrites the text. "Type this out" gives the same words as in the photo.
 
-**Why:** The owner's handwritten biochemistry notes came back with Russian and Arabic letters. Apple's recognition guesses handwriting letter by letter, while the model knows words. On a handwritten receipt from 1969, Apple read "paintin an od man hy" where the model read "painting of an old man by". A page takes 2 to 5 seconds instead of less than 1.
+**Why:** The owner's handwritten biochemistry notes came back with Russian and Arabic letters. Apple's recognition guesses handwriting letter by letter, while the model knows words. On a handwritten receipt from 1969, Apple read "paintin an od man hy" where the model read "painting of an old man by". A page takes 2 to 6 seconds instead of less than 1.
+
+Turning the photo matters as much. One of the owner's pages was stored sideways, without a note from the phone. Read like that, the model found 62 percent of the words and made some up. Upright it found 86 percent. The direction was right for 28 of 28 test photos.
 
 **Other options:** Only stop Apple from using other alphabets, which hides the wrong letters but does not read any better. Give both readings to the model, which costs more room and lets the worse one mislead it. A model made only for reading text, which would be another download.
 
@@ -574,6 +578,7 @@ Chemical structures are found by code, not by the model. They keep their shape i
 - The model must be able to see pictures, also the smaller one for Macs with little memory
 - With a cloud model, the photos themselves leave the Mac, and not only their text. The approval screen must say so
 - A model can write a likely word where the photo shows another. On that receipt it made the painter Ruskin Spear into "Rudkin Spear". Apple's mistakes are easier to spot. Amounts on receipts still need the check that is open for chunk 2
+- Drawings such as rings of sugar cannot be written as text and are lost. The model could not say precisely enough where they are to cut them out
 - A page can be too full for one answer, and then Apple's reader takes over. The fullest test page had 350 words and fitted
 
 ---

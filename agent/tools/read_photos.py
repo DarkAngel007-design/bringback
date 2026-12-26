@@ -32,7 +32,8 @@ from agent.tools.drawings import FENCE, mark_drawings
 from agent.tools.helper import ToolError, run_helper
 from agent.tools.ocr_image import ocr_image
 
-SECONDS_PER_PICTURE = 30
+# The very first run on a Mac can take most of a minute, while macOS gets its recognition ready.
+SECONDS_PER_PICTURE = 150
 # More of the same line in a row means that the model is going round in circles.
 MOST_REPEATS = 8
 
@@ -95,6 +96,8 @@ def tidy(answer: str) -> str:
     """The text without decoration. Empty if there is nothing in it that could be read."""
     lines = [line.rstrip() for line in answer.strip().splitlines()]
     lines = [line for line in lines if not line.strip().startswith(FENCE)]
+    # Printed on the paper and never filled in, such as "Date: ______".
+    lines = [line for line in lines if not re.fullmatch(r"\s*[^\W_]+\s*:?\s*_{3,}\s*", line)]
     kept: list[str] = []
     for line in lines:
         if line.strip() == "[?]" and kept and kept[-1].strip() == "[?]":

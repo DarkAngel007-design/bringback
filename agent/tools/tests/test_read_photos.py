@@ -103,6 +103,7 @@ def test_closed_ollama_is_a_clear_error() -> None:
 def test_answers_are_tidied() -> None:
     assert tidy("```\nOne  \n[?]\n[?]\nTwo\n```") == "One\n[?]\nTwo"
     assert tidy("[?]\n[?]") == ""
+    assert tidy("Date: ______\nPage ____\nDate: 3 May\nsnake_case") == "Date: 3 May\nsnake_case"
     assert not goes_in_circles("67\n67\n67")
 
 

@@ -156,3 +156,12 @@ def test_forgotten_drawing_is_asked_for_once_and_then_added() -> None:
     script = Script(without, without)
     assert "C - H" in write(script, text)
     assert "[drawing 1]" in script.complaint
+
+
+def test_a_line_is_not_lumped_because_its_words_also_stand_alone() -> None:
+    line = "Phospho gluco mutase changes the position of phosphate"
+    text = f"{line}\nPhospho\ngluco mutase\nchanges the position\nphosphate"
+    points = (line, "Phospho", "gluco mutase", "changes the position", "phosphate")
+    script = Script(answer("Enzymes", *points))
+    assert AS_READ not in write(script, text)
+    assert len(script.asked) == 1

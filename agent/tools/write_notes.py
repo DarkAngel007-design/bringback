@@ -153,10 +153,17 @@ def _lumped(notes: Notes, source: str) -> str | None:
     """A point that strings together four lines of the source or more."""
     plain = [line for line in source.splitlines() if not is_mark(line)]
     lines = [set(words) for line in plain if (words := _long_words(line))]
+    # Longest first, and each word counts once. A line whose words also stand alone elsewhere is
+    # then still one line.
+    lines.sort(key=len, reverse=True)
     for section in notes.sections:
         for point in section.points:
-            words = set(_long_words(point))
-            if sum(line <= words for line in lines) >= 4:
+            words, found = set(_long_words(point)), 0
+            for line in lines:
+                if line <= words:
+                    words -= line
+                    found += 1
+            if found >= 4:
                 return point
     return None
 
