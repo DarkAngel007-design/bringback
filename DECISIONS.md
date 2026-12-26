@@ -52,11 +52,12 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 035 | How the phone finds the Mac, and where its files go | Accepted | Chunk 1 |
 | 036 | Notes lose nothing and invent no numbers | Accepted | Chunk 1 |
 | 037 | The planner sees file names, and thinks before it answers | Accepted | Chunk 1 |
-| 038 | The app talks to the agent through pipes | Proposed | Chunk 3 |
-| 039 | The model reads photos itself | Proposed | Chunk 1 |
-| 040 | Our own Ollama entry, with more room | Proposed | Chunk 1 |
+| 038 | The app talks to the agent through pipes | Accepted | Chunk 3 |
+| 039 | The model reads photos itself | Accepted | Chunk 1 |
+| 040 | Our own Ollama entry, with more room | Accepted | Chunk 1 |
 | 041 | The photos go into the PDF, after the text | Accepted | Chunk 1 |
-| 042 | A page can be copied as it looks | Proposed | Chunk 1 |
+| 042 | A page can be copied as it looks | Accepted | Chunk 1 |
+| 043 | What the Android app is built from | Proposed | Chunk 2 |
 
 ---
 
@@ -549,7 +550,7 @@ The PDF is laid out by a small Swift program with Apple's text engine.
 **Revisit if:** A file name changes a plan in the 50 test jobs of chunk 4.
 
 ## 038: The app talks to the agent through pipes
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** The app starts the agent as a program of its own (010) and exchanges lines of JSON with it through standard input and output. `protocol/examples/agent.json` shows every message, and both sides are tested against it. The app keeps the plan exactly as it was shown and sends it back after approval, and the agent checks it once more before running it.
 
@@ -562,7 +563,7 @@ The PDF is laid out by a small Swift program with Apple's text engine.
 **Also open:** Jobs are not saved yet, so quitting the app forgets a plan that waits for approval. Release builds have no agent yet, because Python still has to be packed into the app (010).
 
 ## 039: The model reads photos itself
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** The agent shows each photo to the model and asks for the exact text. Apple's text recognition is now the second reader. It is used when the model gets stuck, and the person is then told to check that photo.
 
@@ -587,7 +588,7 @@ Turning the photo matters as much. One of the owner's pages was stored sideways,
 - The model sometimes gets stuck and repeats itself. It then looks again at another size, before Apple's reader takes over
 
 ## 040: Our own Ollama entry, with more room
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** The agent adds an entry called `bringback-qwen3.5:9b` to Ollama and uses that. It is the same model with room for 8,192 tokens instead of 4,096. It shares the model file and takes about 1 MB.
 
@@ -620,7 +621,7 @@ Also possible: change Ollama's setting for every model, which is not ours to do.
 **Cost:** A larger file, about 0.7 MB for a page of handwriting. Someone who passes the notes on also passes on the photos.
 
 ## 042: A page can be copied as it looks
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** A new tool, `copy_page`, makes a PDF that looks like the page: typed words where the handwriting stood, and drawings, arrows and structures as clean ink in their places. The paper is taken away and printed lines are faded. The photo follows on the next page (041).
 
@@ -643,6 +644,25 @@ There are now two ways to turn pages into a PDF, and code refuses a third that w
 - Photos that show more than a page, such as a sheet on a wooden table, come out untidy
 - "Just the plain text" is not possible at the moment. Typed words can be selected in the PDF
 
+## 043: What the Android app is built from
+**Status:** Proposed
+
+**What:**
+- **Two parts.** `link` holds the pairing and encryption rules in plain Kotlin. It runs on any computer, so its tests pair with the real Mac code without a phone. `app` holds the screens and what only a phone can do
+- **The key** is made inside the Android Keystore and can never be read, not even by our app
+- **The camera** is Google's CameraX, and ZXing reads the code. Both work on the phone alone
+- **The app's ID** is `io.github.darkangel007_design.bringback`. Android does not allow the hyphen that the Mac's ID has
+
+**Why:** ZXing needs no Google service, so the app also works on phones without one, and nothing about the camera picture leaves the phone. The other libraries are the usual ones: Jetpack Compose for screens, OkHttp for connections, and Kotlin's own for JSON.
+
+**Other options:** Google's code scanner, which needs no camera permission but only works with Google Play services. Scanning with the phone's own camera app and opening our app from it, which would let any other app register for the same link and catch the secret.
+
+**Checked:** On a virtual phone with Android 17, against the real Mac code: the same digits on both sides, nothing saved before the click, and a clear message for a wrong code, a declined phone, another Mac's key, a closed Mac app and refused permissions.
+
+**Not checked yet:** A real phone, a real camera and Android 12.
+
+**Cost:** The app asks for the camera. The ID cannot change after the release, or people would have to install the app anew.
+
 ---
 
 ## Still open
@@ -650,6 +670,7 @@ There are now two ways to turn pages into a PDF, and code refuses a third that w
 | Question | Needed by |
 | --- | --- |
 | How the receipts job checks amounts. On a dim real receipt, 595.00 was read as 695.00 once and 85.09 as 8509, so the items should be checked against the total | Chunk 2 |
+| Chunk 1 asks for good PDFs from 10 different photo sets. The owner chose to start the phone app first, so this is still to do | Before release |
 | Whether `append_csv` writes a new file with the old and new rows. The safety rules forbid changing an original, so editing the user's spreadsheet in place is not allowed | Chunk 2 |
 
 ## Template

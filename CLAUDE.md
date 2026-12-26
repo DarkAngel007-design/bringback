@@ -128,7 +128,8 @@ SECURITY.md     how to report a security problem
 protocol/        JSON Schemas and example messages
 mac/             Mac app
 mac/Core/        Swift package, testable with `swift test`
-android/         Kotlin app
+android/app/     Android app: screens, camera, Keystore
+android/link/    pairing and encryption rules, testable without a phone
 agent/planner/   prompts, plan types, model switching
 agent/runner/    job steps, approval, checks, resume
 agent/tools/     one file per tool, each with tests
@@ -152,7 +153,7 @@ The apps and the agent move side by side and meet in chunk 3.
 | 5. MCP | Core actions the server can call | MCP server | Claude or Cursor sends a file to the phone |
 | 6. Release | Signed Mac app, Homebrew, Android APK | README, demo video, write-up of results | Five strangers install it |
 
-**Current chunk: 1**
+**Current chunk: 2.** Chunk 1 still needs its 10 photo sets, see `DECISIONS.md`
 
 ## Platform notes
 

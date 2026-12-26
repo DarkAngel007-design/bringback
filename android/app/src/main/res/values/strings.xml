@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The one place with the name of the app. -->
+    <string name="app_name" translatable="false">Bringback</string>
+
+    <string name="welcome_title">Pair with your Mac</string>
+    <string name="welcome_text">Your phone and your Mac then work as one. You do this once, and both need to be on the same Wi-Fi.</string>
+    <string name="welcome_step_1">On your Mac, click the %1$s icon in the menu bar.</string>
+    <string name="welcome_step_2">Click Show QR Code.</string>
+    <string name="welcome_step_3">Scan that code with this phone.</string>
+    <string name="scan">Scan the Code</string>
+
+    <string name="scan_hint">Point the camera at the code on your Mac</string>
+    <string name="scan_other">That is another code. Look for the one from %1$s on your Mac.</string>
+    <string name="camera_title">The camera is off for %1$s</string>
+    <string name="camera_text">It is only used to scan the code on your Mac. No picture is saved.</string>
+    <string name="open_settings">Open Settings</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="connecting">Looking for your Mac…</string>
+
+    <string name="compare_title">Does your Mac show the same number?</string>
+    <string name="compare_yes">If it does, click They Match on your Mac.</string>
+    <string name="compare_no">If it does not, click Cancel there. Another device may be trying to connect.</string>
+    <string name="compare_waiting">Waiting for your Mac…</string>
+
+    <string name="paired_title">Paired with your Mac</string>
+    <string name="paired_text">This phone and your Mac now recognise each other. Sending files comes in the next version.</string>
+    <string name="unpair">Unpair</string>
+    <string name="unpair_title">Unpair your Mac?</string>
+    <string name="unpair_text">To connect again, you scan a new code. Remove this phone on your Mac too.</string>
+
+    <string name="try_again">Try Again</string>
+    <string name="unreachable_title">Your Mac did not answer</string>
+    <string name="unreachable_text">Check that both are on the same Wi-Fi and that the code is still on the screen. Some Wi-Fi networks, for example at a university, keep devices apart. A phone hotspot works there.</string>
+    <string name="local_network_title">%1$s may not use your Wi-Fi yet</string>
+    <string name="local_network_text">Your phone talks to your Mac directly, without the internet. Allow nearby devices for %1$s, then try again.</string>
+    <string name="wrong_mac_title">Another device answered</string>
+    <string name="wrong_mac_text">Nothing was sent to it. Show a new code on your Mac and scan that one.</string>
+    <string name="interrupted_title">The connection was lost</string>
+    <string name="interrupted_text">Show a new code on your Mac and scan it.</string>
+    <string name="other_version_title">The two apps do not match</string>
+    <string name="other_version_text">Update %1$s on your phone and on your Mac, then try again.</string>
+    <string name="not_saved_title">Your Mac could not be saved</string>
+    <string name="not_saved_text">Restart your phone and check that it has free space. Then pair again.</string>
+</resources>

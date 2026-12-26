@@ -32,6 +32,14 @@ uv run python -m scripts.fake_phone
 5. Drag any file to the top of the screen and drop it on the panel that appears. It arrives in `Downloads/Fake phone`
 6. To send one the other way, drag a file into the terminal window and press Return. It arrives in `Downloads/Bringback`
 
+### Android app
+
+So far it can pair with the Mac. You need [Android Studio](https://developer.android.com/studio) and a phone with Android 12 or later.
+
+1. On the phone, open **Settings**, **About phone**, **Software information**, and tap **Build number** seven times. Then turn on **USB debugging** in the new **Developer options**
+2. Connect the phone with a cable and allow the Mac
+3. Open the folder `android` in Android Studio and press **Run**
+
 ### Turn photos into notes
 
 You need a Mac with Xcode, and [Ollama](https://ollama.com) with `qwen3.5:9b`. The first run takes longer.
