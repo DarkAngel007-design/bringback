@@ -16,9 +16,10 @@ import ssl
 import subprocess
 import tempfile
 import threading
-from collections.abc import Iterator
+import uuid
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Self
 
@@ -32,6 +33,10 @@ TIMEOUT_SECONDS = 5
 
 class WrongDevice(Exception):
     """The other side is not the device we paired with."""
+
+
+class Dropped(Exception):
+    """The test asked for the connection to be lost here."""
 
 
 class PairingRefused(Exception):
@@ -149,6 +154,8 @@ class FakePhone:
         path: str = "/v1/hello",
         body: bytes = b"",
         *,
+        headers: str = "",
+        stop_after: int | None = None,
         host: str = "127.0.0.1",
         patience: float = TIMEOUT_SECONDS,
         show_certificate: bool = True,
@@ -167,9 +174,13 @@ class FakePhone:
                 raise WrongDevice
             head_out = (
                 f"{method} {path} HTTP/1.1\r\nHost: mac\r\nConnection: close\r\n"
-                f"Content-Length: {len(body)}\r\n\r\n"
+                f"{headers}Content-Length: {len(body)}\r\n\r\n"
             )
-            link.sendall(head_out.encode() + body)
+            link.sendall(head_out.encode())
+            if stop_after is not None:
+                link.sendall(body[:stop_after])
+                raise Dropped
+            link.sendall(body)
             answer = b""
             while part := link.recv(65536):
                 answer += part
@@ -177,6 +188,40 @@ class FakePhone:
                 raise ConnectionResetError("the Mac closed the connection without answering")
             head, _, content = answer.partition(b"\r\n\r\n")
             return Reply(int(head.split()[1]), content, link.session)
+
+    def offer(self, port: int, expecting: str, file: "Outgoing") -> dict[str, Any]:
+        """Tell the Mac about a file. The answer says where to start."""
+        reply = self.request(port, expecting, "POST", "/v1/files", file.message(), patience=60)
+        answer: dict[str, Any] = json.loads(reply.body)
+        return answer
+
+    def upload(
+        self,
+        port: int,
+        expecting: str,
+        file: "Outgoing",
+        offset: int,
+        stop_after: int | None = None,
+    ) -> dict[str, Any]:
+        reply = self.request(
+            port,
+            expecting,
+            "PUT",
+            f"/v1/files/{file.file_id}",
+            file.content[offset:],
+            headers=f"Upload-Offset: {offset}\r\n",
+            stop_after=stop_after,
+            patience=60,
+        )
+        answer: dict[str, Any] = json.loads(reply.body)
+        return answer
+
+    def send(self, port: int, expecting: str, file: "Outgoing") -> dict[str, Any]:
+        """Send a whole file, continuing from wherever the Mac says."""
+        answer = self.offer(port, expecting, file)
+        if answer["state"] == "send":
+            answer = self.upload(port, expecting, file, answer["offset"])
+        return answer
 
     def client_context(
         self,
@@ -193,8 +238,15 @@ class FakePhone:
         return context
 
     @contextmanager
-    def serving(self, trusted_certificate_der: bytes) -> Iterator[tuple[int, list[bytes]]]:
-        """Run the phone's own server. Yields its port and the requests it has received."""
+    def serving(
+        self,
+        trusted_certificate_der: bytes,
+        respond: "Callable[[ssl.SSLSocket], None] | None" = None,
+    ) -> Iterator[tuple[int, list[bytes]]]:
+        """Run the phone's own server. Yields its port and the requests it has received.
+
+        `respond` takes over each connection, for tests that need more than a hello.
+        """
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = ssl.TLSVersion.TLSv1_3
         context.load_cert_chain(self.pem)
@@ -212,7 +264,9 @@ class FakePhone:
                 raw.settimeout(TIMEOUT_SECONDS)
                 try:
                     with context.wrap_socket(raw, server_side=True) as link:
-                        if request := link.recv(65536):
+                        if respond:
+                            respond(link)
+                        elif request := link.recv(65536):
                             requests.append(request)
                             link.sendall(
                                 b"HTTP/1.1 200 OK\r\nContent-Length: 7\r\n"
@@ -228,6 +282,105 @@ class FakePhone:
                 yield listener.getsockname()[1], requests
             finally:
                 listener.close()
+
+
+@dataclass
+class Outgoing:
+    """A file on the phone that is being sent to the Mac."""
+
+    name: str
+    content: bytes
+    file_id: str = field(default_factory=lambda: f"file_{uuid.uuid4().hex}")
+    sha256: str | None = None  # set this to lie about the content
+
+    def message(self) -> bytes:
+        body = {
+            "file_id": self.file_id,
+            "name": self.name,
+            "size_bytes": len(self.content),
+            "sha256": self.sha256 or hashlib.sha256(self.content).hexdigest(),
+            "mime_type": "application/octet-stream",
+        }
+        return json.dumps(
+            {"v": 1, "type": "file.offer", "id": f"msg_{uuid.uuid4().hex}", "body": body}
+        ).encode()
+
+
+@dataclass
+class Inbox:
+    """The phone's side of receiving. It can lose connections and damage files on purpose."""
+
+    drop_after: list[int] = field(default_factory=list)  # bytes to take before each lost connection
+    damage: int = 0  # how many finished files to call damaged
+    refuse: bool = False
+    offers: list[dict[str, Any]] = field(default_factory=list)
+    partial: dict[str, bytearray] = field(default_factory=dict)
+    finished: dict[str, bytes] = field(default_factory=dict)
+
+    def respond(self, link: ssl.SSLSocket) -> None:
+        buffer = b""
+        while b"\r\n\r\n" not in buffer:
+            part = link.recv(65536)
+            if not part:
+                return
+            buffer += part
+        head, _, rest = buffer.partition(b"\r\n\r\n")
+        request, *lines = head.decode().split("\r\n")
+        headers = {k.lower(): v.strip() for k, v in (line.split(":", 1) for line in lines)}
+        length = int(headers.get("content-length", "0"))
+        method, path, _ = request.split()
+        if method == "POST":
+            while len(rest) < length:
+                rest += link.recv(65536)
+            answer = self._offer(json.loads(rest))
+        else:
+            taken = self._take(
+                link, path.rsplit("/", 1)[1], int(headers["upload-offset"]), rest, length
+            )
+            if taken is None:
+                return
+            answer = taken
+        body = json.dumps({"v": 1, **answer}).encode()
+        link.sendall(
+            f"HTTP/1.1 200 OK\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode()
+            + body
+        )
+
+    def _offer(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.offers.append(message)
+        if self.refuse:
+            return {
+                "state": "refused",
+                "message": "The phone is full.",
+                "next_step": "Free up space.",
+            }
+        file_id = message["body"]["file_id"]
+        if file_id in self.finished:
+            return {"state": "done"}
+        return {"state": "send", "offset": len(self.partial.setdefault(file_id, bytearray()))}
+
+    def _take(
+        self, link: ssl.SSLSocket, file_id: str, offset: int, first: bytes, length: int
+    ) -> dict[str, Any] | None:
+        have = self.partial[file_id]
+        if offset != len(have):
+            return {"state": "send", "offset": len(have)}
+        limit = self.drop_after.pop(0) if self.drop_after else None
+        have += first
+        while len(have) < offset + length:
+            if limit is not None and len(have) - offset >= limit:
+                return None
+            part = link.recv(65536)
+            if not part:
+                return None
+            have += part
+        offer = next(o["body"] for o in self.offers if o["body"]["file_id"] == file_id)
+        if self.damage or hashlib.sha256(have).hexdigest() != offer["sha256"]:
+            self.damage = max(0, self.damage - 1)
+            have.clear()
+            return {"state": "send", "offset": 0}
+        self.finished[file_id] = bytes(have)
+        return {"state": "done"}
 
 
 def main() -> None:

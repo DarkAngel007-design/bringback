@@ -1,5 +1,6 @@
 import Foundation
 import NIOCore
+import NIOHTTP1
 import NIOPosix
 import NIOSSL
 
@@ -13,24 +14,25 @@ public actor LinkServer {
     private var channel: (any Channel)?
 
     struct Limits: Sendable {
-        /// Time to finish the TLS handshake and send the whole request.
-        var request: TimeAmount = .seconds(10)
-        var bodyBytes = 4096
+        /// Time to finish the TLS handshake and start asking.
+        var connect: TimeAmount = .seconds(10)
+        /// Longest pause while the rest of a request arrives.
+        var silence: TimeAmount = .seconds(30)
     }
 
-    /// The main server, for the paired phone. For now it answers one request, `GET /v1/hello`,
-    /// which proves the link works.
+    /// The main server, for the paired phone. It takes files if there is a `receiver`, and answers
+    /// `GET /v1/hello`, which proves the link works.
     ///
     /// `log` receives short messages about refused connections. They never hold keys or content.
     public init(
         identity: DeviceIdentity,
+        receiver: FileReceiver? = nil,
         log: @escaping @Sendable (String) -> Void = { _ in },
         isTrusted: @escaping TrustCheck
     ) {
         self.init(identity: identity, limits: Limits(), log: log, isTrusted: isTrusted) { request in
-            request.method == "GET" && request.path == "/v1/hello"
-                ? LinkReply(status: 200, json: ["v": 1])
-                : LinkReply(status: 404)
+            if request.method == "GET", request.path == "/v1/hello" { return LinkReply(status: 200, json: ["v": 1]) }
+            return await receiver?.answer(request) ?? LinkReply(status: 404)
         }
     }
 
@@ -57,8 +59,12 @@ public actor LinkServer {
                 channel.eventLoop.makeCompletedFuture {
                     let pipeline = channel.pipeline.syncOperations
                     try pipeline.addHandler(LinkTLS.serverHandler(identity: identity, isTrusted: isTrusted))
-                    try pipeline.configureHTTPServerPipeline(withErrorHandling: true)
-                    try pipeline.addHandler(RequestReader(limits: limits, log: log, handler: handler))
+                    // One request per connection, so there is nothing to queue up.
+                    try pipeline.configureHTTPServerPipeline(withPipeliningAssistance: false, withErrorHandling: true)
+                    try pipeline.addHandler(ByteBufferParts<HTTPResponseHead>())
+                    let stream = try LinkConnection.Stream(wrappingChannelSynchronously: channel)
+                    let connection = LinkConnection(stream: stream, limits: limits, log: log, handler: handler)
+                    Task { await connection.serve() }
                 }
             }
             .bind(host: host, port: port)

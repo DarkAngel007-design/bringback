@@ -53,7 +53,7 @@ import Testing
     }
 
     @Test func silentConnectionIsClosed() async throws {
-        let limits = LinkServer.Limits(request: .milliseconds(200))
+        let limits = LinkServer.Limits(connect: .milliseconds(200))
         let server = LinkServer(
             identity: mac, limits: limits, log: { _ in }, isTrusted: { _ in true }, handler: sayYes
         )

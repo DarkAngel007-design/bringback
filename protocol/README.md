@@ -38,7 +38,17 @@ Both devices work out the six digits themselves and never send them:
 
 ## Transport
 
-Messages travel over a WebSocket. File bytes do not: after a `file.offer`, the sender uploads the bytes over HTTPS to the other device.
+Messages about jobs travel over a WebSocket. Files travel over HTTPS, from the sender to the other device's server:
+
+1. `POST /v1/files` with a `file.offer`. The answer is a `file.reply`
+2. If its state is `send`, `PUT /v1/files/<file_id>` with the bytes from `offset` on, and that offset in the header `Upload-Offset`. The answer is a `file.reply` again
+3. If the connection is lost, start again at step 1 with the same `file_id`
+
+| `file.reply` | Says |
+| --- | --- |
+| `send` | Send the bytes from `offset` on. An offset of 0 after a full upload means it arrived damaged |
+| `done` | The file was checked and saved |
+| `refused` | Not possible, why, and what the person can do |
 
 ## Rules
 

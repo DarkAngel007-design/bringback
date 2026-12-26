@@ -4,7 +4,7 @@ Everything in the Mac app that is not drawing, so it can be tested without openi
 
 `Sources/Core` talks to the phone. `Sources/AppModel` decides what the app shows, and `mac/App` draws it.
 
-So far `Core` holds the secure link and pairing:
+So far `Core` holds the secure link, pairing and file transfers. The app does not use the transfers yet:
 
 | File | What it does |
 | --- | --- |
@@ -12,7 +12,11 @@ So far `Core` holds the secure link and pairing:
 | `Fingerprint.swift` | The short form of a key, which the other device saves when pairing |
 | `LinkTLS.swift` | The rule for who may connect. Both directions use it |
 | `LinkServer.swift` | Accepts connections. Answers `GET /v1/hello` for now |
-| `RequestReader.swift` | Reads one request, with limits on time and size |
+| `LinkConnection.swift`, `LinkRequest.swift` | Answer one request, piece by piece and with time limits |
+| `FileReceiver.swift` | Takes files from the phone. Start here for transfers |
+| `IncomingFile.swift` | One file that is still arriving |
+| `FileSender.swift` | Sends a file to the phone, and tries again when the connection is lost |
+| `FileMessages.swift` | What the two sides say about a file |
 | `LinkClient.swift` | Opens connections to the phone |
 | `PairingSession.swift` | One attempt to pair, from the QR code to the click. Start here |
 | `PairingCode.swift` | The one-time secret and the six digits |

@@ -93,7 +93,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
         guard case .scan(let content, _) = model.screen else { throw PairingError.nothingToConfirm }
         let offer = try JSONDecoder().decode(PairingOffer.self, from: content)
         let body = try JSONSerialization.data(withJSONObject: ["v": 1, "secret": offer.secret, "name": name])
-        let request = OutgoingRequest(method: .POST, path: "/v1/pair", host: "127.0.0.1", body: body)
+        let request = OutgoingRequest(method: .POST, path: "/v1/pair", host: "127.0.0.1", body: .data(body))
         return try await LinkClient(identity: phone).send(request, port: offer.port, expecting: offer.key)
     }
 

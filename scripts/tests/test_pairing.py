@@ -171,5 +171,5 @@ def test_nonsense_is_refused_politely(mac: Mac, phone: FakePhone, body: bytes) -
 def test_pairing_port_does_nothing_else(mac: Mac, phone: FakePhone) -> None:
     qr = json.loads(mac.ask("pair 60")["qr"])
     assert phone.request(qr["port"], qr["key"]).status == 404
-    with pytest.raises(REFUSED):
-        phone.request(qr["port"], qr["key"], "POST", "/v1/pair", b"x" * 100_000)
+    # Far longer than any pairing message, so the Mac says no without keeping it.
+    assert phone.request(qr["port"], qr["key"], "POST", "/v1/pair", b"x" * 100_000).status == 403

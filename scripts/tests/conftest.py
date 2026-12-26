@@ -33,6 +33,14 @@ class Mac:
         self._process.stdin.flush()
         return self._read()
 
+    def kill(self) -> None:
+        """Stop at once, as when the app crashes or the Mac loses power."""
+        self._process.kill()
+        self._process.wait()
+        for pipe in (self._process.stdin, self._process.stdout):
+            assert pipe is not None
+            pipe.close()
+
     def _read(self) -> dict[str, Any]:
         assert self._process.stdout is not None
         answer: dict[str, Any] = json.loads(self._process.stdout.readline())

@@ -17,8 +17,32 @@ public struct LinkResponse: Sendable, Equatable {
     public let body: String
 }
 
+struct OutgoingRequest: Sendable {
+    enum Body: Sendable {
+        case data(Data)
+        case file(FileSlice)
+
+        var count: Int64 {
+            switch self {
+            case .data(let data): Int64(data.count)
+            case .file(let slice): slice.count
+            }
+        }
+    }
+
+    var method: HTTPMethod
+    var path: String
+    var host: String
+    var headers: HTTPHeaders = [:]
+    var body = Body.data(Data())
+    /// How long the other side may stay silent.
+    var patience: TimeAmount = .seconds(30)
+}
+
 /// Opens connections to the paired device, and only to that device.
 public struct LinkClient: Sendable {
+    private typealias Stream = NIOAsyncChannel<HTTPClientResponsePart, HTTPPart<HTTPRequestHead, ByteBuffer>>
+
     private let identity: DeviceIdentity
 
     public init(identity: DeviceIdentity) {
@@ -32,92 +56,95 @@ public struct LinkClient: Sendable {
     }
 
     func send(_ request: OutgoingRequest, port: Int, expecting: Fingerprint) async throws -> LinkResponse {
-        let response = MultiThreadedEventLoopGroup.singleton.any().makePromise(of: LinkResponse.self)
-        do {
-            let channel = try await ClientBootstrap(group: response.futureResult.eventLoop)
-                .connectTimeout(.seconds(10))
-                .channelInitializer { [identity] channel in
-                    channel.eventLoop.makeCompletedFuture {
-                        let pipeline = channel.pipeline.syncOperations
-                        try pipeline.addHandler(LinkTLS.clientHandler(identity: identity, expecting: expecting))
-                        try pipeline.addHTTPClientHandlers()
-                        try pipeline.addHandler(IdleStateHandler(allTimeout: .seconds(10)))
-                        try pipeline.addHandler(RequestSender(request: request, response: response))
-                    }
+        let stream = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
+            .connectTimeout(.seconds(10))
+            .connect(host: request.host, port: port) { [identity] channel in
+                channel.eventLoop.makeCompletedFuture {
+                    let pipeline = channel.pipeline.syncOperations
+                    try pipeline.addHandler(LinkTLS.clientHandler(identity: identity, expecting: expecting))
+                    try pipeline.addHTTPClientHandlers()
+                    try pipeline.addHandler(ByteBufferParts<HTTPRequestHead>())
+                    try pipeline.addHandler(IdleStateHandler(allTimeout: request.patience))
+                    try pipeline.addHandler(CloseWhenIdle())
+                    return try Stream(wrappingChannelSynchronously: channel)
                 }
-                .connect(host: request.host, port: port)
-                .get()
-            defer { channel.close(promise: nil) }
-            return try await response.futureResult.get()
-        } catch {
-            // If the connection never opened, no handler will complete the promise.
-            response.fail(error)
-            throw error
-        }
-    }
-}
-
-struct OutgoingRequest: Sendable {
-    var method: HTTPMethod
-    var path: String
-    var host: String
-    var body = Data()
-}
-
-private final class RequestSender: ChannelInboundHandler {
-    typealias InboundIn = HTTPClientResponsePart
-    typealias OutboundOut = HTTPClientRequestPart
-
-    private static let maxBody = 1_048_576
-    private let request: OutgoingRequest
-    private let response: EventLoopPromise<LinkResponse>
-    private var status = 0
-    private var body = ByteBuffer()
-
-    init(request: OutgoingRequest, response: EventLoopPromise<LinkResponse>) {
-        self.request = request
-        self.response = response
-    }
-
-    // The TLS handler queues this and sends it only after the other side's key has been checked.
-    func channelActive(context: ChannelHandlerContext) {
-        let headers: HTTPHeaders = ["host": request.host, "content-length": String(request.body.count)]
-        let head = HTTPRequestHead(version: .http1_1, method: request.method, uri: request.path, headers: headers)
-        context.write(wrapOutboundOut(.head(head)), promise: nil)
-        context.write(wrapOutboundOut(.body(.byteBuffer(ByteBuffer(bytes: request.body)))), promise: nil)
-        context.writeAndFlush(wrapOutboundOut(.end(nil)), promise: nil)
-    }
-
-    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        switch unwrapInboundIn(data) {
-        case .head(let head):
-            status = Int(head.status.code)
-        case .body(var part):
-            guard body.readableBytes + part.readableBytes <= Self.maxBody else {
-                return fail(context, LinkError.responseTooLarge)
             }
-            body.writeBuffer(&part)
-        case .end:
-            response.succeed(LinkResponse(status: status, body: String(buffer: body)))
+        return try await stream.executeThenClose { inbound, outbound in
+            try await withThrowingTaskGroup(of: LinkResponse?.self) { group in
+                // The other side may answer before it has everything, for example when its disk is
+                // full, so read the answer while still sending.
+                group.addTask {
+                    try await Self.write(request, to: outbound, channel: stream.channel)
+                    return nil
+                }
+                group.addTask { try await Self.readResponse(from: inbound) }
+                defer { group.cancelAll() }
+                while let finished = try await group.next() {
+                    if let response = finished { return response }
+                }
+                throw LinkError.closedEarly
+            }
         }
     }
+
+    // The TLS handler sends nothing until the other side's key has been checked.
+    private static func write(
+        _ request: OutgoingRequest,
+        to outbound: NIOAsyncChannelOutboundWriter<HTTPPart<HTTPRequestHead, ByteBuffer>>,
+        channel: any Channel
+    ) async throws {
+        var headers = request.headers
+        headers.replaceOrAdd(name: "host", value: request.host)
+        headers.replaceOrAdd(name: "content-length", value: String(request.body.count))
+        let head = HTTPRequestHead(version: .http1_1, method: request.method, uri: request.path, headers: headers)
+        do {
+            try await outbound.write(.head(head))
+            switch request.body {
+            case .data(let data):
+                try await outbound.write(.body(ByteBuffer(bytes: data)))
+            case .file(let slice):
+                // Wait until each piece has gone out before reading the next. `outbound.write` can
+                // return earlier than that, and on a slow network the file would then pile up in memory.
+                while let piece = try slice.next() {
+                    try Task.checkCancellation()
+                    try await channel.writeAndFlush(HTTPPart<HTTPRequestHead, ByteBuffer>.body(piece)).get()
+                }
+            }
+            try await outbound.write(.end(nil))
+        } catch let error as TransferError {
+            throw error
+        } catch {
+            // The connection is gone. Reading the answer reports that, or finds that the other
+            // side answered first and then hung up.
+        }
+    }
+
+    private static func readResponse(
+        from inbound: NIOAsyncChannelInboundStream<HTTPClientResponsePart>
+    ) async throws -> LinkResponse {
+        var status = 0
+        var body = ByteBuffer()
+        for try await part in inbound {
+            switch part {
+            case .head(let head): status = Int(head.status.code)
+            case .body(var piece):
+                guard body.readableBytes + piece.readableBytes <= 1_048_576 else { throw LinkError.responseTooLarge }
+                body.writeBuffer(&piece)
+            case .end: return LinkResponse(status: status, body: String(buffer: body))
+            }
+        }
+        throw LinkError.closedEarly
+    }
+}
+
+private final class CloseWhenIdle: ChannelInboundHandler {
+    typealias InboundIn = NIOAny
 
     func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
         if event is IdleStateHandler.IdleStateEvent {
-            fail(context, ChannelError.connectTimeout(.seconds(10)))
+            context.close(promise: nil)
+        } else {
+            context.fireUserInboundEventTriggered(event)
         }
-    }
-
-    func errorCaught(context: ChannelHandlerContext, error: any Error) {
-        fail(context, error)
-    }
-
-    func channelInactive(context: ChannelHandlerContext) {
-        response.fail(LinkError.closedEarly)
-    }
-
-    private func fail(_ context: ChannelHandlerContext, _ error: any Error) {
-        response.fail(error)
-        context.close(promise: nil)
     }
 }

@@ -80,7 +80,7 @@ Pairing:
 
 One phone per Mac in version 1. If both devices connect at once, keep the phone's connection. If one connects twice, keep its newest.
 
-After pairing, the devices find each other with Bonjour. A WebSocket carries messages. HTTPS carries file bytes, with resume and a SHA-256 check.
+After pairing, the devices find each other with Bonjour. A WebSocket carries messages about jobs. HTTPS carries file offers and file bytes, with resume and a SHA-256 check.
 
 Every message after pairing uses one envelope:
 
