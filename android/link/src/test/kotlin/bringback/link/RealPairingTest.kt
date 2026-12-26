@@ -1,7 +1,5 @@
 package bringback.link
 
-import java.io.File
-import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -18,51 +16,24 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.tls.HeldCertificate
-import org.junit.jupiter.api.Assumptions.assumeTrue
 
-/** Pairs with the real Mac code, which runs as the program `link-check`. */
-class RealMacTest {
-    private lateinit var process: Process
-
-    private fun ask(command: String): Map<String, String> {
-        process.outputStream.write("$command\n".encodeToByteArray())
-        process.outputStream.flush()
-        return answer()
-    }
-
-    private fun answer() = strictJson.parseToJsonElement(process.inputStream.bufferedLine()).jsonObject
-        .mapValues { it.value.jsonPrimitive.content }
-
-    /** One line, without reading ahead. */
-    private fun java.io.InputStream.bufferedLine(): String {
-        val line = StringBuilder()
-        while (true) {
-            val next = read()
-            if (next < 0 || next == '\n'.code) return line.toString()
-            line.append(next.toChar())
-        }
-    }
+/** Pairs with the real Mac code. */
+class RealPairingTest {
+    private lateinit var mac: RealMac
 
     @BeforeTest
     fun start() {
-        val program = System.getProperty("mac")
-        assumeTrue(program != null, "Set BRINGBACK_LINK_CHECK to test against the real Mac code")
-        process = ProcessBuilder(File(program!!).path).redirectError(ProcessBuilder.Redirect.DISCARD).start()
-        answer()
+        mac = RealMac()
     }
 
     @AfterTest
     fun stop() {
-        if (::process.isInitialized) process.destroyForcibly().waitFor(5, TimeUnit.SECONDS)
+        if (::mac.isInitialized) mac.close()
     }
 
-    private fun phone(): PhoneIdentity {
-        val held = HeldCertificate.Builder().commonName("Test phone").ecdsa256().build()
-        return PhoneIdentity(held.certificate, held.keyPair.private)
-    }
+    private fun ask(command: String) = mac.ask(command)
+
+    private fun phone() = RealMac.phone()
 
     /** What the camera would read, with addresses that work on this computer. */
     private fun scan(change: (String) -> String = { it }): PairingOffer {
@@ -136,7 +107,7 @@ class RealMacTest {
     @Test
     fun `closed Mac app is a clear problem`() = runBlocking {
         val offer = scan()
-        process.destroyForcibly().waitFor()
+        mac.close()
         assertFailsWith<PairingException.Unreachable> { PairingClient(phone(), "Galaxy").start(offer) }
         Unit
     }

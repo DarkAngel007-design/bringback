@@ -7,6 +7,9 @@ Kotlin and Jetpack Compose, for Android 12 and later. See decision 043.
 | `link/.../PairingClient.kt` | How the phone pairs: send the secret, show the digits, wait for the click |
 | `link/.../LinkTls.kt` | Why only the Mac we know can answer |
 | `link/.../PairingOffer.kt` | What the QR code says, and how the six digits are made |
+| `link/.../FileSender.kt` | How a file is offered, continued and checked |
+| `app/.../SendService.kt` | Keeps sending while the person does something else |
+| `app/.../MacFinder.kt` | Finds the Mac on the Wi-Fi |
 | `app/.../PairingModel.kt` | Decides which screen is shown. The screens only draw it |
 | `app/.../KeystoreIdentity.kt` | This phone's key, which nobody can read |
 | `app/.../CodeScanner.kt` | The camera |

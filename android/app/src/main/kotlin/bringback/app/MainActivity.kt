@@ -13,18 +13,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import bringback.app.PairingModel.Screen
+import bringback.link.MacAddress
 
 class MainActivity : ComponentActivity() {
     private val model: PairingModel by viewModels {
@@ -35,6 +31,10 @@ class MainActivity : ComponentActivity() {
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         isCameraAllowed = isAllowed(Manifest.permission.CAMERA)
         if (localNetwork.all(::isAllowed)) model.scan() else model.localNetworkDenied()
+    }
+
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) bringback.send(uris)
     }
 
     /** Android 17 asks the person before an app may reach the Mac. Earlier versions just allow it. */
@@ -53,27 +53,30 @@ class MainActivity : ComponentActivity() {
             scanned = model::scanned,
             back = model::back,
             unpair = model::unpair,
-            openSettings = ::openSettings
+            openSettings = ::openSettings,
+            pickFiles = { picker.launch(arrayOf("*/*")) }
         )
         setContent {
-            val context = LocalContext.current
-            val colors =
-                if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            MaterialTheme(colorScheme = colors) {
+            BringbackTheme {
                 val screen by model.screen.collectAsStateWithLifecycle()
                 BackHandler(enabled = screen != Screen.Welcome && screen != Screen.Paired) { model.back() }
-                PairingScreen(screen, isCameraAllowed, actions)
+                val files by bringback.queue.files.collectAsStateWithLifecycle()
+                PairingScreen(screen, files, isCameraAllowed, actions)
             }
         }
     }
 
     /**
-     * Lets a test stand in for the camera, only in a debug build:
-     * `adb shell am start -n <app>/bringback.app.MainActivity --es qr '<text of the code>'`
+     * Lets a test stand in for the camera and for finding the Mac, only in a debug build:
+     * `adb shell am start -n <app>/bringback.app.MainActivity --es qr '<text of the code>' --es mac <host:port>`
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (BuildConfig.DEBUG) intent.getStringExtra("qr")?.let(model::scanned)
+        if (!BuildConfig.DEBUG) return
+        intent.getStringExtra("qr")?.let(model::scanned)
+        intent.getStringExtra("mac")?.let {
+            MacFinder.debugAddress = MacAddress(it.substringBefore(':'), it.substringAfter(':').toInt())
+        }
     }
 
     override fun onResume() {

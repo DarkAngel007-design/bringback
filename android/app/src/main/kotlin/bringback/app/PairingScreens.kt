@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -53,11 +54,12 @@ class PairingActions(
     val scanned: (String) -> Unit,
     val back: () -> Unit,
     val unpair: () -> Unit,
-    val openSettings: () -> Unit
+    val openSettings: () -> Unit,
+    val pickFiles: () -> Unit
 )
 
 @Composable
-fun PairingScreen(screen: Screen, isCameraAllowed: Boolean, actions: PairingActions) {
+fun PairingScreen(screen: Screen, files: List<Sending>, isCameraAllowed: Boolean, actions: PairingActions) {
     Surface(Modifier.fillMaxSize()) {
         when (screen) {
             Screen.Loading -> Unit
@@ -65,7 +67,7 @@ fun PairingScreen(screen: Screen, isCameraAllowed: Boolean, actions: PairingActi
             is Screen.Scan -> if (isCameraAllowed) Scanner(screen.sawOtherCode, actions) else CameraOff(actions)
             Screen.Connecting -> Connecting(actions)
             is Screen.Compare -> Compare(screen.code, actions)
-            Screen.Paired -> Paired(actions)
+            Screen.Paired -> Paired(files, actions)
             is Screen.Failed -> Failed(screen.problem, actions)
         }
     }
@@ -220,14 +222,22 @@ private fun CancelButton(actions: PairingActions) {
 }
 
 @Composable
-private fun Paired(actions: PairingActions) {
+private fun Paired(files: List<Sending>, actions: PairingActions) {
     var isAsking by remember { mutableStateOf(false) }
     Page(
-        stringResource(R.string.paired_title),
+        if (files.isEmpty()) stringResource(R.string.paired_title) else sendingTitle(files),
         buttons = {
+            Button(actions.pickFiles, Modifier.fillMaxWidth()) { Text(stringResource(R.string.send_files)) }
             TextButton({ isAsking = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.unpair)) }
         }
-    ) { Body(stringResource(R.string.paired_text)) }
+    ) {
+        if (files.isEmpty()) {
+            Body(stringResource(R.string.paired_text, stringResource(R.string.app_name)))
+        } else {
+            // The page scrolls too, so the list needs an end of its own.
+            SendingList(files, Modifier.heightIn(max = 480.dp))
+        }
+    }
     if (isAsking) {
         AlertDialog(
             onDismissRequest = { isAsking = false },

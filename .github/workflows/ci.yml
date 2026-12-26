@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -39,11 +40,38 @@ jobs:
       - run: swiftlint lint --strict
         working-directory: mac
 
-  # Mac minutes cost ten times as much as Linux ones, so only what needs a Mac runs here.
+  # Says whether anything changed that only a Mac can check.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    outputs:
+      mac: ${{ steps.look.outputs.mac }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: look
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          files="$(git diff --name-only "$BASE"...HEAD)"
+          if grep -qE '^(mac/|android/link/|protocol/|scripts/|agent/tools/|pyproject.toml|uv.lock|\.github/)' <<< "$files"; then
+            echo "mac=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "mac=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # GitHub counts each Mac minute ten times. So this runs only when a pull request is ready and
+  # touches something that needs a Mac, and not again after merging what was already checked.
   mac:
     name: Swift and secure link
+    needs: changes
+    if: needs.changes.outputs.mac == 'true'
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,7 +85,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: swift test
         working-directory: mac/Core
-        timeout-minutes: 8 # a test that hangs should not use up all 20
+        timeout-minutes: 5 # a test that hangs should not use up the rest
       - run: uv sync --locked
       - run: uv run pytest -m mac
       # The Android app's own code pairs with the real Mac code here.

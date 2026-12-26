@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Bringback" parent="@android:style/Theme.Material.Light.NoActionBar" />
+
+    <!-- The app that shares stays visible behind the sheet. -->
+    <style name="Theme.Bringback.Share" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

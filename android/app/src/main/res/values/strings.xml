@@ -25,7 +25,7 @@
     <string name="compare_waiting">Waiting for your Mac…</string>
 
     <string name="paired_title">Paired with your Mac</string>
-    <string name="paired_text">This phone and your Mac now recognise each other. Sending files comes in the next version.</string>
+    <string name="paired_text">In any app, tap Share and choose %1$s. The file lands in the Downloads folder of your Mac.</string>
     <string name="unpair">Unpair</string>
     <string name="unpair_title">Unpair your Mac?</string>
     <string name="unpair_text">To connect again, you scan a new code. Remove this phone on your Mac too.</string>
@@ -43,4 +43,37 @@
     <string name="other_version_text">Update %1$s on your phone and on your Mac, then try again.</string>
     <string name="not_saved_title">Your Mac could not be saved</string>
     <string name="not_saved_text">Restart your phone and check that it has free space. Then pair again.</string>
+
+    <string name="send_files">Send Files</string>
+    <string name="sending_title">Sending to your Mac</string>
+    <string name="sent_title">On your Mac</string>
+    <string name="not_sent_title">Not everything was sent</string>
+    <string name="state_waiting">Waiting</string>
+    <string name="state_reading">Getting ready</string>
+    <string name="state_looking">Looking for your Mac…</string>
+    <string name="state_sending">%1$s of %2$s</string>
+    <string name="state_done">Sent</string>
+    <string name="problem_unreachable">Your Mac did not answer. Check that it is awake, on the same Wi-Fi and that %1$s is open there. Then share the file again.</string>
+    <string name="problem_unreadable">The other app did not let %1$s read this file. Save it on your phone first, then share it from there.</string>
+    <string name="problem_changed">The file changed while it was being sent. Share it again.</string>
+    <string name="problem_refused">%1$s %2$s</string>
+    <string name="hide">Hide</string>
+    <string name="done">Done</string>
+    <string name="stop">Stop</string>
+    <string name="not_paired_title">Pair with your Mac first</string>
+    <string name="not_paired_text">Open %1$s and scan the code on your Mac. Then share this again.</string>
+    <string name="open_app">Open %1$s</string>
+    <string name="nothing_shared_title">There is nothing to send</string>
+    <string name="nothing_shared_text">The other app did not hand over a file.</string>
+    <string name="text_file_name">Text from phone.txt</string>
+    <string name="channel_sending">Sending files</string>
+    <plurals name="notify_sending">
+        <item quantity="one">Sending %d file to your Mac</item>
+        <item quantity="other">Sending %d files to your Mac</item>
+    </plurals>
+    <plurals name="notify_failed">
+        <item quantity="one">%d file was not sent</item>
+        <item quantity="other">%d files were not sent</item>
+    </plurals>
+    <string name="notify_failed_text">Tap to see why.</string>
 </resources>

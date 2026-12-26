@@ -57,7 +57,9 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 040 | Our own Ollama entry, with more room | Accepted | Chunk 1 |
 | 041 | The photos go into the PDF, after the text | Accepted | Chunk 1 |
 | 042 | A page can be copied as it looks | Accepted | Chunk 1 |
-| 043 | What the Android app is built from | Proposed | Chunk 2 |
+| 043 | What the Android app is built from | Accepted | Chunk 2 |
+| 044 | How the phone sends files | Proposed | Chunk 2 |
+| 045 | The Mac check runs once, when a pull request is ready | Proposed | Chunk 2 |
 
 ---
 
@@ -645,7 +647,7 @@ There are now two ways to turn pages into a PDF, and code refuses a third that w
 - "Just the plain text" is not possible at the moment. Typed words can be selected in the PDF
 
 ## 043: What the Android app is built from
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:**
 - **Two parts.** `link` holds the pairing and encryption rules in plain Kotlin. It runs on any computer, so its tests pair with the real Mac code without a phone. `app` holds the screens and what only a phone can do
@@ -662,6 +664,39 @@ There are now two ways to turn pages into a PDF, and code refuses a third that w
 **Not checked yet:** A real phone, a real camera and Android 12.
 
 **Cost:** The app asks for the camera. The ID cannot change after the release, or people would have to install the app anew.
+
+## 044: How the phone sends files
+**Status:** Proposed
+
+**What:** Bringback is in Android's share sheet for every type of file, and for text. A small sheet shows the progress over the app that shares. The person can hide it, and a service with a notification goes on, also with the screen off. The app itself has a button to pick files.
+
+The phone looks for the Mac's announcement on the Wi-Fi for up to 12 seconds, twice, and then says that the Mac did not answer.
+
+**Why:**
+- Sharing is where people already are when they want to send something. The sheet does not take them away from there
+- The service is of the type `connectedDevice`, as planned. It ends as soon as everything has arrived or failed
+- Android lets us read a shared file only for a while. The service holds on to that permission until it ends
+
+**Also decided here:**
+- Only files that another app hands over properly are accepted. A plain path could point into our own private folder, and the phone would then send it for the other app
+- Text or a link becomes a small text file
+
+**Other options:** Android's own scheduler for transfers, which may wait for a better moment while the person looks at the screen, and does not exist before Android 14. Copy every file first, which would make waiting files safe but needs the space twice.
+
+**Checked:** On a virtual phone with Android 17: three files from the Files app at once, 400 MB with the screen off and the connection cut in the middle, a missing Mac, an unpaired phone, and another app that tries to have our own file sent.
+
+**Cost:** If the Mac is away, the person has to share the file again. Files that wait by themselves come with the next piece, together with staying connected.
+
+## 045: The Mac check runs once, when a pull request is ready
+**Status:** Proposed
+
+**What:** The GitHub check on a Mac runs only when a pull request is not a draft and touches something that needs a Mac. It no longer runs again on `main` after merging. The other checks run as before. The same Mac tests run on the owner's Mac before every push.
+
+**Why:** GitHub gives a private repository 2,000 minutes a month and counts each Mac minute as ten. On 2026-12-26 about 1,830 were used, 93 percent of them by this one check. Three runs that hung took 570 minutes, and repeating the checks after merging took another 389.
+
+**Other options:** Make the repository public, where the checks cost nothing. That is planned for the release, after someone has reviewed the pairing code (016). Pay for more minutes. Let GitHub use the owner's Mac, which means that it must be on, and that GitHub can run programs on it.
+
+**Cost:** If two pull requests are merged without the second one knowing the first, a mistake between them shows up only at the next pull request.
 
 ---
 
