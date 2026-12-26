@@ -51,6 +51,9 @@ private class RealCourier(private val app: BringbackApp) : Courier {
         val (identity, mac) = withContext(Dispatchers.IO) { KeystoreIdentity.load() to app.pairedMac.load() }
         // It was unpaired while files were waiting.
         if (mac == null) throw TransferException.Unreachable()
-        FileSender(identity, mac.key).send(file, { finder.find(mac.key) }, progress)
+        var host = mac.host
+        FileSender(identity, mac.key).send(file, { finder.find(mac.key, host)?.also { host = it.host } }, progress)
+        // Only now is it certain that the right Mac is at this address. Next time, it is asked there first.
+        if (host != mac.host) withContext(Dispatchers.IO) { app.pairedMac.moved(mac.key, host) }
     }
 }

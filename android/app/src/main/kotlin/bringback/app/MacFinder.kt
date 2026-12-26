@@ -6,17 +6,21 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import bringback.link.Fingerprint
 import bringback.link.MacAddress
+import bringback.link.MacQuestion
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.Executor
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Finds the paired Mac on the Wi-Fi. See decisions 034 and 035.
+ * Finds the paired Mac on the Wi-Fi. See decisions 034, 035 and 046.
  *
  * Anyone can announce anything, so this is only a hint about where to connect. The secure link then
  * checks the Mac's whole key.
@@ -24,10 +28,27 @@ import kotlinx.coroutines.withTimeoutOrNull
 class MacFinder(context: Context) {
     private val network = context.getSystemService(NsdManager::class.java)
 
-    /** Where the Mac is now, or null if it does not show up in time. */
-    suspend fun find(mac: Fingerprint): MacAddress? {
+    /**
+     * Where the Mac is now, or null if it does not show up in time.
+     *
+     * Asks [lastHost] directly, and at the same time everyone. On some networks only the first works, and
+     * after the Mac got a new address only the second.
+     */
+    suspend fun find(mac: Fingerprint, lastHost: String): MacAddress? {
         debugAddress?.let { return it }
-        return withTimeoutOrNull(12.seconds) { announcements(mac.toString().take(HINT_LENGTH)).first() }
+        MacQuestion.ask(lastHost, mac)?.let { return it }
+        return withTimeoutOrNull(12.seconds) {
+            merge(
+                announcements(mac.toString().take(HINT_LENGTH)),
+                // It may wake up while we look.
+                flow {
+                    while (true) {
+                        delay(1.seconds)
+                        MacQuestion.ask(lastHost, mac)?.let { emit(it) }
+                    }
+                }
+            ).first()
+        }
     }
 
     private fun announcements(hint: String) = callbackFlow {

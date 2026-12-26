@@ -60,6 +60,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 043 | What the Android app is built from | Accepted | Chunk 2 |
 | 044 | How the phone sends files | Proposed | Chunk 2 |
 | 045 | The Mac check runs once, when a pull request is ready | Proposed | Chunk 2 |
+| 046 | The phone asks the Mac's last address first | Proposed | Chunk 2 |
 
 ---
 
@@ -670,7 +671,7 @@ There are now two ways to turn pages into a PDF, and code refuses a third that w
 
 **What:** Bringback is in Android's share sheet for every type of file, and for text. A small sheet shows the progress over the app that shares. The person can hide it, and a service with a notification goes on, also with the screen off. The app itself has a button to pick files.
 
-The phone looks for the Mac's announcement on the Wi-Fi for up to 12 seconds, twice, and then says that the Mac did not answer.
+The phone asks the Mac's last address, and then looks for its announcement on the Wi-Fi for up to 12 seconds, twice (046). After that it says that the Mac did not answer.
 
 **Why:**
 - Sharing is where people already are when they want to send something. The sheet does not take them away from there
@@ -697,6 +698,19 @@ The phone looks for the Mac's announcement on the Wi-Fi for up to 12 seconds, tw
 **Other options:** Make the repository public, where the checks cost nothing. That is planned for the release, after someone has reviewed the pairing code (016). Pay for more minutes. Let GitHub use the owner's Mac, which means that it must be on, and that GitHub can run programs on it.
 
 **Cost:** If two pull requests are merged without the second one knowing the first, a mistake between them shows up only at the next pull request.
+
+## 046: The phone asks the Mac's last address first
+**Status:** Proposed. Adds to 034 and 035
+
+**What:** The phone remembers the address where the Mac was last, and asks it directly: "Is Bringback there, and on which port?" If there is no answer, it asks everyone on the Wi-Fi as before, and keeps asking the last address too. When the Mac turns up at a new address, the phone remembers that one after a file has arrived.
+
+**Why:** On the owner's real Wi-Fi, a phone and a Mac on the same network could reach each other, but the question to everyone got no answer. Asked directly, the Mac answered at once. It is the same standard question of Bonjour, which macOS answers by itself, so neither the Mac app nor our protocol had to change.
+
+**Not known:** Why the question to everyone got lost. The router or a VPN on the Mac may drop it.
+
+**Other options:** A fixed port for the Mac, which may be taken by another program. Tell the phone the port while pairing, which needs a new version of the protocol. Ask every address in the network one by one, which looks like an attack on a university network.
+
+**Cost:** If the Wi-Fi drops the question to everyone and the Mac also gets a new address, the phone cannot find it until the two pair again. Staying connected, which is the next piece, has to solve that.
 
 ---
 

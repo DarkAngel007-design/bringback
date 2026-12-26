@@ -42,5 +42,14 @@ class PairedMacStore(file: File) {
         }
     }
 
+    /** The Mac has a new address. Does nothing if it was unpaired or replaced meanwhile. */
+    fun moved(key: Fingerprint, host: String) {
+        try {
+            if (load()?.key == key) save(PairedMac(key, host))
+        } catch (_: IOException) {
+            // It is only a shortcut for the next time.
+        }
+    }
+
     fun forget() = file.delete()
 }

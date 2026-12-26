@@ -6,7 +6,7 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Added
 
-- Share any file from the phone to the Mac: one or many, of any type and size, continuing after a lost connection
+- Share any file from the phone to the Mac: one or many, of any type and size, continuing after a lost connection. It also works on Wi-Fi networks where devices cannot search for each other
 - The Android app, with its first feature: scan the code on the Mac, compare the digits, and the two are paired
 - Protocol version 1: schemas and example messages for `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result` and `error`
 - A test that checks every example, run by CI on every pull request
