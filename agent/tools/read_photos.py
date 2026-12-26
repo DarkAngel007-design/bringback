@@ -34,8 +34,17 @@ from agent.tools.ocr_image import ocr_image
 
 # The very first run on a Mac can take most of a minute, while macOS gets its recognition ready.
 SECONDS_PER_PICTURE = 150
+# In pixels. The sharper picture is read better. Now and then the model gets stuck on a picture, and
+# the same one at another size usually works.
+LONGEST_SIDES = (2200, 1600)
 # More of the same line in a row means that the model is going round in circles.
 MOST_REPEATS = 8
+
+# The model speaking about the photo, instead of writing down what is in it.
+NOTHING_THERE = re.compile(
+    r"(there is|there's|i (can )?see|the (photo|image) (has|contains)) no \b.{0,40}\btext\b.{0,60}",
+    re.IGNORECASE,
+)
 
 INSTRUCTIONS = """\
 Write down exactly the text in this photo, line by line, in reading order. Keep the language it is
@@ -76,16 +85,16 @@ class Picture(BaseModel):
 agent = Agent(
     output_type=str,
     instructions=INSTRUCTIONS,
-    # The picture and the instructions take about 2,350 of the 4,096 tokens that Ollama gives a
-    # model by default.
-    model_settings=ModelSettings(thinking=False, temperature=0, max_tokens=1700, timeout=90),
+    # The sharpest picture and the instructions take about 3,700 of the 8,192 tokens in `model.py`.
+    model_settings=ModelSettings(thinking=False, temperature=0, max_tokens=3000, timeout=90),
     defer_model_check=True,
 )
 
 
-def picture(photo: Path) -> Picture:
+def picture(photo: Path, longest_side: int) -> Picture:
     """The photo as a JPEG, upright and small enough for the model."""
-    answer = run_helper("photo-for-model", [str(photo.resolve())], seconds=SECONDS_PER_PICTURE)
+    arguments = [str(photo.resolve()), str(longest_side)]
+    answer = run_helper("photo-for-model", arguments, seconds=SECONDS_PER_PICTURE)
     try:
         return Picture.model_validate_json(answer)
     except ValidationError as error:
@@ -104,6 +113,8 @@ def tidy(answer: str) -> str:
             continue
         kept.append(line)
     text = "\n".join(kept).strip()
+    if NOTHING_THERE.fullmatch(text):
+        return ""
     return text if re.search(r"\w", text.replace("[?]", "")) else ""
 
 
@@ -130,12 +141,15 @@ async def _look(jpeg: bytes, model: Model) -> str | None:
 
 
 async def read_photo(photo: Path, model: Model) -> Reading:
-    prepared = await asyncio.to_thread(picture, photo)
-    if prepared.jpeg is None:
-        return Reading(photo, remark=prepared.error)
-    text = await _look(prepared.jpeg, model)
-    if text:
-        return Reading(photo, mark_drawings(text))
+    for side in LONGEST_SIDES:
+        prepared = await asyncio.to_thread(picture, photo, side)
+        if prepared.jpeg is None:
+            return Reading(photo, remark=prepared.error)
+        text = await _look(prepared.jpeg, model)
+        if text:
+            return Reading(photo, mark_drawings(text))
+        if text == "":
+            break  # it saw the photo well, and there is nothing to read
     # In a thread, so that the job can still be cancelled meanwhile.
     second = (await asyncio.to_thread(ocr_image, [photo]))[0]
     if second.text and tidy(second.text):

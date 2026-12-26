@@ -5,11 +5,8 @@ import UniformTypeIdentifiers
 
 /// Prepares photos for a model that looks at them.
 public enum PictureMaker {
-    /// Handwriting is still clear at this size, and a larger picture was not read any better.
-    public static let longestSide = 1600
-
     /// The photo as a JPEG, turned so that its text is upright. Notes in the file, such as the place, are left out.
-    public static func jpeg(of file: URL, longestSide: Int = PictureMaker.longestSide) throws -> Data {
+    public static func jpeg(of file: URL, longestSide: Int) throws -> Data {
         var image = try TextReader.upright(file, longestSide: longestSide)
         // Without an answer the photo stays as it is, which is right most of the time.
         if let lines = try? TextReader.recognize(image) {

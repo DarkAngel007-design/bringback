@@ -1,20 +1,65 @@
-"""The one place that knows which model is used. See decisions 027 and 028."""
+"""The one place that knows which model is used. See decisions 027, 028 and 040."""
 
+import asyncio
+import json
+from typing import Any
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+
+from pydantic_ai.exceptions import ModelAPIError
+from pydantic_ai.messages import ModelResponse
 from pydantic_ai.models import Model
 from pydantic_ai.models.ollama import OllamaModel
 from pydantic_ai.profiles import ModelProfile, merge_profile
 from pydantic_ai.providers.ollama import OllamaProvider
 
 LOCAL_MODEL = "qwen3.5:9b"
-OLLAMA = "http://localhost:11434/v1"
+OLLAMA = "http://localhost:11434"
+
+# Ollama gives a model room for 4,096 tokens and silently drops what does not fit. A sharp picture
+# of a page alone takes 3,700. A request cannot ask for more, so we add an entry of our own to
+# Ollama. It uses the same model file and takes about 1 MB.
+ROOM = 8192
+OUR_ENTRY = "bringback-" + LOCAL_MODEL
+
+
+class RoomyModel(OllamaModel):
+    """Adds our entry to Ollama before the first question."""
+
+    _is_ready = False
+
+    async def request(self, *args: Any, **kwargs: Any) -> ModelResponse:  # noqa: ANN401
+        if not self._is_ready:
+            await asyncio.to_thread(_add_our_entry)
+            self._is_ready = True
+        return await super().request(*args, **kwargs)
+
+
+def _add_our_entry() -> None:
+    entry = {
+        "model": OUR_ENTRY,
+        "from": LOCAL_MODEL,
+        "parameters": {"num_ctx": ROOM},
+        "stream": False,
+    }
+    request = Request(  # noqa: S310 always this Mac
+        f"{OLLAMA}/api/create",
+        json.dumps(entry).encode(),
+        {"Content-Type": "application/json"},
+    )
+    try:
+        with urlopen(request, timeout=30) as answer:  # noqa: S310
+            answer.read()
+    except (URLError, TimeoutError) as error:
+        raise ModelAPIError(OUR_ENTRY, f"Ollama could not prepare it: {error}") from error
 
 
 def local_model() -> Model:
     """The model on this Mac. Nothing leaves the computer."""
-    provider = OllamaProvider(base_url=OLLAMA)
+    provider = OllamaProvider(base_url=f"{OLLAMA}/v1")
     # Pydantic AI does not know that Qwen can turn its thinking off, and would drop that wish
     # without a word. Looking at a photo then used up the whole answer on thinking.
     profile = merge_profile(
         provider.model_profile(LOCAL_MODEL), ModelProfile(supports_thinking=True)
     )
-    return OllamaModel(LOCAL_MODEL, provider=provider, profile=profile)
+    return RoomyModel(OUR_ENTRY, provider=provider, profile=profile)

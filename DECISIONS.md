@@ -54,6 +54,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 037 | The planner sees file names, and thinks before it answers | Accepted | Chunk 1 |
 | 038 | The app talks to the agent through pipes | Proposed | Chunk 3 |
 | 039 | The model reads photos itself | Proposed | Chunk 1 |
+| 040 | Our own Ollama entry, with more room | Proposed | Chunk 1 |
 
 ---
 
@@ -577,9 +578,32 @@ Turning the photo matters as much. One of the owner's pages was stored sideways,
 **Cost:**
 - The model must be able to see pictures, also the smaller one for Macs with little memory
 - With a cloud model, the photos themselves leave the Mac, and not only their text. The approval screen must say so
-- A model can write a likely word where the photo shows another. On that receipt it made the painter Ruskin Spear into "Rudkin Spear". Apple's mistakes are easier to spot. Amounts on receipts still need the check that is open for chunk 2
+- A model can write a likely word where the photo shows another, such as "breaking" for "braching". Apple's mistakes are easier to spot. Amounts on receipts still need the check that is open for chunk 2
 - Drawings such as rings of sugar cannot be written as text and are lost. The model could not say precisely enough where they are to cut them out
 - A page can be too full for one answer, and then Apple's reader takes over. The fullest test page had 350 words and fitted
+- The model sometimes gets stuck and repeats itself. It then looks again at another size, before Apple's reader takes over
+
+## 040: Our own Ollama entry, with more room
+**Status:** Proposed
+
+**What:** The agent adds an entry called `bringback-qwen3.5:9b` to Ollama and uses that. It is the same model with room for 8,192 tokens instead of 4,096. It shares the model file and takes about 1 MB.
+
+The photos are then shown at 2,200 pixels instead of 1,600.
+
+**Why:** A sharp picture of one page takes 3,700 tokens, and what does not fit is dropped without a word. A request cannot ask for more room. On three crops of a real page, the model found 91 percent of the words instead of 87. That is a small gain, measured on one page.
+
+**Other options:** A stronger model that runs on a Mac with 24 GB. On the same page:
+
+| Model | Size | Words found |
+| --- | --- | --- |
+| Qwen 3.5 9B, sharper picture | 7.6 GB | 89 to 93 percent |
+| GLM-OCR | 2.7 GB | 81 to 86 percent |
+| Gemma 4 12B | 7.7 GB | 47 to 74 percent, and it got stuck |
+| Qwen 3.8 27B | 18 GB | stopped, because the Mac ran out of memory |
+
+Also possible: change Ollama's setting for every model, which is not ours to do. Cut the page in two, which splits lines and needs both halves put together again.
+
+**Cost:** One more name in the person's list of models. Reading a page takes about 9 seconds instead of 6.
 
 ---
 

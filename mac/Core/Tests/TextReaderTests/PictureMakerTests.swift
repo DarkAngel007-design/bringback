@@ -29,7 +29,7 @@ import Testing
         var drawing = Drawing()
         drawing.size = CGSize(width: 4000, height: 3000)
         try Drawing.save(drawing.image([]), to: file, as: .jpeg)
-        let picture = try open(PictureMaker.jpeg(of: file))
+        let picture = try open(PictureMaker.jpeg(of: file, longestSide: 1600))
         #expect(picture.width == 1600)
         #expect(picture.height == 1200)
     }
@@ -38,7 +38,7 @@ import Testing
         var drawing = Drawing()
         drawing.size = CGSize(width: 900, height: 600)
         try Drawing.save(Drawing.sideways(drawing.image([])), to: file, as: .jpeg, orientation: 6)
-        let picture = try open(PictureMaker.jpeg(of: file))
+        let picture = try open(PictureMaker.jpeg(of: file, longestSide: 1600))
         #expect(picture.width > picture.height)
     }
 
@@ -50,7 +50,7 @@ import Testing
             .init(text: "Glycogen is stored", left: 100, top: 100), .init(text: "in the liver", left: 100, top: 200)
         ])
         try Drawing.save(Direction.turned(page, quarters: quarters), to: file, as: .jpeg)
-        let picture = try open(PictureMaker.jpeg(of: file))
+        let picture = try open(PictureMaker.jpeg(of: file, longestSide: 1600))
         #expect(picture.width > picture.height)
         let lines = try TextReader.recognize(picture)
         #expect(Direction.quarters(of: lines, in: CGSize(width: picture.width, height: picture.height)) == 0)
@@ -65,11 +65,11 @@ import Testing
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
         try Drawing.save(#require(canvas.makeImage()), to: file, as: .png)
-        #expect(try brightness(of: open(PictureMaker.jpeg(of: file))) > 250)
+        #expect(try brightness(of: open(PictureMaker.jpeg(of: file, longestSide: 1600))) > 250)
     }
 
     @Test func otherFilesAreRefused() throws {
         try Data("not a photo".utf8).write(to: file)
-        #expect(throws: TextReaderError.notAnImage) { try PictureMaker.jpeg(of: file) }
+        #expect(throws: TextReaderError.notAnImage) { try PictureMaker.jpeg(of: file, longestSide: 1600) }
     }
 }

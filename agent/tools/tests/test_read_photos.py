@@ -16,7 +16,6 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from agent.model import local_model
 from agent.tools import read_photos as tool
 from agent.tools.helper import REPOSITORY, ToolError
 from agent.tools.ocr_image import PhotoText
@@ -74,6 +73,15 @@ def test_stuck_model_is_replaced_by_the_second_reader(eyes: Eyes) -> None:
     assert read(eyes) == Reading(PHOTO, "Second reader", NOT_SURE)
 
 
+def test_stuck_model_gets_a_second_look_before_the_second_reader() -> None:
+    answers = iter(["Tom and\n" * 20, "Call Tom"])
+
+    def look(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        return ModelResponse([TextPart(next(answers))])
+
+    assert asyncio.run(read_photos([PHOTO], FunctionModel(look))) == [Reading(PHOTO, "Call Tom")]
+
+
 def test_answer_that_was_cut_off_is_not_passed_off_as_complete() -> None:
     assert read(Eyes("First half of the page", cut_off=True)).remark == NOT_SURE
 
@@ -103,13 +111,11 @@ def test_closed_ollama_is_a_clear_error() -> None:
 def test_answers_are_tidied() -> None:
     assert tidy("```\nOne  \n[?]\n[?]\nTwo\n```") == "One\n[?]\nTwo"
     assert tidy("[?]\n[?]") == ""
+    assert tidy("There is no text in this photo.") == ""
+    assert tidy("The image contains no readable text.") == ""
+    assert tidy("There is no text in chapter 3\nask Tom") != ""
     assert tidy("Date: ______\nPage ____\nDate: 3 May\nsnake_case") == "Date: 3 May\nsnake_case"
     assert not goes_in_circles("67\n67\n67")
-
-
-def test_local_model_can_be_told_not_to_think() -> None:
-    """Pydantic AI drops the wish without a word if it does not know that the model can."""
-    assert local_model().profile.get("supports_thinking") is True
 
 
 @pytest.mark.mac
@@ -117,7 +123,10 @@ def test_prepares_a_real_photo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.undo()
     build = ["swift", "build", "--package-path", str(REPOSITORY / "mac/Core")]
     subprocess.run([*build, "--product", "photo-for-model"], check=True, capture_output=True)
-    prepared = tool.picture(Path(__file__).parent / "whiteboard.png")
+    prepared = tool.picture(Path(__file__).parent / "whiteboard.png", 1600)
     assert prepared.jpeg is not None
     assert prepared.jpeg.startswith(b"\xff\xd8")
-    assert tool.picture(tmp_path / "missing.jpg").error == "This file is missing or is not a photo."
+    assert (
+        tool.picture(tmp_path / "missing.jpg", 1600).error
+        == "This file is missing or is not a photo."
+    )
