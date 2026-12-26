@@ -57,6 +57,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 040 | Our own Ollama entry, with more room | Accepted | Chunk 1 |
 | 041 | The photos go into the PDF, after the text | Accepted | Chunk 1 |
 | 042 | A page can be copied as it looks | Accepted | Chunk 1 |
+| 043 | What the Android app is built from | Proposed | Chunk 2 |
 
 ---
 
@@ -642,6 +643,25 @@ There are now two ways to turn pages into a PDF, and code refuses a third that w
 - On the owner's page, about half of the lines were typed and the rest stayed as ink
 - Photos that show more than a page, such as a sheet on a wooden table, come out untidy
 - "Just the plain text" is not possible at the moment. Typed words can be selected in the PDF
+
+## 043: What the Android app is built from
+**Status:** Proposed
+
+**What:**
+- **Two parts.** `link` holds the pairing and encryption rules in plain Kotlin. It runs on any computer, so its tests pair with the real Mac code without a phone. `app` holds the screens and what only a phone can do
+- **The key** is made inside the Android Keystore and can never be read, not even by our app
+- **The camera** is Google's CameraX, and ZXing reads the code. Both work on the phone alone
+- **The app's ID** is `io.github.darkangel007_design.bringback`. Android does not allow the hyphen that the Mac's ID has
+
+**Why:** ZXing needs no Google service, so the app also works on phones without one, and nothing about the camera picture leaves the phone. The other libraries are the usual ones: Jetpack Compose for screens, OkHttp for connections, and Kotlin's own for JSON.
+
+**Other options:** Google's code scanner, which needs no camera permission but only works with Google Play services. Scanning with the phone's own camera app and opening our app from it, which would let any other app register for the same link and catch the secret.
+
+**Checked:** On a virtual phone with Android 17, against the real Mac code: the same digits on both sides, nothing saved before the click, and a clear message for a wrong code, a declined phone, another Mac's key, a closed Mac app and refused permissions.
+
+**Not checked yet:** A real phone, a real camera and Android 12.
+
+**Cost:** The app asks for the camera. The ID cannot change after the release, or people would have to install the app anew.
 
 ---
 

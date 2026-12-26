@@ -1,0 +1,25 @@
+# Android app
+
+Kotlin and Jetpack Compose, for Android 12 and later. See decision 043.
+
+| Start with | For |
+| --- | --- |
+| `link/.../PairingClient.kt` | How the phone pairs: send the secret, show the digits, wait for the click |
+| `link/.../LinkTls.kt` | Why only the Mac we know can answer |
+| `link/.../PairingOffer.kt` | What the QR code says, and how the six digits are made |
+| `app/.../PairingModel.kt` | Decides which screen is shown. The screens only draw it |
+| `app/.../KeystoreIdentity.kt` | This phone's key, which nobody can read |
+| `app/.../CodeScanner.kt` | The camera |
+
+## Run the tests
+
+```bash
+./gradlew test ktlintCheck :app:lintDebug
+```
+
+To also pair with the real Mac code, build it first:
+
+```bash
+swift build --package-path ../mac/Core
+BRINGBACK_LINK_CHECK=../../mac/Core/.build/debug/link-check ./gradlew :link:test
+```

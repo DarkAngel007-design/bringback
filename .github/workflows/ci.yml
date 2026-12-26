@@ -60,10 +60,28 @@ jobs:
         timeout-minutes: 8 # a test that hangs should not use up all 20
       - run: uv sync --locked
       - run: uv run pytest -m mac
+      # The Android app's own code pairs with the real Mac code here.
+      - run: BRINGBACK_LINK_CHECK="$(swift build --package-path ../mac/Core --show-bin-path)/link-check" ./gradlew :link:test
+        working-directory: android
       - name: Build the app
         run: >
           xcodebuild -quiet -project mac/Bringback.xcodeproj -scheme Bringback
           -configuration Release -derivedDataPath mac/build
           -destination platform=macOS,arch=arm64 build
 
-  # The Gradle job joins in chunk 2, with the first code it tests.
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      # Also checks that the Gradle program in this repository is a genuine one.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: ./gradlew ktlintCheck test :app:lintDebug :app:assembleRelease --continue
+        working-directory: android

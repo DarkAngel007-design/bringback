@@ -128,7 +128,8 @@ SECURITY.md     how to report a security problem
 protocol/        JSON Schemas and example messages
 mac/             Mac app
 mac/Core/        Swift package, testable with `swift test`
-android/         Kotlin app
+android/app/     Android app: screens, camera, Keystore
+android/link/    pairing and encryption rules, testable without a phone
 agent/planner/   prompts, plan types, model switching
 agent/runner/    job steps, approval, checks, resume
 agent/tools/     one file per tool, each with tests
