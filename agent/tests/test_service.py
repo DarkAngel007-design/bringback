@@ -33,7 +33,7 @@ def photo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         return [Reading(photo, "Hello")]
 
     monkeypatch.setattr(runner, "read_photos", read)
-    monkeypatch.setattr(runner, "make_pdf", lambda text, file: file.write_text(text))
+    monkeypatch.setattr(runner, "make_pdf", lambda text, file, photos: file.write_text(text))
     return photo
 
 
@@ -75,7 +75,10 @@ def test_shared_examples_are_understood() -> None:
 def test_plan_comes_back_and_runs_as_it_was(photo: Path) -> None:
     (planned,) = talk(Script(PLAN), plan_request(photo))
     assert planned["type"] == "planned"
-    assert planned["sentences"] == ["Read the text in “board.jpg”", "Make the PDF “text.pdf”"]
+    assert planned["sentences"] == [
+        "Read the text in “board.jpg”",
+        "Make the PDF “text.pdf”, with your photo at the end",
+    ]
     first, second, done = talk(Script(), run_request(photo, planned["plan"]))
     assert [first["number"], second["number"]] == [0, 1]
     assert Path(done["files"][0]).read_text() == "Hello"

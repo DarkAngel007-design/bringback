@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import ImageIO
 
 /// A simple document: a title, and then headings, paragraphs and points.
 public struct Document: Decodable, Equatable, Sendable {
@@ -18,15 +19,28 @@ public struct Document: Decodable, Equatable, Sendable {
 
     public let title: String
     public let blocks: [Block]
+    /// Pictures that each get a page of their own after the text. In JSON they are written as Base64.
+    public let photos: [Data]
 
-    public init(title: String, blocks: [Block]) {
+    public init(title: String, blocks: [Block], photos: [Data] = []) {
         self.title = title
         self.blocks = blocks
+        self.photos = photos
+    }
+
+    private enum CodingKeys: String, CodingKey { case title, blocks, photos }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        title = try values.decode(String.self, forKey: .title)
+        blocks = try values.decode([Block].self, forKey: .blocks)
+        photos = try values.decodeIfPresent([Data].self, forKey: .photos) ?? []
     }
 }
 
 public enum PDFWriterError: Error, Equatable {
     case fileExists
+    case brokenPhoto
     case cannotWrite
 }
 
@@ -70,6 +84,21 @@ public enum PDFWriter {
             guard shown > 0 else { throw PDFWriterError.cannotWrite }
             start += shown
         } while start < text.length
+        for (number, photo) in document.photos.enumerated() {
+            guard let source = CGImageSourceCreateWithData(photo as CFData, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            else { throw PDFWriterError.brokenPhoto }
+            context.beginPDFPage(nil)
+            pages += 1
+            // Smaller margins than the text has, because every bit of size helps to read handwriting.
+            draw(image, in: context, body: CGRect(
+                x: 36, y: footer + 18, width: paper.width - 72, height: paper.height - footer - 18 - 40
+            ))
+            let label = document.photos.count == 1 ? "Photo" : "Photo \(number + 1) of \(document.photos.count)"
+            drawSmall(label, at: paper.height - 28, in: context, paper: paper)
+            draw(pageNumber: pages, in: context, paper: paper)
+            context.endPDFPage()
+        }
         context.closePDF()
 
         do {
@@ -121,13 +150,26 @@ public enum PDFWriter {
         ]))
     }
 
+    /// As large as it fits, in the middle, and never stretched.
+    private static func draw(_ image: CGImage, in context: CGContext, body: CGRect) {
+        let scale = min(body.width / CGFloat(image.width), body.height / CGFloat(image.height))
+        let size = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(
+            x: body.midX - size.width / 2, y: body.midY - size.height / 2, width: size.width, height: size.height
+        ))
+    }
+
     private static func draw(pageNumber: Int, in context: CGContext, paper: CGSize) {
-        let number = NSAttributedString(string: String(pageNumber), attributes: [
+        drawSmall(String(pageNumber), at: footer, in: context, paper: paper)
+    }
+
+    private static func drawSmall(_ text: String, at height: CGFloat, in context: CGContext, paper: CGSize) {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
             .font: NSFont.systemFont(ofSize: 9), .foregroundColor: NSColor.gray
-        ])
-        let line = CTLineCreateWithAttributedString(number)
+        ]))
         let width = CTLineGetTypographicBounds(line, nil, nil, nil)
-        context.textPosition = CGPoint(x: (paper.width - width) / 2, y: footer)
+        context.textPosition = CGPoint(x: (paper.width - width) / 2, y: height)
         CTLineDraw(line, context)
     }
 }

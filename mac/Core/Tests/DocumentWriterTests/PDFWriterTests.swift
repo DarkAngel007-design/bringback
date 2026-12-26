@@ -1,5 +1,7 @@
+import AppKit
 import DocumentWriter
 import Foundation
+import ImageIO
 import PDFKit
 import Testing
 
@@ -53,6 +55,58 @@ import Testing
             return found.bounds(for: try #require(found.pages.first)).minX.rounded()
         }
         #expect(Set(across).count == 1, "\(across)")
+    }
+
+    private func photo(width: Int, height: Int) throws -> Data {
+        let canvas = try #require(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        canvas.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        canvas.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let data = NSMutableData()
+        let writer = try #require(CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil))
+        CGImageDestinationAddImage(writer, try #require(canvas.makeImage()), nil)
+        #expect(CGImageDestinationFinalize(writer))
+        return data as Data
+    }
+
+    /// The part of the page that the red photo covers, in points.
+    private func redPart(ofPage number: Int) throws -> CGRect {
+        let page = try #require(PDFDocument(url: file)?.page(at: number))
+        let bounds = page.bounds(for: .mediaBox)
+        let picture = try #require(page.thumbnail(of: bounds.size, for: .mediaBox).tiffRepresentation)
+        let pixels = try #require(NSBitmapImageRep(data: picture))
+        let scale = CGFloat(pixels.pixelsWide) / bounds.width
+        var part = CGRect.null
+        for left in stride(from: 0, to: pixels.pixelsWide, by: 2) {
+            for top in stride(from: 0, to: pixels.pixelsHigh, by: 2) {
+                guard let color = pixels.colorAt(x: left, y: top), color.redComponent > 0.8, color.greenComponent < 0.3
+                else { continue }
+                part = part.union(CGRect(x: CGFloat(left) / scale, y: CGFloat(top) / scale, width: 1, height: 1))
+            }
+        }
+        return part
+    }
+
+    @Test func photosFollowTheTextAndKeepTheirShape() throws {
+        let document = Document(title: "Sugar", blocks: [.init(.point, "Glucose")], photos: [
+            try photo(width: 600, height: 800), try photo(width: 1600, height: 400)
+        ])
+        let paper = CGSize(width: 595, height: 842)
+        #expect(try PDFWriter.write(document, to: file, paper: paper) == 3)
+        #expect(try words() == "Sugar • Glucose 1 Photo 1 of 2 2 Photo 2 of 2 3")
+        for (page, shape) in [(1, 600.0 / 800), (2, 1600.0 / 400)] {
+            let part = try redPart(ofPage: page)
+            #expect(abs(part.width / part.height - shape) < shape * 0.03, "\(part)")
+            #expect(part.minX >= 34 && part.maxX <= 561 && part.minY >= 38 && part.maxY <= 790, "\(part)")
+        }
+    }
+
+    @Test func brokenPhotoLeavesNoFileBehind() {
+        let document = Document(title: "Sugar", blocks: [], photos: [Data("no photo".utf8)])
+        #expect(throws: PDFWriterError.brokenPhoto) { try PDFWriter.write(document, to: file) }
+        #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
     @Test func neverReplacesAFile() throws {

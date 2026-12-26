@@ -28,7 +28,7 @@ def photo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         return [Reading(photo, "Hello")]
 
     monkeypatch.setattr(runner, "read_photos", read)
-    monkeypatch.setattr(runner, "make_pdf", lambda text, file: file.write_text(text))
+    monkeypatch.setattr(runner, "make_pdf", lambda text, file, photos: file.write_text(text))
     return photo
 
 

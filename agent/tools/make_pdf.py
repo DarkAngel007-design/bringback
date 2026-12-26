@@ -1,6 +1,11 @@
-"""Makes a PDF from notes. The layout is done by a small Swift program, `write-pdf`."""
+"""Makes a PDF from notes, with the photos they come from at the end.
 
+The layout is done by a small Swift program, `write-pdf`.
+"""
+
+import base64
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal, Self
 
@@ -59,15 +64,19 @@ def as_document(text: str, title: str) -> dict[str, object]:
     return {"title": found or title, "blocks": blocks}
 
 
-def make_pdf(text: str, file: Path) -> int:
+def make_pdf(text: str, file: Path, photos: Sequence[bytes] = ()) -> int:
     """Write `text` to a new PDF and return the number of pages. It never replaces a file.
+
+    Each of `photos`, a JPEG, gets a page of its own after the text. Reading loses drawings and
+    makes mistakes, and this way the person can always compare.
 
     The caller must already have checked that `file` is inside the job folder.
     """
     if not text.strip():
         raise PdfError("There is nothing to put in the PDF.")
     file = file.resolve()
-    document = json.dumps(as_document(text, file.stem)).encode()
+    pictures = [base64.b64encode(photo).decode() for photo in photos]
+    document = json.dumps({**as_document(text, file.stem), "photos": pictures}).encode()
     answer = run_helper("write-pdf", [str(file)], seconds=SECONDS, send=document)
     try:
         output = Output.model_validate_json(answer)

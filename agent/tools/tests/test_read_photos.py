@@ -56,7 +56,7 @@ def read(eyes: Eyes) -> Reading:
 
 def test_model_gets_the_picture_and_its_text_is_used() -> None:
     eyes = Eyes("Call Tom\n→ before Friday")
-    assert read(eyes) == Reading(PHOTO, "Call Tom\n→ before Friday")
+    assert read(eyes) == Reading(PHOTO, "Call Tom\n→ before Friday", jpeg=b"hello")
     assert [(shown.data, shown.media_type) for shown in eyes.shown] == [(b"hello", "image/jpeg")]
 
 
@@ -70,7 +70,7 @@ def test_structures_are_marked() -> None:
     "eyes", [Eyes("[?]\n" * 90, cut_off=True), Eyes("[?]"), Eyes("Tom and\n" * 20)]
 )
 def test_stuck_model_is_replaced_by_the_second_reader(eyes: Eyes) -> None:
-    assert read(eyes) == Reading(PHOTO, "Second reader", NOT_SURE)
+    assert read(eyes) == Reading(PHOTO, "Second reader", NOT_SURE, b"hello")
 
 
 def test_stuck_model_gets_a_second_look_before_the_second_reader() -> None:
@@ -79,7 +79,9 @@ def test_stuck_model_gets_a_second_look_before_the_second_reader() -> None:
     def look(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         return ModelResponse([TextPart(next(answers))])
 
-    assert asyncio.run(read_photos([PHOTO], FunctionModel(look))) == [Reading(PHOTO, "Call Tom")]
+    assert asyncio.run(read_photos([PHOTO], FunctionModel(look))) == [
+        Reading(PHOTO, "Call Tom", jpeg=b"hello")
+    ]
 
 
 def test_answer_that_was_cut_off_is_not_passed_off_as_complete() -> None:
@@ -89,7 +91,7 @@ def test_answer_that_was_cut_off_is_not_passed_off_as_complete() -> None:
 def test_photo_without_text_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
     empty = [PhotoText(file="board.jpg", text="", lines=())]
     monkeypatch.setattr(tool, "ocr_image", lambda photos: empty)
-    assert read(Eyes("[?]")) == Reading(PHOTO, remark="No text was found.")
+    assert read(Eyes("[?]")) == Reading(PHOTO, remark="No text was found.", jpeg=b"hello")
 
 
 def test_broken_photo_is_mentioned_and_not_sent(monkeypatch: pytest.MonkeyPatch) -> None:

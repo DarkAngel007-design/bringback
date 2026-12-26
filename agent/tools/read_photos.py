@@ -16,7 +16,7 @@ import asyncio
 import re
 import sys
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import groupby
 from pathlib import Path
 from typing import Literal, Self
@@ -61,11 +61,12 @@ class ReadError(ToolError):
 
 @dataclass(frozen=True)
 class Reading:
-    """What was read in one photo. `remark` is for the person."""
+    """What was read in one photo. `remark` is for the person, and `jpeg` is the photo, upright."""
 
     file: Path
     text: str = ""
     remark: str | None = None
+    jpeg: bytes | None = field(default=None, repr=False)
 
 
 class Picture(BaseModel):
@@ -141,20 +142,22 @@ async def _look(jpeg: bytes, model: Model) -> str | None:
 
 
 async def read_photo(photo: Path, model: Model) -> Reading:
+    sharpest: bytes | None = None
     for side in LONGEST_SIDES:
         prepared = await asyncio.to_thread(picture, photo, side)
         if prepared.jpeg is None:
             return Reading(photo, remark=prepared.error)
+        sharpest = sharpest or prepared.jpeg
         text = await _look(prepared.jpeg, model)
         if text:
-            return Reading(photo, mark_drawings(text))
+            return Reading(photo, mark_drawings(text), jpeg=sharpest)
         if text == "":
             break  # it saw the photo well, and there is nothing to read
     # In a thread, so that the job can still be cancelled meanwhile.
     second = (await asyncio.to_thread(ocr_image, [photo]))[0]
     if second.text and tidy(second.text):
-        return Reading(photo, mark_drawings(second.text), NOT_SURE)
-    return Reading(photo, remark=second.error or "No text was found.")
+        return Reading(photo, mark_drawings(second.text), NOT_SURE, sharpest)
+    return Reading(photo, remark=second.error or "No text was found.", jpeg=sharpest)
 
 
 async def read_photos(photos: Sequence[Path], model: Model) -> list[Reading]:
