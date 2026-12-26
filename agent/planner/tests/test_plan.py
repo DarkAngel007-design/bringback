@@ -29,10 +29,16 @@ RECEIPTS = [
     step("s3", "extract_fields", ["s1", "s2"], fields=["date", "shop", "total"]),
     step("s4", "append_csv", ["s3"], name="receipts.csv"),
 ]
+WORD = [*NOTES[:2], step("s3", "make_word", ["s2"], name="notes.docx")]
+EXCEL = [*RECEIPTS[:3], step("s4", "make_excel", ["s3"], name="receipts.xlsx")]
 CONVERT = [step("s1", "convert_file", ["file_01"], to="jpg", max_mb=2)]
 
 
-@pytest.mark.parametrize("steps", [NOTES, RECEIPTS, CONVERT], ids=["notes", "receipts", "convert"])
+@pytest.mark.parametrize(
+    "steps",
+    [NOTES, WORD, RECEIPTS, EXCEL, CONVERT],
+    ids=["notes", "word", "receipts", "excel", "convert"],
+)
 def test_good_plan_passes(steps: list[dict[str, Any]]) -> None:
     assert problems(*steps) == []
 
@@ -62,6 +68,8 @@ def test_approved_plan_cannot_be_changed() -> None:
         step("s1\n", "convert_file", ["file_01"], to="jpg"),
         step("s1", "make_pdf", ["file_01"], name="../notes.pdf"),
         step("s1", "make_pdf", ["file_01"], name="notes.exe"),
+        step("s1", "make_word", ["file_01"], name="notes.pdf"),
+        step("s1", "make_excel", ["file_01"], name="receipts.csv"),
         step("s1", "make_pdf", ["file_01"], name="notes.pdf\n"),
         step("s1", "append_csv", ["file_01"], name="a\\b.csv"),
         step("s1", "extract_fields", ["file_01"], fields=[]),

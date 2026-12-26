@@ -26,7 +26,9 @@ class Strict(BaseModel):
 
 # A bare name with the right ending, never a path. The tool must still check it before writing.
 PdfName = Annotated[str, StringConstraints(pattern=r"^[^/\\\x00-\x1f\x7f]{1,100}\.pdf$")]
+WordName = Annotated[str, StringConstraints(pattern=r"^[^/\\\x00-\x1f\x7f]{1,100}\.docx$")]
 CsvName = Annotated[str, StringConstraints(pattern=r"^[^/\\\x00-\x1f\x7f]{1,100}\.csv$")]
+ExcelName = Annotated[str, StringConstraints(pattern=r"^[^/\\\x00-\x1f\x7f]{1,100}\.xlsx$")]
 FieldName = Annotated[str, StringConstraints(pattern=r"^[^\x00-\x1f\x7f]*\S[^\x00-\x1f\x7f]*$")]
 
 
@@ -38,8 +40,16 @@ class PdfArgs(Strict):
     name: PdfName
 
 
+class WordArgs(Strict):
+    name: WordName
+
+
 class CsvArgs(Strict):
     name: CsvName
+
+
+class ExcelArgs(Strict):
+    name: ExcelName
 
 
 class FieldArgs(Strict):
@@ -95,12 +105,21 @@ class WriteNotes(BaseStep):
 
 
 class MakePdf(BaseStep):
-    """Makes one PDF from text."""
+    """Makes one PDF from text. Use this unless the person asks for Word."""
 
     reads = Kind.TEXT
     makes = Kind.FILES
     tool: Literal["make_pdf"]
     args: PdfArgs
+
+
+class MakeWord(BaseStep):
+    """Makes one Word document from text, for when the person asks for Word or wants to edit it."""
+
+    reads = Kind.TEXT
+    makes = Kind.FILES
+    tool: Literal["make_word"]
+    args: WordArgs
 
 
 class ExtractFields(BaseStep):
@@ -113,12 +132,21 @@ class ExtractFields(BaseStep):
 
 
 class AppendCsv(BaseStep):
-    """Puts rows into one CSV file."""
+    """Puts rows into one CSV file, which any spreadsheet app can open."""
 
     reads = Kind.ROWS
     makes = Kind.FILES
     tool: Literal["append_csv"]
     args: CsvArgs
+
+
+class MakeExcel(BaseStep):
+    """Puts rows into one Excel file, for when the person asks for Excel."""
+
+    reads = Kind.ROWS
+    makes = Kind.FILES
+    tool: Literal["make_excel"]
+    args: ExcelArgs
 
 
 class ConvertFile(BaseStep):
@@ -131,7 +159,14 @@ class ConvertFile(BaseStep):
 
 
 Step = Annotated[
-    OcrImage | WriteNotes | MakePdf | ExtractFields | AppendCsv | ConvertFile,
+    OcrImage
+    | WriteNotes
+    | MakePdf
+    | MakeWord
+    | ExtractFields
+    | AppendCsv
+    | MakeExcel
+    | ConvertFile,
     Field(discriminator="tool"),
 ]
 
