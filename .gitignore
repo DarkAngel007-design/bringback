@@ -30,3 +30,6 @@ local.properties
 
 # Personal signing
 mac/Signing.local.xcconfig
+
+# Notes made while trying the agent
+/notes*.pdf

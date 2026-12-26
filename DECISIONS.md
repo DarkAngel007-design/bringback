@@ -50,6 +50,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 033 | How a file is offered, resumed and checked | Accepted | Chunk 1 |
 | 034 | How the Mac finds the phone | Accepted | Chunk 1 |
 | 035 | How the phone finds the Mac, and where its files go | Accepted | Chunk 1 |
+| 036 | Notes lose nothing and invent no numbers | Accepted | Chunk 1 |
 
 ---
 
@@ -507,6 +508,25 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Other options:** Save straight into Downloads. Ask for a folder when pairing, which is one more question before anything works. The folder could become a setting later.
 
 **Cost:** macOS asks once for access to Downloads. The Mac announces itself all the time while paired, where the phone in 034 is only looked for when needed.
+
+## 036: Notes lose nothing and invent no numbers
+**Status:** Accepted, 2026-12-26
+
+**What:** Code compares the notes with the text from the photos.
+- A number that is not in the text sends the notes back to the model
+- If much of a photo is missing, the notes are sent back too
+- A few missing lines are added by code, under "Also in the photo"
+- If several tries fail, the photos are done one by one. A photo that still fails is included just as it was read, and marked
+
+The PDF is laid out by a small Swift program with Apple's text engine.
+
+**Why:** In the first tries with Qwen, a whole whiteboard photo vanished without a word, and a strict check alone sometimes left the person with nothing at all. This way there is always a PDF, and it is always complete.
+
+**Other options:** Trust the model. Refuse the job when the notes do not match. For the PDF, a Python library, which would be one more dependency and needs fonts of its own for most languages.
+
+**Cost:** Smudges and stray marks can end up at the bottom of the notes. The check looks at words and numbers, so it cannot tell whether a sentence kept its meaning.
+
+**Revisit if:** The 50 test jobs in chunk 4 show that the added lines are mostly clutter.
 
 ---
 

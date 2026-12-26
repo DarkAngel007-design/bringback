@@ -34,9 +34,13 @@ let package = Package(
         // Reads the text in photos, for the agent. It runs as a program of its own.
         .target(name: "TextReader"),
         .executableTarget(name: "read-text", dependencies: ["TextReader"]),
+        // Lays out a document as a PDF, for the agent. It runs as a program of its own.
+        .target(name: "DocumentWriter"),
+        .executableTarget(name: "write-pdf", dependencies: ["DocumentWriter"]),
         // A development tool that lets the Python fake phone talk to Core. It is not shipped.
         .executableTarget(name: "link-check", dependencies: ["Core", "AppModel"]),
         .testTarget(name: "CoreTests", dependencies: ["Core"]),
+        .testTarget(name: "DocumentWriterTests", dependencies: ["DocumentWriter"]),
         .testTarget(name: "TextReaderTests", dependencies: ["TextReader"]),
         .testTarget(name: "AppModelTests", dependencies: ["AppModel", "Core"])
     ]

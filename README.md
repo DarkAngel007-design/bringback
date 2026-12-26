@@ -32,14 +32,16 @@ uv run python -m scripts.fake_phone
 5. Drag any file to the top of the screen and drop it on the panel that appears. It arrives in `Downloads/Fake phone`
 6. To send one the other way, drag a file into the terminal window and press Return. It arrives in `Downloads/Bringback`
 
-### Read the text in a photo
+### Turn photos into notes
 
-This is the agent's first tool. It needs a Mac with Xcode. The first run takes a while.
+You need a Mac with Xcode, and [Ollama](https://ollama.com) with `qwen3.5:9b`. The first run takes longer.
 
 ```bash
-swift build --package-path mac/Core --product read-text
-uv run python -m agent.tools.ocr_image photo.jpg
+swift build --package-path mac/Core
+uv run python -m agent.notes photo1.jpg photo2.jpg
 ```
+
+This writes `notes.pdf` in the current folder. To see only the text that was read, use `python -m agent.tools.ocr_image`.
 
 ## Where things are
 
