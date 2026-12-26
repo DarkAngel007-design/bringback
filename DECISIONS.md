@@ -45,7 +45,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 028 | Build with Qwen 3.5 9B first, add Claude Opus 5.6 later | Accepted | Chunk 1 |
 | 029 | What a saved key is, and which TLS we allow | Accepted | Chunk 1 |
 | 030 | Pair on a separate, temporary port | Accepted | Chunk 1 |
-| 031 | The Mac app's identifier, and no App Sandbox | Proposed | Chunk 1 |
+| 031 | The Mac app's identifier, and no App Sandbox | Accepted | Chunk 1 |
 
 ---
 
@@ -417,7 +417,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** A second listener that must open and close at the right moments.
 
 ## 031: The Mac app's identifier, and no App Sandbox
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** The Mac app's identifier is `io.github.darkangel007-design.bringback`. The app does not use Apple's App Sandbox.
 
