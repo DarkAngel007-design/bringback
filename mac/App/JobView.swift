@@ -1,0 +1,165 @@
+import AppModel
+import SwiftUI
+
+/// Where to drop a file: on the left for the phone, on the right for the agent.
+struct DropTargets: View {
+    let phone: String?
+    let isBusy: Bool
+    let target: DropTarget?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            half(
+                phone.map { "Send to \($0)" } ?? "No phone paired", symbol: "smartphone",
+                isOn: phone != nil, isTargeted: target == .phone
+            )
+            half(
+                isBusy ? "Agent is busy" : "Ask the agent", symbol: "sparkles",
+                isOn: !isBusy, isTargeted: target == .agent
+            )
+        }
+        .animation(.easeOut(duration: 0.15), value: target)
+    }
+
+    private func half(_ title: String, symbol: String, isOn: Bool, isTargeted: Bool) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol).font(.title3).accessibilityHidden(true)
+            Text(title).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, minHeight: 72)
+        .background(.white.opacity(isTargeted && isOn ? 0.28 : 0.1), in: .rect(cornerRadius: 12))
+        .opacity(isOn ? 1 : 0.45)
+    }
+}
+
+/// One job for the agent, at the notch.
+struct JobView: View {
+    let jobs: JobModel
+
+    var body: some View {
+        switch jobs.screen {
+        case .idle:
+            EmptyView()
+        case .ask(let files):
+            AskView(files: files, jobs: jobs)
+        case .planning(let wish):
+            JobProgress(title: "Making a plan", detail: "“\(wish)”", value: nil, jobs: jobs)
+        case .review(let sentences, let unused):
+            ReviewView(sentences: sentences, unused: unused, jobs: jobs)
+        case .running(let sentence, let step, let count):
+            JobProgress(
+                title: sentence, detail: "Step \(step) of \(count)",
+                value: Double(step - 1) / Double(count), jobs: jobs
+            )
+        case .done(let files, let remarks):
+            NotchMessage(
+                symbol: "checkmark.circle.fill",
+                title: files.count == 1 ? files[0].lastPathComponent : "\(files.count) files",
+                detail: (["Done."] + remarks).joined(separator: " "), button: "Show in Finder",
+                close: { jobs.cancel() }, action: {
+                    NSWorkspace.shared.activateFileViewerSelecting(files)
+                    jobs.cancel()
+                }
+            )
+        case .cannotDo(let reason):
+            NotchMessage(symbol: "hand.raised", title: "I can't do that", detail: reason, button: "OK") {
+                jobs.cancel()
+            }
+        case .failed(let notice):
+            NotchMessage(
+                symbol: "exclamationmark.triangle.fill", title: notice.title, detail: notice.nextStep, button: "OK"
+            ) { jobs.cancel() }
+        }
+    }
+}
+
+private struct AskView: View {
+    let files: [URL]
+    let jobs: JobModel
+
+    @State private var wish = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(files.count == 1 ? files[0].lastPathComponent : "\(files.count) files")
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            TextField("What should I do?", text: $wish)
+                .textFieldStyle(.plain)
+                .font(.body)
+                .focused($isFocused)
+                .onSubmit { jobs.submit(wish) }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(.white.opacity(0.14), in: .rect(cornerRadius: 9))
+            HStack {
+                Button("Cancel") { jobs.cancel() }
+                Spacer()
+                Button("Make Notes") { jobs.submit("make notes") }
+                Button("Ask") { jobs.submit(wish) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(wish.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .controlSize(.small)
+        }
+        .onExitCommand { jobs.cancel() }
+        .task {
+            // The window needs a moment to take the keyboard.
+            try? await Task.sleep(for: .milliseconds(80))
+            isFocused = true
+        }
+    }
+}
+
+/// The plan, in words that code wrote from the steps. Nothing runs before Go Ahead.
+private struct ReviewView: View {
+    let sentences: [String]
+    let unused: [String]
+    let jobs: JobModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("This is the plan").font(.callout.weight(.medium))
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(Array(sentences.prefix(8).enumerated()), id: \.offset) { number, sentence in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(number + 1).").foregroundStyle(.secondary).monospacedDigit()
+                        Text(sentence).lineLimit(2)
+                    }
+                }
+                if sentences.count > 8 { Text("and \(sentences.count - 8) more steps") }
+            }
+            .font(.callout)
+            VStack(alignment: .leading, spacing: 3) {
+                if !unused.isEmpty { Text("Not used: \(unused.joined(separator: ", "))").lineLimit(2) }
+                Text("Uses the model on this Mac. Your files stay as they are.")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button("Cancel") { jobs.cancel() }
+                Spacer()
+                Button("Go Ahead") { jobs.approve() }.buttonStyle(.borderedProminent)
+            }
+        }
+    }
+}
+
+private struct JobProgress: View {
+    let title: String
+    let detail: String
+    let value: Double?
+    let jobs: JobModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                Spacer()
+                Button("Cancel") { jobs.cancel() }.controlSize(.small)
+            }
+            if let value { ProgressView(value: value).tint(.white) } else { ProgressView().progressViewStyle(.linear) }
+            Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+        }
+    }
+}

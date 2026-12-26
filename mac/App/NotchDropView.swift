@@ -1,13 +1,15 @@
 import AppKit
 import SwiftUI
 
+enum DropTarget { case phone, agent }
+
 /// Takes files dropped on the notch.
 ///
 /// It uses AppKit's own drag handling, because SwiftUI's does not register itself in a floating
 /// window like this one.
 final class NotchDropView: NSHostingView<NotchView> {
-    var onDrop: ([URL]) -> Void = { _ in }
-    var onHover: (Bool) -> Void = { _ in }
+    var onDrop: ([URL], DropTarget) -> Void = { _, _ in }
+    var onHover: (DropTarget?) -> Void = { _ in }
 
     required init(rootView: NotchView) {
         super.init(rootView: rootView)
@@ -30,21 +32,29 @@ final class NotchDropView: NSHostingView<NotchView> {
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         guard !files(in: sender).isEmpty else { return [] }
-        onHover(true)
+        onHover(target(of: sender))
         return .copy
     }
 
-    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { .copy }
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        onHover(target(of: sender))
+        return .copy
+    }
 
-    override func draggingExited(_ sender: (any NSDraggingInfo)?) { onHover(false) }
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { onHover(nil) }
+
+    /// The panel has two halves. The left one is the phone, and the right one is the agent.
+    private func target(of drag: any NSDraggingInfo) -> DropTarget {
+        convert(drag.draggingLocation, from: nil).x < bounds.midX ? .phone : .agent
+    }
 
     override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool { true }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        onHover(false)
+        onHover(nil)
         let files = files(in: sender)
         guard !files.isEmpty else { return false }
-        onDrop(files)
+        onDrop(files, target(of: sender))
         return true
     }
 

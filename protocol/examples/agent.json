@@ -1,0 +1,121 @@
+{
+  "from_app": [
+    {
+      "job_id": "job_01",
+      "type": "plan",
+      "instruction": "make notes",
+      "files": [
+        "/Users/me/board.jpg"
+      ]
+    },
+    {
+      "job_id": "job_01",
+      "type": "run",
+      "plan": {
+        "steps": [
+          {
+            "id": "s1",
+            "tool": "ocr_image",
+            "inputs": [
+              "file_01"
+            ],
+            "args": {}
+          },
+          {
+            "id": "s2",
+            "tool": "write_notes",
+            "inputs": [
+              "s1"
+            ],
+            "args": {}
+          },
+          {
+            "id": "s3",
+            "tool": "make_pdf",
+            "inputs": [
+              "s2"
+            ],
+            "args": {
+              "name": "notes.pdf"
+            }
+          }
+        ]
+      },
+      "files": [
+        "/Users/me/board.jpg"
+      ],
+      "folder": "/tmp/job_01"
+    },
+    {
+      "job_id": "job_01",
+      "type": "cancel"
+    }
+  ],
+  "from_agent": [
+    {
+      "job_id": "job_01",
+      "type": "planned",
+      "plan": {
+        "steps": [
+          {
+            "id": "s1",
+            "tool": "ocr_image",
+            "inputs": [
+              "file_01"
+            ],
+            "args": {}
+          },
+          {
+            "id": "s2",
+            "tool": "write_notes",
+            "inputs": [
+              "s1"
+            ],
+            "args": {}
+          },
+          {
+            "id": "s3",
+            "tool": "make_pdf",
+            "inputs": [
+              "s2"
+            ],
+            "args": {
+              "name": "notes.pdf"
+            }
+          }
+        ]
+      },
+      "sentences": [
+        "Read the text in “board.jpg”",
+        "Turn the text into clean notes",
+        "Make the PDF “notes.pdf”"
+      ],
+      "unused": []
+    },
+    {
+      "job_id": "job_01",
+      "type": "cannot_do",
+      "reason": "I can't send email."
+    },
+    {
+      "job_id": "job_01",
+      "type": "step",
+      "number": 1
+    },
+    {
+      "job_id": "job_01",
+      "type": "done",
+      "files": [
+        "/tmp/job_01/s3/notes.pdf"
+      ],
+      "remarks": [
+        "wall.jpg: No text was found."
+      ]
+    },
+    {
+      "job_id": "job_01",
+      "type": "failed",
+      "message": "The model did not answer. Check that Ollama is open."
+    }
+  ]
+}

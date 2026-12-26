@@ -149,8 +149,8 @@ private let examples = URL(filePath: #filePath)
     @Test func veryLongNamesAreShortenedButKeepTheirEnding() throws {
         try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
         let name = String(repeating: "📷", count: 100) + ".heic"
-        let first = try IncomingFile.move(try file("1", Data()), to: inbox, named: name)
-        let second = try IncomingFile.move(try file("2", Data()), to: inbox, named: name)
+        let first = try FileMover.move(try file("1", Data()), to: inbox, named: name)
+        let second = try FileMover.move(try file("2", Data()), to: inbox, named: name)
         #expect(first != second)
         for url in [first, second] {
             #expect(url.pathExtension == "heic")

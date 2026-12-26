@@ -31,7 +31,7 @@ Out:
 ## Architecture
 
 ```text
-Android app  <-- TLS over Wi-Fi -->  Core (Mac app)  <-- local socket -->  Agent service
+Android app  <-- TLS over Wi-Fi -->  Core (Mac app)  <--    pipes     -->  Agent service
                                        |                                     |        |
                                   Notch and menu bar                       Tools    Model
 ```

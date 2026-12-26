@@ -89,28 +89,11 @@ actor IncomingFile {
             kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload
         ]
         try data.setResourceValues(values)
-        return .saved(try Self.move(data, to: destination, named: offer.name))
+        return .saved(try FileMover.move(data, to: destination, named: offer.name))
     }
 
     private func startAgain() throws {
         try bytes.truncate(atOffset: 0)
         (hash, received) = (SHA256(), 0)
-    }
-
-    /// Never replaces a file: "photo.jpg" becomes "photo 2.jpg" if the name is taken.
-    static func move(_ file: URL, to folder: URL, named name: String) throws -> URL {
-        let ending = (name as NSString).pathExtension
-        let base = ending.isEmpty ? name : (name as NSString).deletingPathExtension
-        for number in 1... {
-            let suffix = (number == 1 ? "" : " \(number)") + (ending.isEmpty ? "" : ".\(ending)")
-            // macOS allows 255 bytes, and an emoji or accented letter takes several.
-            var short = base
-            while (short + suffix).utf8.count > 255, !short.isEmpty { short.removeLast() }
-            let target = folder.appending(path: short + suffix, directoryHint: .notDirectory)
-            // Fails if the name exists, with no gap in which another file could appear.
-            if renamex_np(file.path, target.path, UInt32(RENAME_EXCL)) == 0 { return target }
-            guard errno == EEXIST else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        }
-        throw POSIXError(.EEXIST)
     }
 }

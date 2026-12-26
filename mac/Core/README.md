@@ -28,6 +28,8 @@ So far `Core` holds the secure link, pairing and file transfers:
 | `AppModel/SendModel.swift` | The files on their way to the phone, and what the notch says about them |
 | `AppModel/ReceiveModel.swift` | Listens for the phone while it is paired, and says what the notch shows about its files |
 | `AppModel/PhoneFinder.swift`, `AppModel/MacAnnouncer.swift` | How the two find each other on the network |
+| `AgentService.swift`, `AgentMessages.swift` | Run the agent as a program of its own and talk to it |
+| `AppModel/JobModel.swift` | One job for the agent, from the dropped files to the result |
 | `AppModel/NetworkAccess.swift` | Explains the local network once, before macOS asks |
 
 `Sources/TextReader` reads the text in photos with Apple's Vision. The agent runs it as a program of its own, `read-text`, so a photo that breaks it cannot take the app down. Start with `ReadingOrder.swift` for how columns and receipts are told apart.

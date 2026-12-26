@@ -15,6 +15,7 @@ Versions follow [semantic versioning](https://semver.org).
 - The Mac app: a menu bar icon with a panel to pair, replace and unpair a phone
 - File transfers in `mac/Core`, both ways: any type and any size, continuing after a lost connection, checked on arrival
 - Drop files on the notch to send them to the paired phone. If it is out of reach, they wait until it is back
+- Ask the agent from the Mac app: drop files on the right half of the notch, say what you want, and approve the plan
 - The agent, as a command: `python -m agent run photos "make notes"`. Qwen suggests a plan, you approve it, and only then it runs. Nothing leaves the Mac
 - Photos to a notes PDF, its first job
 - `ocr_image`, the agent's first tool: reads the text in photos on this Mac, in reading order
