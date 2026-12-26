@@ -17,7 +17,6 @@ struct PanelView: View {
         .frame(width: 300)
         // Tries again if the Keychain could not be read when the app opened.
         .task { await pairing.load() }
-        .onChange(of: pairing.pair?.phone) { sending.phoneChanged() }
     }
 
     private var header: some View {

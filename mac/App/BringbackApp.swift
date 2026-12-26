@@ -30,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        notch = NotchController(sending: sending)
+        notch = NotchController(pairing: pairing, sending: sending)
         // The notch must know at once whether a phone is paired, before the panel is ever opened.
         Task { await pairing.load() }
     }

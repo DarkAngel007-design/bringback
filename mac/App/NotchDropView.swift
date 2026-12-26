@@ -11,6 +11,8 @@ final class NotchDropView: NSHostingView<NotchView> {
 
     required init(rootView: NotchView) {
         super.init(rootView: rootView)
+        // The controller decides how large the window is.
+        sizingOptions = []
         registerForDraggedTypes([.fileURL])
     }
 
