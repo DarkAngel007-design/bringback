@@ -58,9 +58,9 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 041 | The photos go into the PDF, after the text | Accepted | Chunk 1 |
 | 042 | A page can be copied as it looks | Accepted | Chunk 1 |
 | 043 | What the Android app is built from | Accepted | Chunk 2 |
-| 044 | How the phone sends files | Proposed | Chunk 2 |
-| 045 | The Mac check runs once, when a pull request is ready | Proposed | Chunk 2 |
-| 046 | The phone asks the Mac's last address first | Proposed | Chunk 2 |
+| 044 | How the phone sends files | Accepted | Chunk 2 |
+| 045 | The Mac check runs once, when a pull request is ready | Accepted | Chunk 2 |
+| 046 | The phone asks the Mac's last address first | Accepted | Chunk 2 |
 | 047 | How the phone app looks | Accepted | Chunk 2 |
 
 ---
@@ -668,7 +668,7 @@ There are now two ways to turn pages into a PDF, and code refuses a third that w
 **Cost:** The app asks for the camera. The ID cannot change after the release, or people would have to install the app anew.
 
 ## 044: How the phone sends files
-**Status:** Proposed
+**Status:** Accepted
 
 **What:** Bringback is in Android's share sheet for every type of file, and for text. A small sheet shows the progress over the app that shares. The person can hide it, and a service with a notification goes on, also with the screen off. The app itself has a button to pick files.
 
@@ -690,7 +690,7 @@ The phone asks the Mac's last address, and then looks for its announcement on th
 **Cost:** If the Mac is away, the person has to share the file again. Files that wait by themselves come with the next piece, together with staying connected.
 
 ## 045: The Mac check runs once, when a pull request is ready
-**Status:** Proposed
+**Status:** Accepted
 
 **What:** The GitHub check on a Mac runs only when a pull request is not a draft and touches something that needs a Mac. It no longer runs again on `main` after merging. The other checks run as before. The same Mac tests run on the owner's Mac before every push.
 
@@ -701,7 +701,7 @@ The phone asks the Mac's last address, and then looks for its announcement on th
 **Cost:** If two pull requests are merged without the second one knowing the first, a mistake between them shows up only at the next pull request.
 
 ## 046: The phone asks the Mac's last address first
-**Status:** Proposed. Adds to 034 and 035
+**Status:** Accepted. Adds to 034 and 035
 
 **What:** The phone remembers the address where the Mac was last, and asks it directly: "Is Bringback there, and on which port?" If there is no answer, it asks everyone on the Wi-Fi as before, and keeps asking the last address too. When the Mac turns up at a new address, the phone remembers that one after a file has arrived.
 
