@@ -94,6 +94,19 @@ private final class TestAnnouncer: MacAnnouncer, @unchecked Sendable {
         try await wait { model.recent.count == 1 && model.headline == nil }
     }
 
+    @Test func filesStayWhileThePersonPointsAtThem() async throws {
+        network.proceed()
+        let model = model(linger: .milliseconds(150))
+        model.phoneChanged((mac, paired), trust: trust())
+        try await send("a.txt")
+        try await wait { model.headline != nil }
+        model.hold(true)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(model.headline == .received(model.recent))
+        model.hold(false)
+        try await wait { model.headline == nil }
+    }
+
     @Test func announcesOnlyAfterTheExplanation() async throws {
         let model = model()
         model.phoneChanged((mac, paired), trust: trust())

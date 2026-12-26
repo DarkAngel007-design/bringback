@@ -86,7 +86,9 @@ struct NotchView: View {
             case .sending(let headline):
                 NotchContent(headline: headline, sending: sending, network: models.network)
             case .receiving(let headline):
-                NotchReceiving(headline: headline, phone: pairing.pair?.phone.name, receiving: models.receiving)
+                NotchReceiving(
+                    headline: headline, phone: pairing.pair?.phone.name, receiving: models.receiving, jobs: models.jobs
+                )
             case .drop:
                 DropTargets(phone: pairing.pair?.phone.name, isBusy: models.jobs.isBusy, target: shape.target)
             case .job:
@@ -127,7 +129,7 @@ private struct NotchContent: View {
         case .notPaired:
             NotchMessage(
                 symbol: "smartphone", title: "No phone is paired",
-                detail: "Click the tray icon in the menu bar to pair one."
+                detail: "Click the boomerang in the menu bar to pair one."
             )
         case .explainNetwork:
             NotchMessage(
@@ -164,21 +166,20 @@ private struct NotchReceiving: View {
     let headline: ReceiveModel.Headline
     let phone: String?
     let receiving: ReceiveModel
+    let jobs: JobModel
 
     var body: some View {
         switch headline {
         case .receiving(let name, let progress, let more):
             NotchProgress(symbol: "arrow.down", name: name, progress: progress, more: more)
         case .received(let files):
-            NotchMessage(
-                symbol: "checkmark.circle.fill",
-                title: files.count == 1 ? files[0].lastPathComponent : "\(files.count) files",
-                detail: "Received from \(phone ?? "your phone")",
-                button: "Show in Finder"
-            ) {
-                NSWorkspace.shared.activateFileViewerSelecting(files)
+            ArrivedView(files: files, phone: phone, isAgentBusy: jobs.isBusy) {
+                receiving.dismiss()
+                jobs.drop(files)
+            } close: {
                 receiving.dismiss()
             }
+            .onHover { receiving.hold($0) }
         case .problem(let notice):
             NotchMessage(
                 symbol: "exclamationmark.triangle.fill", title: notice.title, detail: notice.nextStep, button: "OK"

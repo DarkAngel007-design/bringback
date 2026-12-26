@@ -2,16 +2,10 @@ package bringback.link
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resumeWithException
-import kotlinx.coroutines.suspendCancellableCoroutine
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.HttpUrl
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
 
 /** Why pairing did not work. */
 public sealed class PairingException(message: String) : Exception(message) {
@@ -54,7 +48,7 @@ public class PairingClient(private val identity: PhoneIdentity, deviceName: Stri
         val body = strictJson.encodeToString(PairRequest(v = 1, secret = offer.secret, name = name))
         var isWrongMac = false
         for (host in offer.hosts) {
-            val request = Request.Builder().url(url(host, offer.port)).post(body.toRequestBody(json)).build()
+            val request = Request.Builder().url(url(host, offer.port)).post(body.toRequestBody(jsonType)).build()
             val reply = try {
                 ask(client, request)
             } catch (error: IOException) {
@@ -87,37 +81,11 @@ public class PairingClient(private val identity: PhoneIdentity, deviceName: Stri
         PairingException.Interrupted()
     }
 
-    /** Cancelling hangs up at once, so the Mac notices when the person leaves the screen. */
     private suspend fun ask(client: OkHttpClient, request: Request): PairReply =
-        suspendCancellableCoroutine { waiting ->
-            val call = client.newCall(request)
-            waiting.invokeOnCancellation { call.cancel() }
-            call.enqueue(
-                object : Callback {
-                    override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(e)
-
-                    override fun onResponse(call: Call, response: Response) =
-                        waiting.resumeWith(runCatching { response.use(::read) })
-                }
-            )
-        }
-
-    /** The Mac's answers are short. This never reads more than that from the network. */
-    private fun read(response: Response): PairReply {
-        val source = response.body.source()
-        source.request(LONGEST_ANSWER + 1)
-        if (source.buffer.size > LONGEST_ANSWER) throw IOException("The answer is too long")
-        return PairReply.read(source.buffer.readUtf8()) ?: throw IOException("The answer makes no sense")
-    }
+        PairReply.read(client.ask(request)) ?: throw IOException("The answer makes no sense")
 
     private companion object {
-        const val LONGEST_ANSWER = 32_768L
-        val json = "application/json".toMediaType()
-
         fun url(host: String, port: Int): HttpUrl =
             HttpUrl.Builder().scheme("https").host(host).port(port).addPathSegments("v1/pair").build()
-
-        fun Throwable.isWrongDevice(): Boolean =
-            generateSequence(this) { it.cause }.take(8).any { it is WrongDeviceException }
     }
 }

@@ -20,7 +20,7 @@ This checks every example message in [`protocol/`](protocol/README.md) against i
 
 You need a Mac with Apple Silicon, macOS 14 or later, and Xcode.
 
-1. Open `mac/Bringback.xcodeproj` in Xcode and press **Run**. A tray icon appears in the menu bar
+1. Open `mac/Bringback.xcodeproj` in Xcode and press **Run**. A boomerang appears in the menu bar
 2. Click it, then click **Show QR Code**
 3. Click **Copy for the Fake Phone**, then run:
 
@@ -34,11 +34,13 @@ uv run python -m scripts.fake_phone
 
 ### Android app
 
-So far it can pair with the Mac. You need [Android Studio](https://developer.android.com/studio) and a phone with Android 12 or later.
+It pairs with the Mac and sends files to it. You need [Android Studio](https://developer.android.com/studio) and a phone with Android 12 or later.
 
 1. On the phone, open **Settings**, **About phone**, **Software information**, and tap **Build number** seven times. Then turn on **USB debugging** in the new **Developer options**
 2. Connect the phone with a cable and allow the Mac
 3. Open the folder `android` in Android Studio and press **Run**
+4. On the Mac, click **Show QR Code**. On the phone, tap **Scan the Code**
+5. In any app on the phone, tap **Share** and choose **Bringback**. The file arrives in `Downloads/Bringback` on the Mac
 
 ### Turn photos into notes
 

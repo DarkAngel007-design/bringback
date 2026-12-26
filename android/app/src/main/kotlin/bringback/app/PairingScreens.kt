@@ -3,30 +3,21 @@ package bringback.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,16 +25,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import bringback.app.PairingModel.Problem
 import bringback.app.PairingModel.Screen
 
@@ -53,60 +44,68 @@ class PairingActions(
     val scanned: (String) -> Unit,
     val back: () -> Unit,
     val unpair: () -> Unit,
-    val openSettings: () -> Unit
+    val openSettings: () -> Unit,
+    val pickFiles: () -> Unit,
+    val pickPhotos: () -> Unit,
+    val sendCopied: () -> Unit
 )
 
 @Composable
-fun PairingScreen(screen: Screen, isCameraAllowed: Boolean, actions: PairingActions) {
+fun PairingScreen(screen: Screen, files: List<Sending>, isCameraAllowed: Boolean, actions: PairingActions) {
+    // The moment after the digits were compared is a small celebration, and only then.
+    var hasCompared by remember { mutableStateOf(false) }
+    LaunchedEffect(screen) {
+        if (screen is Screen.Compare) {
+            hasCompared = true
+        } else if (screen != Screen.Paired) {
+            hasCompared = false
+        }
+    }
     Surface(Modifier.fillMaxSize()) {
-        when (screen) {
-            Screen.Loading -> Unit
-            Screen.Welcome -> Welcome(actions)
-            is Screen.Scan -> if (isCameraAllowed) Scanner(screen.sawOtherCode, actions) else CameraOff(actions)
-            Screen.Connecting -> Connecting(actions)
-            is Screen.Compare -> Compare(screen.code, actions)
-            Screen.Paired -> Paired(actions)
-            is Screen.Failed -> Failed(screen.problem, actions)
+        Swap(screen, "pairing") { shown ->
+            when (shown) {
+                Screen.Loading -> Unit
+                Screen.Welcome -> Welcome(actions)
+                is Screen.Scan -> if (isCameraAllowed) Scanner(shown.sawOtherCode, actions) else CameraOff(actions)
+                Screen.Connecting -> Connecting(actions)
+                is Screen.Compare -> Compare(shown.code, actions)
+                Screen.Paired -> if (hasCompared) JustPaired { hasCompared = false } else Home(files, actions)
+                is Screen.Failed -> Failed(shown.problem, actions)
+            }
         }
     }
 }
 
-/** A title and text in the middle, and buttons at the bottom where a thumb reaches them. */
+/** A title at the top, the big shape in the light, and what to do at the bottom, where a thumb reaches it. */
 @Composable
-private fun Page(title: String, buttons: @Composable () -> Unit, content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Column(
-            Modifier.weight(1f).widthIn(max = 480.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+private fun Page(
+    title: String,
+    text: @Composable () -> Unit,
+    buttons: @Composable () -> Unit,
+    hasFloaters: Boolean = false,
+    shape: @Composable BoxScope.() -> Unit
+) {
+    Stage(
+        above = {
             Text(
                 title,
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center
+                Modifier.padding(top = 12.dp).semantics { heading() },
+                style = MaterialTheme.typography.headlineLarge
             )
-            content()
-        }
-        Column(
-            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(top = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) { buttons() }
-    }
+        },
+        below = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                text()
+                Column(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) { buttons() }
+            }
+        },
+        hasFloaters = hasFloaters,
+        shape = shape
+    )
 }
 
 @Composable
-private fun Body(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center
-    )
-}
+private fun Body(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)
 
 @Composable
 private fun Welcome(actions: PairingActions) {
@@ -117,25 +116,39 @@ private fun Welcome(actions: PairingActions) {
     )
     Page(
         stringResource(R.string.welcome_title),
-        buttons = { Button(actions.scan, Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan)) } }
+        text = {
+            Panel(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                    steps.forEachIndexed { index, step -> Step(index + 1, step) }
+                }
+            }
+            Text(
+                stringResource(R.string.welcome_text),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        buttons = { BigButton(stringResource(R.string.scan), actions.scan) },
+        hasFloaters = true
     ) {
-        Body(stringResource(R.string.welcome_text))
-        Spacer(Modifier.height(8.dp))
-        steps.forEachIndexed { index, step -> Step(index + 1, step) }
+        WaveButton(stringResource(R.string.scan), 196.dp, actions.scan) {
+            Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(92.dp), tint = MaterialTheme.berry.onColor)
+        }
     }
 }
 
 @Composable
 private fun Step(number: Int, text: String) {
+    val berry = MaterialTheme.berry
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+        Arrangement.spacedBy(14.dp),
+        Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(32.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-            contentAlignment = Alignment.Center
-        ) { Text("$number", color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Medium) }
+        val color = listOf(berry.photos, berry.files, berry.copied)[(number - 1) % 3]
+        Box(Modifier.size(36.dp).background(color, SmallWaves), Alignment.Center) {
+            Text("$number", color = berry.onColor, style = MaterialTheme.typography.titleMedium)
+        }
         Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
@@ -158,12 +171,12 @@ private fun Scanner(sawOtherCode: Boolean, actions: PairingActions) {
                 hint,
                 Modifier
                     .semantics { liveRegion = LiveRegionMode.Polite }
-                    .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                    .background(Color.Black.copy(alpha = 0.65f), MaterialTheme.shapes.medium)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 color = Color.White,
                 textAlign = TextAlign.Center
             )
-            FilledTonalButton(actions.back) { Text(stringResource(R.string.cancel)) }
+            Box(Modifier.widthIn(max = 480.dp)) { BigButton(stringResource(R.string.cancel), actions.back) }
         }
     }
 }
@@ -172,72 +185,50 @@ private fun Scanner(sawOtherCode: Boolean, actions: PairingActions) {
 private fun CameraOff(actions: PairingActions) {
     Page(
         stringResource(R.string.camera_title, stringResource(R.string.app_name)),
+        text = { Body(stringResource(R.string.camera_text)) },
         buttons = {
-            Button(actions.openSettings, Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_settings)) }
-            TextButton(actions.back, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
+            BigButton(stringResource(R.string.open_settings), actions.openSettings)
+            CancelButton(actions)
         }
-    ) { Body(stringResource(R.string.camera_text)) }
+    ) { BigTrouble() }
 }
 
 @Composable
 private fun Connecting(actions: PairingActions) {
     Page(
         stringResource(R.string.connecting),
+        text = {},
         buttons = { CancelButton(actions) }
-    ) { CircularProgressIndicator() }
+    ) { Searching(Modifier.size(220.dp)) }
 }
 
 @Composable
 private fun Compare(code: String, actions: PairingActions) {
     Page(
         stringResource(R.string.compare_title),
+        text = {
+            Body(stringResource(R.string.compare_yes))
+            Body(stringResource(R.string.compare_no))
+        },
         buttons = { CancelButton(actions) }
     ) {
         Text(
-            "${code.take(3)} ${code.drop(3)}",
+            "${code.take(3)}\n${code.drop(3)}",
             // Read out digit by digit, and not as one large number.
             Modifier.semantics { contentDescription = code.toList().joinToString(" ") },
-            fontSize = 56.sp,
-            fontWeight = FontWeight.SemiBold,
-            style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
-            maxLines = 1
+            style = MaterialTheme.typography.displayLarge,
+            // The digits keep their size when the person has chosen large letters. They are large already.
+            fontSize = with(LocalDensity.current) { 84.dp.toSp() },
+            lineHeight = with(LocalDensity.current) { 86.dp.toSp() }
         )
-        Body(stringResource(R.string.compare_yes))
-        Body(stringResource(R.string.compare_no))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            Text(stringResource(R.string.compare_waiting), style = MaterialTheme.typography.bodyMedium)
-        }
     }
 }
 
 @Composable
-private fun CancelButton(actions: PairingActions) {
-    OutlinedButton(actions.back, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
-}
+private fun CancelButton(actions: PairingActions) = QuietButton(stringResource(R.string.cancel), actions.back)
 
 @Composable
-private fun Paired(actions: PairingActions) {
-    var isAsking by remember { mutableStateOf(false) }
-    Page(
-        stringResource(R.string.paired_title),
-        buttons = {
-            TextButton({ isAsking = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.unpair)) }
-        }
-    ) { Body(stringResource(R.string.paired_text)) }
-    if (isAsking) {
-        AlertDialog(
-            onDismissRequest = { isAsking = false },
-            title = { Text(stringResource(R.string.unpair_title)) },
-            text = { Text(stringResource(R.string.unpair_text)) },
-            confirmButton = { TextButton(actions.unpair) { Text(stringResource(R.string.unpair)) } },
-            dismissButton = { TextButton({ isAsking = false }) { Text(stringResource(R.string.cancel)) } }
-        )
-    }
-}
+private fun BigTrouble() = Trouble(Modifier.size(180.dp))
 
 @Composable
 private fun Failed(problem: Problem, actions: PairingActions) {
@@ -255,14 +246,15 @@ private fun Failed(problem: Problem, actions: PairingActions) {
     }
     Page(
         title,
+        text = { Body(text) },
         buttons = {
             if (problem == Problem.LocalNetwork) {
-                Button(actions.openSettings, Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_settings)) }
-                OutlinedButton(actions.scan, Modifier.fillMaxWidth()) { Text(stringResource(R.string.try_again)) }
+                BigButton(stringResource(R.string.open_settings), actions.openSettings)
+                QuietButton(stringResource(R.string.try_again), actions.scan)
             } else {
-                Button(actions.scan, Modifier.fillMaxWidth()) { Text(stringResource(R.string.try_again)) }
+                BigButton(stringResource(R.string.try_again), actions.scan)
             }
-            TextButton(actions.back, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
+            CancelButton(actions)
         }
-    ) { Body(text) }
+    ) { BigTrouble() }
 }

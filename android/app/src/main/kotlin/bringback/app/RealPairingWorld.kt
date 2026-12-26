@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 
 /** Pairs over the real network, with the key in the Keystore. */
 class RealPairingWorld(private val context: Context) : PairingWorld {
-    private val store = PairedMacStore(context.noBackupFilesDir.resolve("paired-mac"))
+    private val store = context.bringback.pairedMac
 
     override suspend fun load(): PairedMac? = withContext(Dispatchers.IO) { store.load() }
 

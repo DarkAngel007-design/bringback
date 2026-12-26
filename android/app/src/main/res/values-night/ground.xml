@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown before the first picture is drawn. The same as the background in BringbackTheme. -->
+    <color name="ground">#07070D</color>
+    <style name="Theme.Bringback.Base" parent="@android:style/Theme.Material.NoActionBar" />
+</resources>

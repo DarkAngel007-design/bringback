@@ -14,7 +14,7 @@ struct BringbackApp: App {
                 network: delegate.network
             )
         } label: {
-            Image(systemName: "tray.and.arrow.down")
+            Image("MenuBar")
                 .accessibilityLabel(AppInfo.name)
         }
         .menuBarExtraStyle(.window)

@@ -1,0 +1,65 @@
+package bringback.app
+
+import android.app.Application
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import bringback.link.FileSender
+import bringback.link.FileSource
+import bringback.link.PreparedFile
+import bringback.link.TransferException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
+
+/** Holds what must outlive a screen: the paired Mac and the files on their way. */
+class BringbackApp : Application() {
+    val pairedMac by lazy { PairedMacStore(noBackupFilesDir.resolve("paired-mac")) }
+    val queue by lazy { SendQueue(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), RealCourier(this)) }
+
+    /** How many screens show the files right now. Without any, a problem needs a notification. */
+    var watchers = 0
+
+    /** What the person has put away with Hide or Done. The home screen shows the rest in large. */
+    var seen by mutableStateOf(emptySet<Pair<Long, Boolean>>())
+
+    /**
+     * Hands files to the service that sends them. The permission to read them goes along, and lasts
+     * until the service ends, also when the app they come from is closed.
+     */
+    fun send(uris: List<Uri>, text: String? = null) {
+        val intent = Intent(this, SendService::class.java).putExtra(Intent.EXTRA_TEXT, text)
+        if (uris.isNotEmpty()) {
+            val clip = ClipData.newRawUri(null, uris.first())
+            uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+            intent.clipData = clip
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        ContextCompat.startForegroundService(this, intent)
+    }
+}
+
+val Context.bringback: BringbackApp get() = applicationContext as BringbackApp
+
+/** Finds the paired Mac and sends over the secure link. */
+private class RealCourier(private val app: BringbackApp) : Courier {
+    private val finder = MacFinder(app)
+
+    override suspend fun prepare(source: FileSource): PreparedFile = FileSender.prepare(source)
+
+    override suspend fun send(file: PreparedFile, progress: (Long) -> Unit) {
+        val (identity, mac) = withContext(Dispatchers.IO) { KeystoreIdentity.load() to app.pairedMac.load() }
+        // It was unpaired while files were waiting.
+        if (mac == null) throw TransferException.Unreachable()
+        var host = mac.host
+        FileSender(identity, mac.key).send(file, { finder.find(mac.key, host)?.also { host = it.host } }, progress)
+        // Only now is it certain that the right Mac is at this address. Next time, it is asked there first.
+        if (host != mac.host) withContext(Dispatchers.IO) { app.pairedMac.moved(mac.key, host) }
+    }
+}

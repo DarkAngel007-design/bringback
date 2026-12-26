@@ -57,7 +57,11 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 040 | Our own Ollama entry, with more room | Accepted | Chunk 1 |
 | 041 | The photos go into the PDF, after the text | Accepted | Chunk 1 |
 | 042 | A page can be copied as it looks | Accepted | Chunk 1 |
-| 043 | What the Android app is built from | Proposed | Chunk 2 |
+| 043 | What the Android app is built from | Accepted | Chunk 2 |
+| 044 | How the phone sends files | Accepted | Chunk 2 |
+| 045 | The Mac check runs once, when a pull request is ready | Accepted | Chunk 2 |
+| 046 | The phone asks the Mac's last address first | Accepted | Chunk 2 |
+| 047 | How the phone app looks | Accepted | Chunk 2 |
 
 ---
 
@@ -645,7 +649,7 @@ There are now two ways to turn pages into a PDF, and code refuses a third that w
 - "Just the plain text" is not possible at the moment. Typed words can be selected in the PDF
 
 ## 043: What the Android app is built from
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:**
 - **Two parts.** `link` holds the pairing and encryption rules in plain Kotlin. It runs on any computer, so its tests pair with the real Mac code without a phone. `app` holds the screens and what only a phone can do
@@ -662,6 +666,70 @@ There are now two ways to turn pages into a PDF, and code refuses a third that w
 **Not checked yet:** A real phone, a real camera and Android 12.
 
 **Cost:** The app asks for the camera. The ID cannot change after the release, or people would have to install the app anew.
+
+## 044: How the phone sends files
+**Status:** Accepted
+
+**What:** Bringback is in Android's share sheet for every type of file, and for text. A small sheet shows the progress over the app that shares. The person can hide it, and a service with a notification goes on, also with the screen off. The app itself has a button to pick files.
+
+The phone asks the Mac's last address, and then looks for its announcement on the Wi-Fi for up to 12 seconds, twice (046). After that it says that the Mac did not answer.
+
+**Why:**
+- Sharing is where people already are when they want to send something. The sheet does not take them away from there
+- The service is of the type `connectedDevice`, as planned. It ends as soon as everything has arrived or failed
+- Android lets us read a shared file only for a while. The service holds on to that permission until it ends
+
+**Also decided here:**
+- Only files that another app hands over properly are accepted. A plain path could point into our own private folder, and the phone would then send it for the other app
+- Text or a link becomes a small text file
+
+**Other options:** Android's own scheduler for transfers, which may wait for a better moment while the person looks at the screen, and does not exist before Android 14. Copy every file first, which would make waiting files safe but needs the space twice.
+
+**Checked:** On a virtual phone with Android 17: three files from the Files app at once, 400 MB with the screen off and the connection cut in the middle, a missing Mac, an unpaired phone, and another app that tries to have our own file sent.
+
+**Cost:** If the Mac is away, the person has to share the file again. Files that wait by themselves come with the next piece, together with staying connected.
+
+## 045: The Mac check runs once, when a pull request is ready
+**Status:** Accepted
+
+**What:** The GitHub check on a Mac runs only when a pull request is not a draft and touches something that needs a Mac. It no longer runs again on `main` after merging. The other checks run as before. The same Mac tests run on the owner's Mac before every push.
+
+**Why:** GitHub gives a private repository 2,000 minutes a month and counts each Mac minute as ten. On 2026-12-26 about 1,830 were used, 93 percent of them by this one check. Three runs that hung took 570 minutes, and repeating the checks after merging took another 389.
+
+**Other options:** Make the repository public, where the checks cost nothing. That is planned for the release, after someone has reviewed the pairing code (016). Pay for more minutes. Let GitHub use the owner's Mac, which means that it must be on, and that GitHub can run programs on it.
+
+**Cost:** If two pull requests are merged without the second one knowing the first, a mistake between them shows up only at the next pull request.
+
+## 046: The phone asks the Mac's last address first
+**Status:** Accepted. Adds to 034 and 035
+
+**What:** The phone remembers the address where the Mac was last, and asks it directly: "Is Bringback there, and on which port?" If there is no answer, it asks everyone on the Wi-Fi as before, and keeps asking the last address too. When the Mac turns up at a new address, the phone remembers that one after a file has arrived.
+
+**Why:** On the owner's real Wi-Fi, a phone and a Mac on the same network could reach each other, but the question to everyone got no answer. Asked directly, the Mac answered at once. It is the same standard question of Bonjour, which macOS answers by itself, so neither the Mac app nor our protocol had to change.
+
+**Not known:** Why the question to everyone got lost. The router or a VPN on the Mac may drop it.
+
+**Other options:** A fixed port for the Mac, which may be taken by another program. Tell the phone the port while pairing, which needs a new version of the protocol. Ask every address in the network one by one, which looks like an attack on a university network.
+
+**Cost:** If the Wi-Fi drops the question to everyone and the Mac also gets a new address, the phone cannot find it until the two pair again. Staying connected, which is the next piece, has to solve that.
+
+## 047: How the phone app looks
+**Status:** Accepted. The owner compared four looks, asked for a mix of two, and chose the colours "Berry" out of five
+
+**What:** Violet and pink light on black, one big wavy button, and three smaller ones: Photos, Files and Copied. It is made for the dark first, and has a light version. The colours are the app's own, not the ones that Android takes from the wallpaper. What is being sent sits in the wavy shape, with a line around it that shows how far it is.
+
+**Why:** The first look, night blue and amber, was too boring. The owner uses the dark mode for everything and expects the same from most of Gen Z.
+
+**Also decided here:**
+- Copied sends what was copied, only when it is tapped (014). Android shows a note that the app has read it
+- Android's photo picker keeps the name of a photo to itself, so the file is named by its date
+- Two free fonts are in the app, Unbounded and Outfit, both under the SIL Open Font License. Their licenses are in `assets/licenses`
+- Small things float around the big button. They give way to a finger and lean when the phone tilts, which needs no permission. Like the light, they rest after about a minute without a touch, because moving pictures use up the battery. With animations turned off in Android's settings, they stand still
+- Unpairing is a screen of its own: the person pulls the phone and the Mac apart until a cord snaps. That is hard to do by accident. A button does the same for everyone who cannot or does not want to drag, and asks for a second tap
+
+**The icon:** a boomerang in white pencil on black paper, on the phone and on the Mac. The owner did not want the colours of the app to be repeated on the outside, and chose it after seeing four rounds of drawings. `scripts/draw_icon.py` draws it in every size. The menu bar and Android's notifications use the same shape in plain lines.
+
+**Cost:** The fonts make the app a little under 1 MB larger. The big button and Files open the same list for now.
 
 ---
 
