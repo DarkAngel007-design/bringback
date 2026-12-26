@@ -11,7 +11,7 @@ struct BringbackApp: App {
         MenuBarExtra {
             PanelView(
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
-                network: delegate.network
+                presence: delegate.presence, network: delegate.network
             )
         } label: {
             Image("MenuBar")
@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let pairing: PairingModel
     let sending: SendModel
     let receiving: ReceiveModel
+    let presence: PresenceModel
     let network = NetworkAccess()
     let jobs: JobModel
     private var notch: NotchController?
@@ -43,8 +44,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     override init() {
         let pairing = PairingModel(store: KeychainStore())
         self.pairing = pairing
-        sending = SendModel(pair: { pairing.pair }, network: network)
-        receiving = ReceiveModel(network: network)
+        let live = LivePhone()
+        sending = SendModel(pair: { pairing.pair }, network: network, finder: LiveFinder(live: live))
+        receiving = ReceiveModel(network: network, live: live)
+        presence = PresenceModel(live: live, pair: { pairing.pair })
         jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
     }
 
@@ -65,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } onChange: {
             // This runs just before the change, so look again right after it.
             Task { @MainActor [self] in
+                presence.phoneChanged()
                 sending.phoneChanged()
                 receiving.phoneChanged(pairing.pair, trust: pairing.trust)
                 followPhone()

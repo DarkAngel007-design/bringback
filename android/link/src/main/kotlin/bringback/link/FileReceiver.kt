@@ -65,7 +65,13 @@ public sealed interface Arrival {
  *
  * [notes] is a private folder that remembers unfinished files, so they can continue after a restart.
  */
-public class FileReceiver(private val notes: File, private val shelf: Shelf, private val report: (Arrival) -> Unit) {
+public class FileReceiver(
+    private val notes: File,
+    private val shelf: Shelf,
+    /** Gets every problem that the person only sees in simpler words. Never a name or content. */
+    private val log: (String, Throwable) -> Unit = { _, _ -> },
+    private val report: (Arrival) -> Unit
+) {
     @Serializable
     private data class Note(val offer: FileOffer, val place: String)
 
@@ -127,7 +133,8 @@ public class FileReceiver(private val notes: File, private val shelf: Shelf, pri
                 if (done != null) return if (done.offer == offer) FileReply.Done else badRequest
                 arriving[offer.id] ?: open(offer)?.also { arriving[offer.id] = it }
             }
-        } catch (_: IOException) {
+        } catch (error: IOException) {
+            log("Could not prepare for a file", error)
             return couldNotSave
         }
         if (coming == null || coming.offer != offer) return badRequest
@@ -179,7 +186,8 @@ public class FileReceiver(private val notes: File, private val shelf: Shelf, pri
             } catch (_: TooLong) {
                 report(Arrival.Stopped(id))
                 badRequest
-            } catch (_: IOException) {
+            } catch (error: IOException) {
+                log("A file stopped arriving", error)
                 // What is half written has to be read back before it can go on.
                 if (coming.isTorn) synchronized(arriving) { arriving.remove(id) }
                 // The Mac may have come back on a new connection, which reports from now on.
@@ -231,7 +239,8 @@ public class FileReceiver(private val notes: File, private val shelf: Shelf, pri
         }
         try {
             coming.slot.publish()
-        } catch (_: IOException) {
+        } catch (error: IOException) {
+            log("Could not finish a file", error)
             // `digest` has emptied the hash, so the next try has to read the file again.
             synchronized(arriving) { arriving.remove(offer.id) }
             report(Arrival.Stopped(offer.id))

@@ -82,7 +82,7 @@ fun Thumbnail(file: Sending, side: Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(side * 0.29f)
     Box(modifier.size(side)) {
         Box(Modifier.fillMaxSize().clip(shape), contentAlignment = Alignment.Center) {
-            FilePicture(file, Modifier.fillMaxSize())
+            FilePicture(file.name, file.uri, Modifier.fillMaxSize())
             val state = file.state
             if (state is Sending.State.Moving) {
                 Box(
@@ -107,16 +107,16 @@ fun Thumbnail(file: Sending, side: Dp, modifier: Modifier = Modifier) {
 
 /** What is in the file, or else what kind of file it is. */
 @Composable
-fun FilePicture(file: Sending, modifier: Modifier = Modifier) {
+fun FilePicture(name: String, uri: Uri?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val picture by produceState(Pictures.known(file.uri), file.uri) {
-        value = Pictures.known(file.uri) ?: file.uri?.let { Pictures.load(context, it) }
+    val picture by produceState(Pictures.known(uri), uri) {
+        value = Pictures.known(uri) ?: uri?.let { Pictures.load(context, it) }
     }
     BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.primaryContainer)) {
         val isLarge = maxWidth > 100.dp
         Crossfade(picture, label = "picture") { image ->
             if (image == null) {
-                Ending(file.name, isLarge)
+                Ending(name, isLarge)
             } else {
                 Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }

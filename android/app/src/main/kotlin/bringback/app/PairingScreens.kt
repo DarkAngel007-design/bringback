@@ -38,12 +38,18 @@ import androidx.compose.ui.unit.dp
 import bringback.app.PairingModel.Problem
 import bringback.app.PairingModel.Screen
 
+/** What went to the Mac, and what came from it. */
+class Transfers(val sent: List<Sending>, val arrived: List<Arrived>)
+
 /** Everything a person can do on these screens. */
 class PairingActions(
     val scan: () -> Unit,
     val scanned: (String) -> Unit,
     val back: () -> Unit,
     val unpair: () -> Unit,
+    /** The person has seen that the two are paired. */
+    val joined: () -> Unit,
+    val open: (Arrived) -> Unit,
     val openSettings: () -> Unit,
     val pickFiles: () -> Unit,
     val pickPhotos: () -> Unit,
@@ -51,7 +57,7 @@ class PairingActions(
 )
 
 @Composable
-fun PairingScreen(screen: Screen, files: List<Sending>, isCameraAllowed: Boolean, actions: PairingActions) {
+fun PairingScreen(screen: Screen, transfers: Transfers, isCameraAllowed: Boolean, actions: PairingActions) {
     // The moment after the digits were compared is a small celebration, and only then.
     var hasCompared by remember { mutableStateOf(false) }
     LaunchedEffect(screen) {
@@ -69,7 +75,14 @@ fun PairingScreen(screen: Screen, files: List<Sending>, isCameraAllowed: Boolean
                 is Screen.Scan -> if (isCameraAllowed) Scanner(shown.sawOtherCode, actions) else CameraOff(actions)
                 Screen.Connecting -> Connecting(actions)
                 is Screen.Compare -> Compare(shown.code, actions)
-                Screen.Paired -> if (hasCompared) JustPaired { hasCompared = false } else Home(files, actions)
+                Screen.Paired -> if (hasCompared) {
+                    JustPaired {
+                        hasCompared = false
+                        actions.joined()
+                    }
+                } else {
+                    Home(transfers, actions)
+                }
                 is Screen.Failed -> Failed(shown.problem, actions)
             }
         }

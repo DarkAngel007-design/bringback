@@ -23,14 +23,25 @@
     <string name="compare_yes">If it does, click They Match on your Mac.</string>
     <string name="compare_no">If it does not, click Cancel there. Another device may be trying to connect.</string>
 
-    <string name="paired_title">Paired with your Mac</string>
+    <string name="line_here">Connected to your Mac</string>
+    <string name="line_looking">Looking for your Mac…</string>
+    <string name="line_away">Your Mac is away</string>
+    <string name="channel_line">Connection to your Mac</string>
+    <string name="channel_arrived">Files from your Mac</string>
+    <string name="arrived_text">From your Mac</string>
+    <string name="arriving_text">Coming from your Mac, %1$d%%</string>
+    <plurals name="arrived_more">
+        <item quantity="one">From your Mac, and %d more</item>
+        <item quantity="other">From your Mac, and %d more</item>
+    </plurals>
+    <string name="no_app">No app on this phone opens this file. It is in Downloads.</string>
     <string name="unpair">Unpair</string>
     <string name="unpair_sure">Tap again to unpair</string>
     <string name="joined_title">You two are a pair!</string>
     <string name="joined_text">Whatever you send from here lands on your Mac.</string>
     <string name="lets_go">Let’s go</string>
     <string name="my_mac_title">You and your Mac</string>
-    <string name="my_mac_text">What you send lands in Downloads, in the folder %1$s.</string>
+    <string name="my_mac_text">Whatever you send lands in Downloads, in the folder %1$s. On your Mac, and on this phone.</string>
     <string name="pull_title">Breaking up?</string>
     <string name="pull_text">Pull the two apart until the cord snaps. To pair again, you scan a new code. Remove this phone on your Mac too.</string>
     <string name="stay">Stay together</string>

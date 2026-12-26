@@ -14,9 +14,16 @@ class RealPairingWorld(private val context: Context) : PairingWorld {
 
     override suspend fun load(): PairedMac? = withContext(Dispatchers.IO) { store.load() }
 
-    override suspend fun save(mac: PairedMac) = withContext(Dispatchers.IO) { store.save(mac) }
+    override suspend fun save(mac: PairedMac) = withContext(Dispatchers.IO) {
+        store.save(mac)
+        ConnectionService.start(context)
+    }
 
-    override suspend fun forget() = withContext(Dispatchers.IO) { store.forget() }
+    override suspend fun forget() = withContext(Dispatchers.IO) {
+        ConnectionService.stop(context)
+        store.forget()
+        context.bringback.arrivals.forget()
+    }
 
     override suspend fun start(offer: PairingOffer): PairingWorld.Attempt {
         val client = withContext(Dispatchers.IO) { PairingClient(KeystoreIdentity.load(), deviceName()) }

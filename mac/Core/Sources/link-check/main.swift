@@ -107,10 +107,6 @@ try report([
         let port = words.last.flatMap { Int($0) } ?? 0
         announcement = BonjourAnnouncer().announce(identity.fingerprint, port: port) { send.yield($0) }
         for await isAllowed in results { return ["allowed": isAllowed] }
-    case ("memory", _):
-        var usage = rusage()
-        getrusage(RUSAGE_SELF, &usage)
-        return ["mb": usage.ru_maxrss / 1_000_000]
     default:
         return try await runLive(words)
     }
@@ -128,6 +124,10 @@ try report([
             identity: identity, host: place.host, port: place.port, expecting: phone.fingerprint
         )
         try await sender.send(URL(filePath: words[1...].joined(separator: " ")))
+    case "memory":
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        return ["mb": usage.ru_maxrss / 1_000_000]
     default:
         return try await runPairing(words)
     }

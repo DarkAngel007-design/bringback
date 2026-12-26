@@ -39,7 +39,7 @@ class PhoneServerTest {
     private val inbox get() = File(folder, "inbox")
     private val shelf by lazy { FolderShelf(inbox) }
 
-    private fun receiver() = FileReceiver(File(folder, "notes"), shelf, arrivals::add)
+    private fun receiver() = FileReceiver(File(folder, "notes"), shelf) { arrivals += it }
 
     private fun serve(
         receiver: FileReceiver = receiver(),

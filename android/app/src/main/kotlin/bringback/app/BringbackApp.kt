@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import bringback.link.FileSender
 import bringback.link.FileSource
+import bringback.link.LiveLine
 import bringback.link.PreparedFile
 import bringback.link.TransferException
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,14 @@ class BringbackApp : Application() {
 
     /** How many screens show the files right now. Without any, a problem needs a notification. */
     var watchers = 0
+
+    val arrivals = Arrivals()
+
+    /** Set while the service keeps the line to the Mac open. */
+    var connection by mutableStateOf<StayConnected?>(null)
+
+    @Volatile
+    var line: LiveLine? = null
 
     /** What the person has put away with Hide or Done. The home screen shows the rest in large. */
     var seen by mutableStateOf(emptySet<Pair<Long, Boolean>>())
@@ -58,7 +67,12 @@ private class RealCourier(private val app: BringbackApp) : Courier {
         // It was unpaired while files were waiting.
         if (mac == null) throw TransferException.Unreachable()
         var host = mac.host
-        FileSender(identity, mac.key).send(file, { finder.find(mac.key, host)?.also { host = it.host } }, progress)
+        FileSender(identity, mac.key).send(file, {
+            (app.connection?.address ?: finder.find(mac.key, host))?.also {
+                host =
+                    it.host
+            }
+        }, progress)
         // Only now is it certain that the right Mac is at this address. Next time, it is asked there first.
         if (host != mac.host) withContext(Dispatchers.IO) { app.pairedMac.moved(mac.key, host) }
     }

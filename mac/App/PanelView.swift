@@ -7,12 +7,13 @@ struct PanelView: View {
     let pairing: PairingModel
     let sending: SendModel
     let receiving: ReceiveModel
+    let presence: PresenceModel
     let network: NetworkAccess
 
     var body: some View {
         VStack(spacing: 16) {
             header
-            PairingView(pairing: pairing)
+            PairingView(pairing: pairing, isHere: presence.isHere)
             SendingView(sending: sending)
             ReceivedView(files: receiving.recent)
             if network.isBlocked { blocked }

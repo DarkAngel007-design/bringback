@@ -5,6 +5,8 @@ import SwiftUI
 /// Draws whichever pairing screen the model asks for.
 struct PairingView: View {
     let pairing: PairingModel
+    /// Whether the paired phone is connected right now.
+    let isHere: Bool
 
     var body: some View {
         switch pairing.screen {
@@ -18,7 +20,7 @@ struct PairingView: View {
             )
             Actions(main: "Show QR Code") { await pairing.startPairing() }
         case .paired(let phone):
-            PairedPhoneView(phone: phone, pairing: pairing)
+            PairedPhoneView(phone: phone, isHere: isHere, pairing: pairing)
         case .confirmReplace(let phone):
             Message(
                 symbol: "smartphone",
@@ -50,6 +52,7 @@ struct PairingView: View {
 
 private struct PairedPhoneView: View {
     let phone: PairedPhone
+    let isHere: Bool
     let pairing: PairingModel
 
     var body: some View {
@@ -57,13 +60,14 @@ private struct PairedPhoneView: View {
             Image(systemName: "smartphone").font(.title).foregroundStyle(.secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(phone.name).font(.body.weight(.medium)).lineLimit(2)
-                Text("Paired \(phone.pairedAt.formatted(date: .abbreviated, time: .omitted))")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(isHere ? "Connected" : "Not in reach. Files wait until it is back.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
+            Circle().fill(isHere ? .green : .gray.opacity(0.5)).frame(width: 10, height: 10).accessibilityHidden(true)
         }
         .padding(12)
+        .animation(.default, value: isHere)
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
         .accessibilityElement(children: .combine)
         HStack {

@@ -1,6 +1,7 @@
 package bringback.app
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -21,10 +22,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import bringback.app.PairingModel.Screen
 import bringback.link.MacAddress
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val model: PairingModel by viewModels {
@@ -46,6 +51,10 @@ class MainActivity : ComponentActivity() {
             if (uris.isNotEmpty()) bringback.send(uris)
         }
 
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        // Files arrive without it. The person then only does not hear about them.
+    }
+
     /** Android 17 asks the person before an app may reach the Mac. Earlier versions just allow it. */
     private val localNetwork =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
@@ -62,6 +71,8 @@ class MainActivity : ComponentActivity() {
             scanned = model::scanned,
             back = model::back,
             unpair = model::unpair,
+            joined = ::askForNotifications,
+            open = ::open,
             openSettings = ::openSettings,
             pickFiles = { picker.launch(arrayOf("*/*")) },
             pickPhotos = { photoPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) },
@@ -72,7 +83,8 @@ class MainActivity : ComponentActivity() {
                 val screen by model.screen.collectAsStateWithLifecycle()
                 BackHandler(enabled = screen != Screen.Welcome && screen != Screen.Paired) { model.back() }
                 val files by bringback.queue.files.collectAsStateWithLifecycle()
-                PairingScreen(screen, files, isCameraAllowed, actions)
+                val arrived by bringback.arrivals.files.collectAsStateWithLifecycle()
+                PairingScreen(screen, Transfers(files, arrived), isCameraAllowed, actions)
             }
         }
     }
@@ -87,11 +99,21 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("qr")?.let(model::scanned)
         intent.getStringExtra("mac")?.let {
             MacFinder.debugAddress = MacAddress(it.substringBefore(':'), it.substringAfter(':').toInt())
+            bringback.connection?.nudge()
         }
     }
 
     override fun onResume() {
         super.onResume()
+        lifecycleScope.launch(Dispatchers.IO) {
+            val isPaired = try {
+                bringback.pairedMac.load() != null
+            } catch (_: IOException) {
+                // The screen already says that something is wrong with it.
+                false
+            }
+            if (isPaired) ConnectionService.start(this@MainActivity)
+        }
         // The person may come back from Settings.
         isCameraAllowed = isAllowed(Manifest.permission.CAMERA)
     }
@@ -106,6 +128,18 @@ class MainActivity : ComponentActivity() {
         } else {
             bringback.send(copied.uris, copied.text)
         }
+    }
+
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun open(file: Arrived) = try {
+        startActivity(file.viewing())
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, R.string.no_app, Toast.LENGTH_LONG).show()
     }
 
     private fun openSettings() =

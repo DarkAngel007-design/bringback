@@ -1,0 +1,260 @@
+package bringback.app
+
+import android.app.ForegroundServiceStartNotAllowedException
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.IBinder
+import android.os.PowerManager
+import android.util.Log
+import android.util.Size
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import bringback.link.Arrival
+import bringback.link.FileReceiver
+import bringback.link.LiveLine
+import bringback.link.MacAddress
+import bringback.link.PhoneServer
+import java.io.IOException
+import java.net.InetAddress
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Keeps this phone and the Mac connected while they are paired, so either can send at any time. */
+class ConnectionService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val notifications by lazy { getSystemService(NotificationManager::class.java) }
+    private val awake by lazy {
+        getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bringback:receiving")
+            .apply { setReferenceCounted(false) }
+    }
+    private var server: PhoneServer? = null
+    private var isRunning = false
+
+    private val wifi = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            bringback.connection?.nudge()
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        notifications.createNotificationChannels(
+            listOf(
+                NotificationChannel(LINE, getString(R.string.channel_line), NotificationManager.IMPORTANCE_MIN),
+                NotificationChannel(ARRIVED, getString(R.string.channel_arrived), NotificationManager.IMPORTANCE_HIGH)
+            )
+        )
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            // A phone hotspot or a Wi-Fi without internet is good enough for the two of us.
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        getSystemService(ConnectivityManager::class.java).registerNetworkCallback(request, wifi)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val status = status(bringback.connection?.state?.value)
+        ServiceCompat.startForeground(this, STATUS, status, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        if (isRunning) {
+            bringback.connection?.nudge()
+        } else {
+            isRunning = true
+            scope.launch { connect() }
+        }
+        return START_STICKY
+    }
+
+    private suspend fun connect() {
+        val (identity, mac) = try {
+            withContext(Dispatchers.IO) { KeystoreIdentity.load() to bringback.pairedMac.load() }
+        } catch (error: IOException) {
+            Log.e(TAG, "Could not read the paired Mac", error)
+            null to null
+        }
+        if (identity == null || mac == null) return stopSelf()
+        val line = LiveLine(identity, mac.key)
+        val port = try {
+            withContext(Dispatchers.IO) {
+                val receiver = FileReceiver(
+                    noBackupFilesDir.resolve("arriving"),
+                    DownloadsShelf(this@ConnectionService),
+                    { text, error -> Log.w(TAG, text, error) },
+                    ::take
+                )
+                PhoneServer(identity, mac.key, receiver, ::macIsAt).also { server = it }.start()
+            }
+        } catch (error: IOException) {
+            // Sending to the Mac still works without it.
+            Log.e(TAG, "Could not start to receive", error)
+            return stopSelf()
+        }
+        val finder = MacFinder(this)
+        val connection = StayConnected(
+            object : Line {
+                override suspend fun find(isThorough: Boolean): MacAddress? {
+                    val host = withContext(Dispatchers.IO) { bringback.pairedMac.load()?.host } ?: mac.host
+                    return finder.find(mac.key, host, isThorough)
+                }
+
+                override suspend fun hold(address: MacAddress, opened: () -> Unit) = line.hold(address, port) {
+                    bringback.pairedMac.moved(mac.key, address.host)
+                    opened()
+                }
+            }
+        )
+        bringback.connection = connection
+        bringback.line = line
+        scope.launch {
+            connection.state.collect { notifications.notify(STATUS, status(it)) }
+        }
+        connection.run()
+    }
+
+    /** The Mac has called us. If it did so from a new address, that is where to find it from now on. */
+    private fun macIsAt(address: InetAddress) {
+        val connection = bringback.connection ?: return
+        if (connection.address != null) return
+        val host = address.hostAddress ?: return
+        bringback.pairedMac.load()?.let { bringback.pairedMac.moved(it.key, host) }
+        connection.nudge()
+    }
+
+    private fun take(arrival: Arrival) {
+        when (arrival) {
+            is Arrival.Coming -> awake.acquire(LONGEST_SILENCE)
+            is Arrival.Saved -> {
+                if (awake.isHeld) awake.release()
+                tell(arrival)
+            }
+            is Arrival.Stopped -> if (awake.isHeld) awake.release()
+        }
+        bringback.arrivals.take(arrival)
+    }
+
+    private fun status(state: StayConnected.State?): Notification {
+        val text = when (state) {
+            is StayConnected.State.Here -> R.string.line_here
+            StayConnected.State.Away -> R.string.line_away
+            StayConnected.State.Looking, null -> R.string.line_looking
+        }
+        val open = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, LINE)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(text))
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
+            .build()
+    }
+
+    /** One notification for each file, with its picture, and a tap opens it. */
+    private fun tell(file: Arrival.Saved) {
+        // Whoever looks at the app sees it there.
+        if (bringback.watchers > 0) return
+        val arrived = Arrived(file.id, file.name, 1f, file.mimeType, file.place.toUri())
+        val picture = picture(arrived)
+        val open = PendingIntent.getActivity(
+            this,
+            file.id.hashCode(),
+            arrived.viewing(),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, ARRIVED)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(file.name)
+            .setContentText(getString(R.string.arrived_text))
+            .setLargeIcon(picture)
+            .setStyle(
+                picture?.let {
+                    NotificationCompat.BigPictureStyle().bigPicture(it).bigLargeIcon(null as Bitmap?)
+                }
+            )
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        notifications.notify(file.id, NEW_FILE, notification)
+    }
+
+    private fun picture(file: Arrived): Bitmap? = try {
+        file.uri?.let { contentResolver.loadThumbnail(it, Size(PICTURE, PICTURE), null) }
+    } catch (_: IOException) {
+        null
+    }
+
+    override fun onDestroy() {
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(wifi)
+        scope.cancel()
+        bringback.connection = null
+        bringback.line = null
+        // Closing sockets counts as using the network, which Android does not allow on this thread.
+        server?.let { Thread(it::close).start() }
+        if (awake.isHeld) awake.release()
+        super.onDestroy()
+    }
+
+    /** After the phone was restarted, or this app was updated. */
+    class Starter : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) start(context)
+        }
+    }
+
+    companion object {
+        private const val TAG = "Connection"
+        private const val LINE = "line"
+        private const val ARRIVED = "arrived"
+        private const val STATUS = 3
+        private const val NEW_FILE = 4
+        private const val PICTURE = 640
+
+        /** The phone may sleep again if nothing at all arrived for this long. */
+        private const val LONGEST_SILENCE = 2 * 60 * 1000L
+
+        /** Starts it, or has it look for the Mac at once. Without a paired Mac, it ends by itself. */
+        fun start(context: Context) {
+            try {
+                ContextCompat.startForegroundService(context, Intent(context, ConnectionService::class.java))
+            } catch (error: ForegroundServiceStartNotAllowedException) {
+                // Android sometimes says no while the app is in the background. Opening the app starts it.
+                Log.w(TAG, "Not allowed to connect right now", error)
+            }
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, ConnectionService::class.java))
+        }
+    }
+}
+
+/** Opens the file in whichever app the person uses for it. */
+fun Arrived.viewing(): Intent = Intent(Intent.ACTION_VIEW)
+    .setDataAndType(uri, mimeType)
+    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

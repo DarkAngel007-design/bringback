@@ -1,5 +1,7 @@
 package bringback.app
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,12 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,17 +33,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private enum class Showing { HOME, SENDING, MY_MAC }
 
 /** The screens of a paired phone: pick something to send, see how it is going, or part ways. */
 @Composable
-fun Home(files: List<Sending>, actions: PairingActions) {
+fun Home(transfers: Transfers, actions: PairingActions) {
     val app = LocalContext.current.bringback
+    val files = transfers.sent
     var isMyMacOpen by rememberSaveable { mutableStateOf(false) }
     Watching()
     val showing = when {
@@ -51,13 +59,13 @@ fun Home(files: List<Sending>, actions: PairingActions) {
         when (it) {
             Showing.SENDING -> SendingPage(files) { app.seen = files.looks() }
             Showing.MY_MAC -> MyMac({ isMyMacOpen = false }, actions.unpair)
-            Showing.HOME -> Start(files, actions, { isMyMacOpen = true }, { app.seen = emptySet() })
+            Showing.HOME -> Start(transfers, actions, { isMyMacOpen = true }, { app.seen = emptySet() })
         }
     }
 }
 
 @Composable
-private fun Start(files: List<Sending>, actions: PairingActions, openMac: () -> Unit, openFiles: () -> Unit) {
+private fun Start(transfers: Transfers, actions: PairingActions, openMac: () -> Unit, openFiles: () -> Unit) {
     Stage(
         above = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -72,7 +80,8 @@ private fun Start(files: List<Sending>, actions: PairingActions, openMac: () -> 
         below = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Ways(actions)
-                if (files.isNotEmpty()) Last(files, openFiles)
+                transfers.arrived.firstOrNull()?.let { FromMac(it, transfers.arrived.size, actions.open) }
+                if (transfers.sent.isNotEmpty()) Last(transfers.sent, openFiles)
             }
         },
         hasFloaters = true
@@ -83,18 +92,62 @@ private fun Start(files: List<Sending>, actions: PairingActions, openMac: () -> 
     }
 }
 
-/** Says that all is well, and leads to the Mac. */
+/** Says whether the Mac is there right now, and leads to it. */
 @Composable
 private fun PairedChip(open: () -> Unit) {
+    val connection = LocalContext.current.bringback.connection
+    val state = connection?.state?.collectAsStateWithLifecycle()?.value ?: StayConnected.State.Looking
+    val (text, color) = when (state) {
+        is StayConnected.State.Here -> R.string.line_here to Color(0xFF19C964)
+        StayConnected.State.Looking -> R.string.line_looking to Color(0xFFFFC043)
+        StayConnected.State.Away -> R.string.line_away to MaterialTheme.colorScheme.outline
+    }
+    val dot by animateColorAsState(color, label = "dot")
     Panel(Modifier.popIn(), CircleShape, open) {
         Row(
-            Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = 10.dp),
+            Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = 10.dp).animateContentSize(),
             Arrangement.spacedBy(8.dp),
             Alignment.CenterVertically
         ) {
-            Canvas(Modifier.size(10.dp)) { drawCircle(Color(0xFF19C964)) }
-            Text(stringResource(R.string.paired_title), style = MaterialTheme.typography.labelLarge)
+            Canvas(Modifier.size(10.dp)) { drawCircle(dot) }
+            Text(
+                stringResource(text),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.labelLarge
+            )
             Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(18.dp))
+        }
+    }
+}
+
+/** The latest file from the Mac. A tap opens it. */
+@Composable
+private fun FromMac(file: Arrived, count: Int, open: (Arrived) -> Unit) {
+    val shape = MaterialTheme.shapes.large
+    val hasArrived = file.uri != null
+    Panel(Modifier.popIn(6).fillMaxWidth().clip(shape), shape, if (hasArrived) ({ open(file) }) else null) {
+        Row(Modifier.padding(12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Box(Modifier.size(60.dp).clip(RoundedCornerShape(17.dp))) {
+                FilePicture(file.name, file.uri, Modifier.fillMaxSize())
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    file.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis
+                )
+                Text(
+                    when {
+                        !hasArrived -> stringResource(R.string.arriving_text, (file.progress * 100).toInt())
+                        count > 1 -> pluralStringResource(R.plurals.arrived_more, count - 1, count - 1)
+                        else -> stringResource(R.string.arrived_text)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (!hasArrived) WaveRing({ file.progress }, Modifier.size(34.dp))
         }
     }
 }
