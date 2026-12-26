@@ -61,6 +61,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 044 | How the phone sends files | Proposed | Chunk 2 |
 | 045 | The Mac check runs once, when a pull request is ready | Proposed | Chunk 2 |
 | 046 | The phone asks the Mac's last address first | Proposed | Chunk 2 |
+| 047 | How the phone app looks | Accepted | Chunk 2 |
 
 ---
 
@@ -682,8 +683,6 @@ The phone asks the Mac's last address, and then looks for its announcement on th
 - Only files that another app hands over properly are accepted. A plain path could point into our own private folder, and the phone would then send it for the other app
 - Text or a link becomes a small text file
 
-The app has fixed colours of its own, night blue and amber, instead of the ones that Android takes from the person's wallpaper. It looks the same everywhere, and like the icon.
-
 **Other options:** Android's own scheduler for transfers, which may wait for a better moment while the person looks at the screen, and does not exist before Android 14. Copy every file first, which would make waiting files safe but needs the space twice.
 
 **Checked:** On a virtual phone with Android 17: three files from the Files app at once, 400 MB with the screen off and the connection cut in the middle, a missing Mac, an unpaired phone, and another app that tries to have our own file sent.
@@ -713,6 +712,21 @@ The app has fixed colours of its own, night blue and amber, instead of the ones 
 **Other options:** A fixed port for the Mac, which may be taken by another program. Tell the phone the port while pairing, which needs a new version of the protocol. Ask every address in the network one by one, which looks like an attack on a university network.
 
 **Cost:** If the Wi-Fi drops the question to everyone and the Mac also gets a new address, the phone cannot find it until the two pair again. Staying connected, which is the next piece, has to solve that.
+
+## 047: How the phone app looks
+**Status:** Accepted. The owner compared four looks, asked for a mix of two, and chose the colours "Berry" out of five
+
+**What:** Violet and pink light on black, one big wavy button, and three smaller ones: Photos, Files and Copied. It is made for the dark first, and has a light version. The colours are the app's own, not the ones that Android takes from the wallpaper. What is being sent sits in the wavy shape, with a line around it that shows how far it is.
+
+**Why:** The first look, night blue and amber, was too boring. The owner uses the dark mode for everything and expects the same from most of Gen Z.
+
+**Also decided here:**
+- Copied sends what was copied, only when it is tapped (014). Android shows a note that the app has read it
+- Android's photo picker keeps the name of a photo to itself, so the file is named by its date
+- Two free fonts are in the app, Unbounded and Outfit, both under the SIL Open Font License. Their licenses are in `assets/licenses`
+- The light moves for about a minute after a screen opens and then rests, because moving pictures use up the battery
+
+**Cost:** The fonts make the app a little under 1 MB larger. The big button and Files open the same list for now.
 
 ---
 

@@ -49,11 +49,18 @@ fun List<Sending>.progress(): Float {
     val done = sumOf { file ->
         when (val state = file.state) {
             is Sending.State.Moving -> state.sent.toDouble() / maxOf(1, state.total)
-            else -> if (file.isOver) 1.0 else 0.0
+            is Sending.State.Done -> 1.0
+            else -> 0.0
         }
     }
     return (done / size).toFloat()
 }
+
+/** What a person sees of these files. It changes when a file is new, and when one of them could not be sent. */
+fun List<Sending>.looks(): Set<Pair<Long, Boolean>> = map { it.id to (it.state is Sending.State.Failed) }.toSet()
+
+/** Whether there is something that the person has not put away yet. */
+fun List<Sending>.isNews(seen: Set<Pair<Long, Boolean>>): Boolean = !seen.containsAll(looks())
 
 /** What the queue needs from the rest of the app. A test can stand in for it. */
 interface Courier {

@@ -9,13 +9,11 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +31,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.IOException
@@ -76,27 +73,16 @@ private object Pictures {
     }
 }
 
+/** The one that stands for all of them: the last with a picture, if there is one. */
+fun List<Sending>.cover(): Sending = lastOrNull { Pictures.known(it.uri) != null } ?: last()
+
 /** What is in the file, with a small mark that says how it is going. */
 @Composable
 fun Thumbnail(file: Sending, side: Dp, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val picture by produceState(Pictures.known(file.uri), file.uri) {
-        if (value == null) value = file.uri?.let { Pictures.load(context, it) }
-    }
+    val shape = RoundedCornerShape(side * 0.29f)
     Box(modifier.size(side)) {
-        Box(
-            Modifier.fillMaxSize()
-                .clip(RoundedCornerShape(side / 5))
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Crossfade(picture, label = "picture") { image ->
-                if (image == null) {
-                    Ending(file.name)
-                } else {
-                    Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                }
-            }
+        Box(Modifier.fillMaxSize().clip(shape), contentAlignment = Alignment.Center) {
+            FilePicture(file, Modifier.fillMaxSize())
             val state = file.state
             if (state is Sending.State.Moving) {
                 Box(
@@ -113,40 +99,52 @@ fun Thumbnail(file: Sending, side: Dp, modifier: Modifier = Modifier) {
                 }
             }
         }
-        Box(
-            Modifier.fillMaxSize().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(side / 5))
-        )
         val corner = Modifier.align(Alignment.BottomEnd).offset(5.dp, 5.dp).size(side * 0.36f)
         if (file.state is Sending.State.Done) Check(corner)
         if (file.state is Sending.State.Failed) Trouble(corner)
     }
 }
 
+/** What is in the file, or else what kind of file it is. */
+@Composable
+fun FilePicture(file: Sending, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val picture by produceState(Pictures.known(file.uri), file.uri) {
+        value = Pictures.known(file.uri) ?: file.uri?.let { Pictures.load(context, it) }
+    }
+    BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.primaryContainer)) {
+        val isLarge = maxWidth > 100.dp
+        Crossfade(picture, label = "picture") { image ->
+            if (image == null) {
+                Ending(file.name, isLarge)
+            } else {
+                Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+    }
+}
+
 /** Such as PDF or ZIP, for files without a picture. */
 @Composable
-private fun Ending(name: String) {
+private fun Ending(name: String, isLarge: Boolean) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(
             name.substringAfterLast('.', "").uppercase().take(4).ifEmpty { "•" },
             color = MaterialTheme.colorScheme.onPrimaryContainer,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
+            style = if (isLarge) MaterialTheme.typography.displaySmall else MaterialTheme.typography.labelLarge,
             maxLines = 1
         )
     }
 }
 
-/** A white tick on green. [progress] draws it from its start to its end. */
+/** A tick on a small wave. [progress] draws it from its start to its end. */
 @Composable
 fun Check(modifier: Modifier = Modifier, progress: () -> Float = { 1f }) {
-    val fill = MaterialTheme.colorScheme.tertiary
     val ink = MaterialTheme.colorScheme.onTertiary
-    val edge = MaterialTheme.colorScheme.surfaceContainerLow
-    Canvas(modifier.background(edge, CircleShape).padding(2.dp)) {
-        drawCircle(fill)
-        val start = Offset(size.width * 0.29f, size.height * 0.52f)
-        val turn = Offset(size.width * 0.44f, size.height * 0.67f)
-        val end = Offset(size.width * 0.72f, size.height * 0.36f)
+    Canvas(modifier.background(MaterialTheme.colorScheme.tertiary, SmallWaves)) {
+        val start = Offset(size.width * 0.3f, size.height * 0.52f)
+        val turn = Offset(size.width * 0.44f, size.height * 0.66f)
+        val end = Offset(size.width * 0.71f, size.height * 0.37f)
         val thick = size.minDimension * 0.1f
         val shown = progress().coerceIn(0f, 1f)
         fun between(from: Offset, to: Offset, share: Float) = from + (to - from) * share
@@ -155,15 +153,14 @@ fun Check(modifier: Modifier = Modifier, progress: () -> Float = { 1f }) {
     }
 }
 
+/** An exclamation mark, for a file that was not sent. */
 @Composable
-private fun Trouble(modifier: Modifier) {
-    val fill = MaterialTheme.colorScheme.error
-    val edge = MaterialTheme.colorScheme.surfaceContainerLow
-    Canvas(modifier.background(edge, CircleShape).padding(2.dp)) {
-        drawCircle(fill)
-        val thick = size.width * 0.12f
+fun Trouble(modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.background
+    Canvas(modifier.background(MaterialTheme.colorScheme.error, SmallWaves)) {
+        val thick = size.width * 0.11f
         val center = size.width / 2
-        drawLine(edge, Offset(center, size.height * 0.27f), Offset(center, size.height * 0.55f), thick, StrokeCap.Round)
-        drawCircle(edge, thick * 0.62f, Offset(center, size.height * 0.74f))
+        drawLine(ink, Offset(center, size.height * 0.29f), Offset(center, size.height * 0.54f), thick, StrokeCap.Round)
+        drawCircle(ink, thick * 0.6f, Offset(center, size.height * 0.71f))
     }
 }

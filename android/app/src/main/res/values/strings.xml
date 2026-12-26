@@ -19,13 +19,11 @@
 
     <string name="connecting">Looking for your Mac…</string>
 
-    <string name="compare_title">Does your Mac show the same number?</string>
+    <string name="compare_title">Same number on your Mac?</string>
     <string name="compare_yes">If it does, click They Match on your Mac.</string>
     <string name="compare_no">If it does not, click Cancel there. Another device may be trying to connect.</string>
-    <string name="compare_waiting">Waiting for your Mac…</string>
 
     <string name="paired_title">Paired with your Mac</string>
-    <string name="paired_text">Files land in Downloads on your Mac, in the folder %1$s.</string>
     <string name="unpair">Unpair</string>
     <string name="unpair_title">Unpair your Mac?</string>
     <string name="unpair_text">To connect again, you scan a new code. Remove this phone on your Mac too.</string>
@@ -44,24 +42,34 @@
     <string name="not_saved_title">Your Mac could not be saved</string>
     <string name="not_saved_text">Restart your phone and check that it has free space. Then pair again.</string>
 
-    <string name="send_files">Choose Files</string>
+    <string name="home_title">Send it\nto your\nMac.</string>
+    <string name="send_something">Send something</string>
+    <string name="photos">Photos</string>
+    <string name="files">Files</string>
+    <string name="copied">Copied</string>
+    <string name="nothing_copied">Nothing is copied yet. Copy some text or a picture first.</string>
+    <plurals name="many_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <string name="where_text">In Downloads on your Mac, in the folder %1$s.</string>
     <string name="more">More</string>
     <string name="hint_title">Faster from any app</string>
     <string name="hint_text">Open a photo or a file, tap Share and pick %1$s.</string>
-    <string name="and_more">+ %1$d</string>
     <plurals name="sent_of">
         <item quantity="one">%1$d of %2$d file</item>
         <item quantity="other">%1$d of %2$d files</item>
     </plurals>
-    <string name="sending_title">Sending to your Mac</string>
-    <string name="sent_title">On your Mac</string>
+    <string name="sending_title">On its way</string>
+    <string name="sent_title">It’s there!</string>
+    <string name="none_sent_title">It was not sent</string>
     <string name="not_sent_title">Not everything was sent</string>
     <string name="state_waiting">Waiting</string>
     <string name="state_reading">Getting ready</string>
     <string name="state_looking">Looking for your Mac…</string>
     <string name="state_sending">%1$s of %2$s</string>
-    <string name="state_done">Sent</string>
-    <string name="problem_unreachable">Your Mac did not answer. Check that it is awake, on the same Wi-Fi and that %1$s is open there. Then share the file again.</string>
+    <string name="state_done">On your Mac</string>
+    <string name="problem_unreachable">Your Mac did not answer. Check that it is awake, on the same Wi-Fi and that %1$s is open there. Then send it again.</string>
     <string name="problem_unreadable">The other app did not let %1$s read this file. Save it on your phone first, then share it from there.</string>
     <string name="problem_changed">The file changed while it was being sent. Share it again.</string>
     <string name="problem_refused">%1$s %2$s</string>

@@ -25,6 +25,7 @@ import bringback.link.TransferException
 fun sendingTitle(files: List<Sending>): String = stringResource(
     when {
         files.any { !it.isOver } || files.isEmpty() -> R.string.sending_title
+        files.all { it.state is State.Failed } -> R.string.none_sent_title
         files.any { it.state is State.Failed } -> R.string.not_sent_title
         else -> R.string.sent_title
     }

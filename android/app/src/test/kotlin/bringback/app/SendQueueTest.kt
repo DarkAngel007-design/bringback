@@ -8,6 +8,7 @@ import bringback.link.TransferException
 import java.io.ByteArrayInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -120,5 +121,29 @@ class SendQueueTest {
         queue.add(listOf(Memory("c", 7)))
         queue.until { list -> list.isNotEmpty() && list.all { it.isOver } }
         assertEquals(listOf(7L), world.arrived)
+    }
+
+    @Test
+    fun `put away files come back only when something new happens to them`() {
+        fun file(id: Long, state: State) = Sending(id, "file $id", state)
+        val moving = listOf(file(1, State.Done), file(2, State.Moving(1, 9)))
+        assertTrue(moving.isNews(emptySet()))
+        val seen = moving.looks()
+        assertFalse(moving.isNews(seen))
+        // It went on and arrived, as expected.
+        assertFalse(listOf(file(1, State.Done), file(2, State.Done)).isNews(seen))
+        // It failed, or another file came. The person should know.
+        assertTrue(listOf(file(1, State.Done), file(2, State.Failed(TransferException.Unreachable()))).isNews(seen))
+        assertTrue((moving + file(3, State.Waiting)).isNews(seen))
+        assertFalse(emptyList<Sending>().isNews(seen))
+    }
+
+    @Test
+    fun `a file that was not sent does not count as progress`() {
+        val failed = State.Failed(TransferException.Unreachable())
+        val files = listOf(State.Done, failed, State.Moving(1, 2), State.Waiting)
+            .mapIndexed { index, state -> Sending(index.toLong(), "file", state) }
+        assertEquals(0.375f, files.progress())
+        assertEquals(0f, emptyList<Sending>().progress())
     }
 }

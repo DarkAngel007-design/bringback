@@ -9,19 +9,22 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -71,23 +74,41 @@ class ShareActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun Sheet(content: Content) {
-        ModalBottomSheet(::finish, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
+        ModalBottomSheet(
+            ::finish,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            dragHandle = null
+        ) {
+            Box {
+                Glow(Modifier.matchParentSize(), down = 0.26f)
+                Page(content)
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun Page(content: Content) {
+        // With large letters or on its side, the sheet can be taller than the phone.
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            BottomSheetDefaults.DragHandle()
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
                 val app = stringResource(R.string.app_name)
                 when (content) {
                     Content.SENDING -> Progress()
                     Content.NOT_PAIRED -> {
                         Title(stringResource(R.string.not_paired_title))
                         Text(stringResource(R.string.not_paired_text, app))
-                        Button(::openApp, Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_app, app)) }
+                        BigButton(stringResource(R.string.open_app, app), ::openApp)
                     }
                     Content.NOTHING -> {
                         Title(stringResource(R.string.nothing_shared_title))
                         Text(stringResource(R.string.nothing_shared_text))
-                        Button(::finish, Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
+                        BigButton(stringResource(R.string.done), ::finish)
                     }
                 }
             }
@@ -97,13 +118,12 @@ class ShareActivity : ComponentActivity() {
     @Composable
     private fun Progress() {
         val files by bringback.queue.files.collectAsStateWithLifecycle()
-        val isOver = files.isNotEmpty() && files.all { it.isOver }
-        val isAllSent = isOver && files.all { it.state is Sending.State.Done }
+        val isAllSent = files.isAllSent
         Watching()
-        SendingSummary(files, isAllSent)
-        TextButton(::finish, Modifier.fillMaxWidth()) {
-            Text(stringResource(if (isOver) R.string.done else R.string.hide))
+        Box(Modifier.fillMaxWidth(), Alignment.Center) {
+            WavePicture(files, 200.dp, Modifier.padding(vertical = 12.dp))
         }
+        Details(files, ::finish)
         val feel = LocalHapticFeedback.current
         LaunchedEffect(isAllSent) {
             if (isAllSent) {
@@ -113,6 +133,12 @@ class ShareActivity : ComponentActivity() {
                 finish()
             }
         }
+    }
+
+    /** The person has seen these files here, so the app does not show them in large again. */
+    override fun finish() {
+        bringback.seen = bringback.queue.files.value.looks()
+        super.finish()
     }
 
     @Composable

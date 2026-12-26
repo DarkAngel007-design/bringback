@@ -13,6 +13,9 @@ Kotlin and Jetpack Compose, for Android 12 and later. See decision 043.
 | `app/.../PairingModel.kt` | Decides which screen is shown. The screens only draw it |
 | `app/.../KeystoreIdentity.kt` | This phone's key, which nobody can read |
 | `app/.../CodeScanner.kt` | The camera |
+| `app/.../BringbackTheme.kt` | The colours and letters, for dark and light |
+| `app/.../Glow.kt`, `Wave.kt` | The light behind every screen, and the wavy shape |
+| `app/.../Home.kt`, `SendingPage.kt` | The two screens you see every day |
 
 ## Run the tests
 

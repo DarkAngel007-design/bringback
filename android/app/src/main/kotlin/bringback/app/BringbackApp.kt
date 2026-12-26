@@ -5,6 +5,9 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import bringback.link.FileSender
 import bringback.link.FileSource
@@ -22,6 +25,9 @@ class BringbackApp : Application() {
 
     /** How many screens show the files right now. Without any, a problem needs a notification. */
     var watchers = 0
+
+    /** What the person has put away with Hide or Done. The home screen shows the rest in large. */
+    var seen by mutableStateOf(emptySet<Pair<Long, Boolean>>())
 
     /**
      * Hands files to the service that sends them. The permission to read them goes along, and lasts
