@@ -13,3 +13,4 @@ Versions follow [semantic versioning](https://semver.org).
 - `scripts/fake_phone.py`, a pretend phone that tests the link in both directions
 - Pairing in `mac/Core`: a QR code with a one-time secret, a six-digit code to compare on both screens, and the key and paired phone saved in the Keychain
 - The Mac app: a menu bar icon with a panel to pair, replace and unpair a phone
+- The plan format in `agent/planner/plan.py`: what a plan can contain, with PDF, Word, CSV, Excel and converted images as results, and `check_plan`, which refuses plans that make no sense
