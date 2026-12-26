@@ -49,7 +49,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 032 | Send any type of file, of any size | Accepted | Chunk 1 |
 | 033 | How a file is offered, resumed and checked | Accepted | Chunk 1 |
 | 034 | How the Mac finds the phone | Accepted | Chunk 1 |
-| 035 | How the phone finds the Mac, and where its files go | Proposed | Chunk 1 |
+| 035 | How the phone finds the Mac, and where its files go | Accepted | Chunk 1 |
 
 ---
 
@@ -496,7 +496,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Revisit if:** Bonjour is unreliable on a real phone in chunk 2. The `id` could also change from day to day, so nobody can follow a phone.
 
 ## 035: How the phone finds the Mac, and where its files go
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** While a phone is paired, the Mac listens for it and announces itself in the same way as the phone does in 034, as `mac-` and the first 6 digits of its key. Files from the phone are saved in `Downloads/Bringback`. Removing the phone stops both, and hangs up on it at once.
 
