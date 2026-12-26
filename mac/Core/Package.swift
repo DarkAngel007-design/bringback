@@ -1,0 +1,33 @@
+// swift-tools-version:6.0
+import PackageDescription
+
+let package = Package(
+    name: "Core",
+    platforms: [.macOS(.v14)],
+    products: [.library(name: "Core", targets: ["Core"])],
+    dependencies: [
+        .package(url: "https://github.com/apple/swift-nio.git", from: "2.106.1"),
+        .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.39.1"),
+        .package(url: "https://github.com/apple/swift-certificates.git", from: "1.23.1"),
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "5.4.0"),
+        .package(url: "https://github.com/apple/swift-asn1.git", from: "1.8.1")
+    ],
+    targets: [
+        .target(
+            name: "Core",
+            dependencies: [
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOPosix", package: "swift-nio"),
+                .product(name: "NIOHTTP1", package: "swift-nio"),
+                .product(name: "NIOTLS", package: "swift-nio"),
+                .product(name: "NIOSSL", package: "swift-nio-ssl"),
+                .product(name: "X509", package: "swift-certificates"),
+                .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "SwiftASN1", package: "swift-asn1")
+            ]
+        ),
+        // A development tool that lets the Python fake phone talk to Core. It is not shipped.
+        .executableTarget(name: "link-check", dependencies: ["Core"]),
+        .testTarget(name: "CoreTests", dependencies: ["Core"])
+    ]
+)

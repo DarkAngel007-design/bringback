@@ -43,6 +43,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 026 | One phone per Mac in version 1 | Accepted | Chunk 1 |
 | 027 | The user chooses local or cloud, with no default | Accepted | Chunk 1 |
 | 028 | Build with Qwen 3.5 9B first, add Claude Opus 5.6 later | Accepted | Chunk 1 |
+| 029 | What a saved key is, and which TLS we allow | Accepted | Chunk 1 |
 
 ---
 
@@ -379,12 +380,29 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 
 **Revisit if:** Qwen cannot reliably write valid plans or usable notes.
 
+## 029: What a saved key is, and which TLS we allow
+**Status:** Accepted, 2026-12-26
+
+**What:** Each device makes one P-256 key and a certificate signed by that same key. The other device saves the SHA-256 of the public key, not of the certificate. Only TLS 1.3 is allowed.
+
+**Why:**
+- Saving the key means a certificate can be renewed without pairing again
+- P-256 is the kind of key that both the Android Keystore and Apple's Secure Enclave can hold in hardware
+- We control both ends, so there is no old software to support. Android 12 and macOS 14 both have TLS 1.3
+
+**Checked:** Core and a pretend phone built on a different TLS library connect in both directions. Unknown keys, missing certificates, impostors, TLS 1.2 and removed phones are refused. Breaking each check on purpose made the tests fail. Android itself is untested until chunk 2.
+
+**Other options:** Save the certificate's hash, which is simpler but forces a new pairing on renewal. Ed25519 keys, which have weaker hardware support on phones.
+
+**Cost:** Changing any of this later means everyone pairs again.
+
 ---
 
 ## Still open
 
 | Question | Needed by |
 | --- | --- |
+| Whether the planner should see file names. In a first try with Qwen, a file name containing instructions changed the plan. Approval and the fixed tool list limit the harm, but 023 assumed names were harmless | Chunk 1 |
 | Whether `append_csv` writes a new file with the old and new rows. The safety rules forbid changing an original, so editing the user's spreadsheet in place is not allowed | Chunk 2 |
 
 ## Template

@@ -1,0 +1,7 @@
+excluded:
+  - Core/.build
+line_length:
+  warning: 120
+opt_in_rules:
+  - force_unwrapping
+  - implicitly_unwrapped_optional

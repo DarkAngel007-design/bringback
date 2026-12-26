@@ -152,7 +152,7 @@ The apps and the agent move side by side and meet in chunk 3.
 | 5. MCP | Core actions the server can call | MCP server | Claude or Cursor sends a file to the phone |
 | 6. Release | Signed Mac app, Homebrew, Android APK | README, demo video, write-up of results | Five strangers install it |
 
-**Current chunk: 0**
+**Current chunk: 1**
 
 ## Platform notes
 

@@ -25,6 +25,37 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check
       - run: uv run ruff format --check
-      - run: uv run pytest
+      - run: uv run pytest -m "not mac"
 
-  # The Swift job joins in chunk 1 and the Gradle job in chunk 2, with the first code they test.
+  swift-lint:
+    name: SwiftLint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: ghcr.io/realm/swiftlint:0.65.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swiftlint lint --strict
+        working-directory: mac
+
+  # Mac minutes cost ten times as much as Linux ones, so only what needs a Mac runs here.
+  mac:
+    name: Swift and secure link
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mac/Core/.build
+          key: core-${{ runner.os }}-${{ hashFiles('mac/Core/Package.resolved') }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: swift test
+        working-directory: mac/Core
+      - run: uv sync --locked
+      - run: uv run pytest -m mac
+
+  # The Gradle job joins in chunk 2, with the first code it tests.

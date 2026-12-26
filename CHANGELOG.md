@@ -9,3 +9,5 @@ Versions follow [semantic versioning](https://semver.org).
 - Protocol version 1: schemas and example messages for `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result` and `error`
 - A test that checks every example, run by CI on every pull request
 - Apache 2.0 license
+- The secure link in `mac/Core`: each device has a permanent key, and a connection opens only if both sides know the other's key
+- `scripts/fake_phone.py`, a pretend phone that tests the link in both directions
