@@ -15,6 +15,7 @@ Versions follow [semantic versioning](https://semver.org).
 - The Mac app: a menu bar icon with a panel to pair, replace and unpair a phone
 - File transfers in `mac/Core`, both ways: any type and any size, continuing after a lost connection, checked on arrival
 - Drop files on the notch to send them to the paired phone. If it is out of reach, they wait until it is back
+- Photos in, notes PDF out: `python -m agent.notes`. Qwen writes the notes, and nothing leaves the Mac
 - `ocr_image`, the agent's first tool: reads the text in photos on this Mac, in reading order
 - Files from the paired phone arrive in `Downloads/Bringback` and show at the notch
 - The six pairing digits also appear at the notch, because the menu bar panel closes when you click elsewhere
