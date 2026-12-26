@@ -62,6 +62,8 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 045 | The Mac check runs once, when a pull request is ready | Accepted | Chunk 2 |
 | 046 | The phone asks the Mac's last address first | Accepted | Chunk 2 |
 | 047 | How the phone app looks | Accepted | Chunk 2 |
+| 048 | How the two stay connected, and how the Mac's files reach the phone | Proposed | Chunk 2 |
+| 049 | Sliding a photo to the Mac | Proposed | Chunk 2 |
 
 ---
 
@@ -730,6 +732,39 @@ The phone asks the Mac's last address, and then looks for its announcement on th
 **The icon:** a boomerang in white pencil on black paper, on the phone and on the Mac. The owner did not want the colours of the app to be repeated on the outside, and chose it after seeing four rounds of drawings. `scripts/draw_icon.py` draws it in every size. The menu bar and Android's notifications use the same shape in plain lines.
 
 **Cost:** The fonts make the app a little under 1 MB larger. The big button and Files open the same list for now.
+
+## 048: How the two stay connected, and how the Mac's files reach the phone
+**Status:** Proposed. Adds to 007, 034 and 046
+
+**What:** While they are paired, the phone keeps one line open to the Mac (a WebSocket). On it, the phone says at which port it takes files. The Mac then uploads files to the phone, in the same way as the phone does to the Mac (033). They land in the phone's Downloads, in a folder of our own.
+
+If the line breaks, the phone looks for the Mac again: at once, and then less and less often, up to every five minutes. The Mac also calls the phone where it was last. So if the Mac got a new address, the phone learns it from that call.
+
+**Why:**
+- On the owner's Wi-Fi, a search over the whole network gets no answer (046). The Mac could not find the phone that way. The phone knows where the Mac was, so it makes the first step
+- Whoever sends still uploads to the other device, as decided in 007. The line only carries short messages, and later also those about jobs
+- Android lets a service of the type `connectedDevice` run all the time, if it shows a notification. Ours is silent
+
+**Our own small server on the phone:** It takes one request for each connection, only from the paired Mac, and reads nothing before TLS has checked the key. We wrote it ourselves, about 200 lines, because the well-known servers for Kotlin either do not support this kind of check or are far larger than the rest of the app. It has to be part of the review in 016.
+
+**Other options:** Let the phone fetch files over its own connection, which needs no server on the phone but goes against 007. A server library, as above. Google's push messages, which need an account and the internet.
+
+**Checked:** On a virtual phone with the real Mac code: photos and documents with the app open and closed, two files with the same name, 157 MB with the connection cut in the middle, a Mac that disappears, and unpairing.
+
+**Cost:** A silent notification is always there while the two are paired. How much battery it takes has not been measured yet. Some phones, Samsung's among them, stop apps in the background to save battery, and may need to be told not to.
+
+## 049: Sliding a photo to the Mac
+**Status:** Proposed
+
+**What:** After picking photos or files in the app, the person holds them and slides them up. On the Mac, they come out from under the notch and follow the finger. Letting go far enough up sends them, and otherwise they go back. A button sends them without sliding.
+
+**Why:** The owner saw this in Slightdrop, which does it from Android to Windows, and wanted it here. Our notch is a natural place for something to come out of.
+
+**How:** The phone sends a small picture once, and then where the finger is, up to 80 times a second, over the line from 048. The file itself is sent only after letting go, like any other. Without a line to the Mac, sliding still sends, and only the picture on the Mac is missing.
+
+**Other options:** Slide photos from any app, which needs the permission to draw over other apps. Show the latest photos right in the app, which needs access to all photos.
+
+**Cost:** One more step in the app, where picking used to send at once. The preview and the name can be seen on the Mac before the person lets go. Sharing from other apps works as before.
 
 ---
 

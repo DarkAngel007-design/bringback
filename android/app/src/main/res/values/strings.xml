@@ -62,6 +62,9 @@
     <string name="not_saved_text">Restart your phone and check that it has free space. Then pair again.</string>
 
     <string name="home_title">Send it\nto your\nMac.</string>
+    <string name="hold_title">Slide it up\nto your Mac</string>
+    <string name="hold_let_go">Let go!</string>
+    <string name="hold_send">Just send it</string>
     <string name="send_something">Send something</string>
     <string name="photos">Photos</string>
     <string name="files">Files</string>

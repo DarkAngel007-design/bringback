@@ -55,7 +55,7 @@ final class NotchController {
     }
 
     /// The screen with a notch if there is one, or else the main one.
-    private static var homeScreen: NSScreen? {
+    static var homeScreen: NSScreen? {
         NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main
     }
 

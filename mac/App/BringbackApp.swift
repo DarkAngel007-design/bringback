@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let network = NetworkAccess()
     let jobs: JobModel
     private var notch: NotchController?
+    private var slide: SlideWindow?
 
     private nonisolated static let logger = Logger(subsystem: AppInfo.name, category: "agent")
 
@@ -55,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let models = NotchModels(
             pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs
         )
+        slide = SlideWindow(presence: presence)
         notch = NotchController(models: models)
         followPhone()
         // The notch must know at once whether a phone is paired, before the panel is ever opened.

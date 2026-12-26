@@ -41,7 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private enum class Showing { HOME, SENDING, MY_MAC }
+private enum class Showing { HOME, HOLDING, SENDING, MY_MAC }
 
 /** The screens of a paired phone: pick something to send, see how it is going, or part ways. */
 @Composable
@@ -51,12 +51,23 @@ fun Home(transfers: Transfers, actions: PairingActions) {
     var isMyMacOpen by rememberSaveable { mutableStateOf(false) }
     Watching()
     val showing = when {
+        app.picked.isNotEmpty() -> Showing.HOLDING
         files.isNews(app.seen) -> Showing.SENDING
         isMyMacOpen -> Showing.MY_MAC
         else -> Showing.HOME
     }
     Swap(showing, "home") {
         when (it) {
+            Showing.HOLDING -> if (app.picked.isNotEmpty()) {
+                HoldPage(
+                    app.picked,
+                    send = {
+                        app.send(app.picked)
+                        app.picked = emptyList()
+                    },
+                    cancel = { app.picked = emptyList() }
+                )
+            }
             Showing.SENDING -> SendingPage(files) { app.seen = files.looks() }
             Showing.MY_MAC -> MyMac({ isMyMacOpen = false }, actions.unpair)
             Showing.HOME -> Start(transfers, actions, { isMyMacOpen = true }, { app.seen = emptySet() })

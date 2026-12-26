@@ -35,6 +35,9 @@ class BringbackApp : Application() {
     @Volatile
     var line: LiveLine? = null
 
+    /** What the person has picked in the app and not sent yet. */
+    var picked by mutableStateOf(emptyList<Uri>())
+
     /** What the person has put away with Hide or Done. The home screen shows the rest in large. */
     var seen by mutableStateOf(emptySet<Pair<Long, Boolean>>())
 

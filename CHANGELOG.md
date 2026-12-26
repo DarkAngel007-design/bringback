@@ -9,6 +9,10 @@ Versions follow [semantic versioning](https://semver.org).
 - When a file arrives, the Mac shows a preview at the notch, with Ask the Agent, Open and Show in Finder
 - The phone app has a look of its own, made for the dark first: violet and pink light, a big wavy button, previews of the files, and a clear sign when everything has arrived. It also works with the phone on its side
 - Send photos, files, or what you copied, straight from the phone app
+- The Mac sends files to the phone too. They land in Downloads, with a notification, and continue after a lost connection
+- The phone and the Mac stay connected, and both show whether the other one is there
+- Slide a photo up on the phone, and it comes out of the notch on the Mac
+- Protocol: `phone.ready`, `drag.start`, `drag.move` and `drag.end`
 - An icon for both apps: a boomerang, drawn in pencil. It is also in the Mac's menu bar
 - The phone app moves: small things to poke float around the button, pairing ends with a little celebration, and to unpair you pull the phone and the Mac apart
 - Share any file from the phone to the Mac: one or many, of any type and size, continuing after a lost connection. It also works on Wi-Fi networks where devices cannot search for each other

@@ -23,7 +23,7 @@ import Testing
     }
 
     @Test func followsAFingerUntilItLetsGo() async throws {
-        let model = model()
+        let model = model(linger: .milliseconds(200))
         let line = live.opened {}
         let say = { [live] (message: LiveMessage) in _ = live.received(message, on: line, from: "127.0.0.1") }
         say(.ready(port: 1))
@@ -39,8 +39,7 @@ import Testing
         say(.dragStarted(drag))
         say(.dragEnded(id: "drag_1", dropped: true))
         try await wait { model.slide?.isDropped == true }
-        model.fileArrived()
-        #expect(model.slide == nil)
+        try await wait { model.slide == nil }
     }
 
     @Test func nothingStaysWhenThePhoneLeaves() async throws {

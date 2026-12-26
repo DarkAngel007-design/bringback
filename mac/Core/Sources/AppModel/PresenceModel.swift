@@ -27,12 +27,12 @@ public final class PresenceModel {
     private var ending: Task<Void, Never>?
 
     /// `pauses` are the waits before each call to a phone that is gone. The last one repeats.
-    /// `linger` is how long a dropped thing stays, until the file itself shows up.
+    /// `linger` is how long a dropped thing stays, so it can be seen going into the notch.
     public init(
         live: LivePhone,
         pair: @escaping @MainActor () -> (mac: DeviceIdentity, phone: PairedPhone)?,
         pauses: [Duration] = [.seconds(5), .seconds(15), .seconds(30), .seconds(60)],
-        linger: Duration = .seconds(4)
+        linger: Duration = .seconds(1)
     ) {
         self.live = live
         self.pair = pair
@@ -91,13 +91,6 @@ public final class PresenceModel {
                 if !Task.isCancelled { slide = nil }
             }
         }
-    }
-
-    /// The file itself has arrived, so its picture is not needed any more.
-    public func fileArrived() {
-        guard slide?.isDropped == true else { return }
-        ending?.cancel()
-        slide = nil
     }
 
     /// Calls the phone where it was last. If this Mac has a new address, the phone does not know

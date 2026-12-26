@@ -43,12 +43,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) bringback.send(uris)
+        if (uris.isNotEmpty()) bringback.picked = uris
     }
 
     private val photoPicker =
         registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
-            if (uris.isNotEmpty()) bringback.send(uris)
+            if (uris.isNotEmpty()) bringback.picked = uris
         }
 
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {

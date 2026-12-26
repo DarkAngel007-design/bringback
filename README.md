@@ -4,7 +4,7 @@ You send it, it brings back the result.
 
 Bringback makes a Mac and an Android phone act as one device, with an agent on the Mac that does work on whatever you send. Share three whiteboard photos from the phone, type "make notes", approve the plan, and get a clean PDF back on the phone.
 
-**Status:** early. There is no app to install yet. So far there is the message protocol that all three parts will share, and a Mac app that can pair with a phone and exchange files with it. The phone app does not exist yet, so a script stands in for it.
+**Status:** early. There is nothing to download yet, but both apps can be built from here. They pair, stay connected, and send files both ways. The agent already makes notes and copies pages from photos dropped on the Mac. Starting it from the phone comes next.
 
 ## Try what exists
 
@@ -41,6 +41,8 @@ It pairs with the Mac and sends files to it. You need [Android Studio](https://d
 3. Open the folder `android` in Android Studio and press **Run**
 4. On the Mac, click **Show QR Code**. On the phone, tap **Scan the Code**
 5. In any app on the phone, tap **Share** and choose **Bringback**. The file arrives in `Downloads/Bringback` on the Mac
+6. In Bringback on the phone, tap **Photos**, pick one, and slide it up. It comes out of the notch on the Mac
+7. On the Mac, drag a file to the notch. It arrives in `Downloads/Bringback` on the phone
 
 ### Turn photos into notes
 
