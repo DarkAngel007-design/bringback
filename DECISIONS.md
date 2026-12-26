@@ -44,7 +44,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 027 | The user chooses local or cloud, with no default | Accepted | Chunk 1 |
 | 028 | Build with Qwen 3.5 9B first, add Claude Opus 5.6 later | Accepted | Chunk 1 |
 | 029 | What a saved key is, and which TLS we allow | Accepted | Chunk 1 |
-| 030 | Pair on a separate, temporary port | Proposed | Chunk 1 |
+| 030 | Pair on a separate, temporary port | Accepted | Chunk 1 |
 
 ---
 
@@ -398,7 +398,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** Changing any of this later means everyone pairs again.
 
 ## 030: Pair on a separate, temporary port
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** Pairing listens on its own port, which exists only during the attempt. The phone sends the secret there with `POST /v1/pair`, then waits for the person's answer with `GET /v1/pair`. Both devices work out the six-digit code themselves, and it is never sent. The QR code lasts two minutes, and the person then has two minutes to answer.
 
