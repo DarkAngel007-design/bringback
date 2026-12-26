@@ -68,6 +68,7 @@ class Reply:
     status: int
     body: bytes
     session: ssl.SSLSession | None
+    certificate: bytes
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,7 @@ class Attempt:
     host: str
     port: int
     mac_key: str
+    mac_certificate: bytes
 
 
 @dataclass(frozen=True)
@@ -121,9 +123,10 @@ class FakePhone:
         qr = json.loads(qr_text)
         body = json.dumps({"v": 1, "secret": qr["secret"], "name": name}).encode()
         host = qr["hosts"][0]
-        self._check(self.request(qr["port"], qr["key"], "POST", "/v1/pair", body, host=host))
+        reply = self.request(qr["port"], qr["key"], "POST", "/v1/pair", body, host=host)
+        self._check(reply)
         code = pairing_code(qr["key"], self.fingerprint, qr["secret"])
-        return Attempt(code, host, qr["port"], qr["key"])
+        return Attempt(code, host, qr["port"], qr["key"], reply.certificate)
 
     def finish_pairing(self, attempt: Attempt, patience: float = TIMEOUT_SECONDS) -> None:
         """Wait for the answer. A real phone saves the Mac's key only when this returns."""
@@ -187,7 +190,7 @@ class FakePhone:
             if not answer:
                 raise ConnectionResetError("the Mac closed the connection without answering")
             head, _, content = answer.partition(b"\r\n\r\n")
-            return Reply(int(head.split()[1]), content, link.session)
+            return Reply(int(head.split()[1]), content, link.session, certificate)
 
     def offer(self, port: int, expecting: str, file: "Outgoing") -> dict[str, Any]:
         """Tell the Mac about a file. The answer says where to start."""
@@ -242,10 +245,12 @@ class FakePhone:
         self,
         trusted_certificate_der: bytes,
         respond: "Callable[[ssl.SSLSocket], None] | None" = None,
+        address: str = "127.0.0.1",
     ) -> Iterator[tuple[int, list[bytes]]]:
         """Run the phone's own server. Yields its port and the requests it has received.
 
-        `respond` takes over each connection, for tests that need more than a hello.
+        `respond` takes over each connection, for tests that need more than a hello. `address` is
+        where to listen, and an empty one means everywhere.
         """
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = ssl.TLSVersion.TLSv1_3
@@ -275,13 +280,24 @@ class FakePhone:
                 except OSError:
                     raw.close()  # a refused device, which is what some tests want
 
-        with socket.create_server(("127.0.0.1", 0)) as listener:
+        with socket.create_server((address, 0)) as listener:
             thread = threading.Thread(target=answer, args=(listener,), daemon=True)
             thread.start()
             try:
                 yield listener.getsockname()[1], requests
             finally:
                 listener.close()
+
+    @contextmanager
+    def announced(self, port: int) -> Iterator[None]:
+        """Tell the local network where this phone is, with the tool that comes with macOS."""
+        name, hint = f"phone-{self.fingerprint[:6]}", f"id={self.fingerprint[:16]}"
+        command = ["/usr/bin/dns-sd", "-R", name, "_bringback._tcp", "local", str(port), hint]
+        with subprocess.Popen(command, stdout=subprocess.DEVNULL) as process:  # noqa: S603 our own values
+            try:
+                yield
+            finally:
+                process.terminate()
 
 
 @dataclass
@@ -316,6 +332,7 @@ class Inbox:
     offers: list[dict[str, Any]] = field(default_factory=list)
     partial: dict[str, bytearray] = field(default_factory=dict)
     finished: dict[str, bytes] = field(default_factory=dict)
+    on_finish: Callable[[str, bytes], None] | None = None
 
     def respond(self, link: ssl.SSLSocket) -> None:
         buffer = b""
@@ -380,11 +397,35 @@ class Inbox:
             have.clear()
             return {"state": "send", "offset": 0}
         self.finished[file_id] = bytes(have)
+        if self.on_finish:
+            self.on_finish(offer["name"], self.finished[file_id])
         return {"state": "done"}
 
 
+def receive_files(phone: FakePhone, mac_certificate: bytes) -> None:
+    """Announce this phone on the network and save what the Mac sends, until Control-C."""
+    folder = Path.home() / "Downloads" / "Fake phone"
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def save(name: str, content: bytes) -> None:
+        # The name comes from the network, so keep only its last part.
+        (folder / Path(name).name).write_bytes(content)
+        print(f"Received {name} ({len(content):,} bytes)", flush=True)
+
+    inbox = Inbox(on_finish=save)
+    with (
+        phone.serving(mac_certificate, inbox.respond, address="") as (port, _),
+        phone.announced(port),
+    ):
+        print(f"Ready for files. They are saved in {folder}. Press Control-C to stop.", flush=True)
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            print("Stopped.")
+
+
 def main() -> None:
-    """Pair with the Mac app, using the QR text on the clipboard."""
+    """Pair with the Mac app, using the QR text on the clipboard. Then receive files."""
     copied = subprocess.run(["/usr/bin/pbpaste"], check=True, capture_output=True, text=True).stdout
     try:
         json.loads(copied)["secret"]
@@ -404,7 +445,8 @@ def main() -> None:
             raise SystemExit(f"{reply['message']} {reply['next_step']}") from None
         except OSError as error:
             raise SystemExit(f"Could not reach the Mac: {error}. Show a new code.") from None
-    print("Paired.")
+        print("Paired.")
+        receive_files(phone, attempt.mac_certificate)
 
 
 if __name__ == "__main__":

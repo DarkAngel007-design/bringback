@@ -48,6 +48,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 031 | The Mac app's identifier, and no App Sandbox | Accepted | Chunk 1 |
 | 032 | Send any type of file, of any size | Accepted | Chunk 1 |
 | 033 | How a file is offered, resumed and checked | Accepted | Chunk 1 |
+| 034 | How the Mac finds the phone | Proposed | Chunk 1 |
 
 ---
 
@@ -476,6 +477,22 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** The sender reads the whole file once before it starts. That is a few seconds for 5 GB on a Mac, and probably longer on a phone.
 
 **Revisit if:** That first read feels slow on a real phone in chunk 2.
+
+## 034: How the Mac finds the phone
+**Status:** Proposed
+
+**What:** The phone announces itself on the local network with Bonjour, as `_bringback._tcp`. The announcement holds the first 16 digits of its key fingerprint as `id`. The Mac looks only while a file is waiting, and connects to the announcement whose `id` matches the paired phone.
+
+**Why:**
+- Addresses on Wi-Fi change, so the address from pairing cannot be kept
+- Anyone can announce anything, so this is only a hint about where to connect. The secure link (025) then checks the whole key, and nothing is sent to the wrong device
+- Looking only when needed saves battery, and macOS asks for local network access at a moment when the reason is clear
+
+**Other options:** Remember the last address and try it first, which is faster but often wrong. Let only the phone connect to the Mac, as in 007.
+
+**Cost:** The announcement lets others on the same Wi-Fi recognise the phone when they see it again, though not its name or whose it is. The announced name must not contain the phone's name. Some Wi-Fi networks block Bonjour, and then the phone is never found.
+
+**Revisit if:** Bonjour is unreliable on a real phone in chunk 2. The `id` could also change from day to day, so nobody can follow a phone.
 
 ---
 

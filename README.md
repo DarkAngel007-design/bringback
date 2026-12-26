@@ -4,7 +4,7 @@ You send it, it brings back the result.
 
 Bringback makes a Mac and an Android phone act as one device, with an agent on the Mac that does work on whatever you send. Share three whiteboard photos from the phone, type "make notes", approve the plan, and get a clean PDF back on the phone.
 
-**Status:** early. There is no app to install yet. So far there is the message protocol that all three parts will share, and a Mac menu bar app that can pair with a phone. The phone app does not exist yet, so a script stands in for it.
+**Status:** early. There is no app to install yet. So far there is the message protocol that all three parts will share, and a Mac app that can pair with a phone and send files to it. The phone app does not exist yet, so a script stands in for it.
 
 ## Try what exists
 
@@ -29,6 +29,7 @@ uv run python -m scripts.fake_phone
 ```
 
 4. The script prints six digits. If the panel shows the same ones, click **They Match**
+5. Drag any file to the top of the screen and drop it on the panel that appears. It arrives in `Downloads/Fake phone`
 
 ## Where things are
 

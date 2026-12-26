@@ -16,7 +16,7 @@ struct PairingView: View {
                 title: "Pair your Android phone",
                 detail: "Your phone and this Mac need to be on the same Wi-Fi."
             )
-            Actions(main: "Show QR Code") { await pairing.pair() }
+            Actions(main: "Show QR Code") { await pairing.startPairing() }
         case .paired(let phone):
             PairedPhoneView(phone: phone, pairing: pairing)
         case .confirmReplace(let phone):
@@ -69,7 +69,7 @@ private struct PairedPhoneView: View {
         HStack {
             Button("Unpair…") { pairing.askToUnpair() }
             Spacer()
-            Button("Pair Another Phone…") { Task { await pairing.pair() } }
+            Button("Pair Another Phone…") { Task { await pairing.startPairing() } }
         }
     }
 }

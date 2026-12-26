@@ -36,6 +36,12 @@ public final class PairingModel {
     private var session: PairingSession?
     private var watching: Task<Void, Never>?
 
+    /// This Mac's key and the phone it is paired with, or nil if either is missing.
+    public var pair: (mac: DeviceIdentity, phone: PairedPhone)? {
+        guard let identity, let phone = phones?.current else { return nil }
+        return (identity, phone)
+    }
+
     /// `hosts`, `bindTo` and `lifetime` are there for tests. The app uses the defaults.
     public init(
         store: any SecretStore,
@@ -68,7 +74,7 @@ public final class PairingModel {
     }
 
     /// The person wants to pair. Warns first if that would replace a phone.
-    public func pair() async {
+    public func startPairing() async {
         if let phone = phones?.current {
             screen = .confirmReplace(phone)
         } else {

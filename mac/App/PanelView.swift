@@ -5,16 +5,19 @@ import SwiftUI
 /// The panel under the menu bar icon.
 struct PanelView: View {
     let pairing: PairingModel
+    let sending: SendModel
 
     var body: some View {
         VStack(spacing: 16) {
             header
             PairingView(pairing: pairing)
+            SendingView(sending: sending)
         }
         .padding(16)
         .frame(width: 300)
-        // Loads when the panel first opens, so any Keychain question appears while the person is looking.
+        // Tries again if the Keychain could not be read when the app opened.
         .task { await pairing.load() }
+        .onChange(of: pairing.pair?.phone) { sending.phoneChanged() }
     }
 
     private var header: some View {

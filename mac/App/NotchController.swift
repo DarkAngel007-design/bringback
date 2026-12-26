@@ -1,0 +1,101 @@
+import AppKit
+import AppModel
+import SwiftUI
+
+/// Owns the window at the top of the screen, and notices when the person starts dragging a file.
+///
+/// The window is always there but usually empty, and then lets every click through.
+@MainActor
+final class NotchController {
+    private static let size = CGSize(width: 420, height: 200)
+
+    private let sending: SendModel
+    private let window: NSPanel
+    private let shape = NotchShapeModel()
+    private var monitors: [Any] = []
+    /// The drag pasteboard keeps the last drag, so a new one is recognised by its count.
+    private var lastDrag = NSPasteboard(name: .drag).changeCount
+
+    init(sending: SendModel) {
+        self.sending = sending
+        window = NSPanel(
+            contentRect: CGRect(origin: .zero, size: Self.size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
+        )
+        window.level = .statusBar
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.hasShadow = false
+        window.hidesOnDeactivate = false
+        window.ignoresMouseEvents = true
+        let view = NotchView(sending: sending, shape: shape) { [window] isVisible in
+            window.ignoresMouseEvents = !isVisible
+        }
+        let dropView = NotchDropView(rootView: view)
+        dropView.onDrop = { sending.add($0) }
+        dropView.onHover = { [shape] in shape.isTargeted = $0 }
+        window.contentView = dropView
+        place(on: Self.homeScreen)
+        window.orderFrontRegardless()
+        watchForDrags()
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.place(on: Self.homeScreen) }
+        }
+    }
+
+    /// The screen with a notch if there is one, or else the main one.
+    private static var homeScreen: NSScreen? {
+        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main
+    }
+
+    private func place(on screen: NSScreen?) {
+        guard let screen else { return }
+        let origin = CGPoint(x: screen.frame.midX - Self.size.width / 2, y: screen.frame.maxY - Self.size.height)
+        window.setFrame(CGRect(origin: origin, size: Self.size), display: true)
+        let sides = (screen.auxiliaryTopLeftArea?.width ?? 0) + (screen.auxiliaryTopRightArea?.width ?? 0)
+        shape.notch = screen.safeAreaInsets.top > 0
+            ? CGSize(width: screen.frame.width - sides, height: screen.safeAreaInsets.top)
+            : .zero
+    }
+
+    /// Mouse events can be watched without any permission. Key presses would need one.
+    private func watchForDrags() {
+        let dragged = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged) { [weak self] _ in
+            MainActor.assumeIsolated { self?.mouseDragged() }
+        }
+        let released = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+            MainActor.assumeIsolated { self?.mouseReleased() }
+        }
+        monitors = [dragged, released].compactMap { $0 }
+    }
+
+    private func mouseDragged() {
+        guard !sending.isDragging else { return }
+        let drag = NSPasteboard(name: .drag)
+        guard drag.changeCount != lastDrag, drag.types?.contains(.fileURL) == true else { return }
+        let mouse = NSEvent.mouseLocation
+        place(on: NSScreen.screens.first { $0.frame.contains(mouse) } ?? Self.homeScreen)
+        sending.isDragging = true
+    }
+
+    private func mouseReleased() {
+        lastDrag = NSPasteboard(name: .drag).changeCount
+        guard sending.isDragging else { return }
+        Task {
+            // The drop itself arrives just after the button is released.
+            try? await Task.sleep(for: .milliseconds(300))
+            sending.isDragging = false
+        }
+    }
+}
+
+@MainActor @Observable
+final class NotchShapeModel {
+    /// The size of the real notch, or zero on a screen without one.
+    var notch = CGSize.zero
+    /// True while a file is held over the panel.
+    var isTargeted = false
+}

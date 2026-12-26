@@ -63,7 +63,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func showsACodeAndCancels() async {
         let model = model()
         await model.load()
-        await model.pair()
+        await model.startPairing()
         guard case .scan = model.screen else { return #expect(Bool(false), "expected a QR code") }
         await model.cancel()
         #expect(model.screen == .notPaired)
@@ -73,7 +73,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
         let phone = try savedPhone()
         let model = model()
         await model.load()
-        await model.pair()
+        await model.startPairing()
         #expect(model.screen == .confirmReplace(phone))
         await model.cancel()
         #expect(model.screen == .paired(phone))
@@ -100,7 +100,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func pairsAPhoneFromStartToFinish() async throws {
         let model = model()
         await model.load()
-        await model.pair()
+        await model.startPairing()
         let phone = try DeviceIdentity.generate()
         #expect(try await scan(model, with: phone, name: "Pixel 8").status == 200)
         try await wait(model) { if case .compare = $0 { true } else { false } }
@@ -115,7 +115,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func phoneThatCannotBeSavedIsReported() async throws {
         let model = model()
         await model.load()
-        await model.pair()
+        await model.startPairing()
         _ = try await scan(model, with: .generate(), name: "Pixel 8")
         try await wait(model) { if case .compare = $0 { true } else { false } }
         store.allow(reading: true, writing: false)
@@ -128,7 +128,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func expiredCodeSaysSo() async throws {
         let model = model(lifetime: 0.05)
         await model.load()
-        await model.pair()
+        await model.startPairing()
         try await wait(model) { if case .notice = $0 { true } else { false } }
         await model.dismiss()
         #expect(model.screen == .notPaired)
@@ -137,7 +137,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func anOldCodeCannotDisturbANewOne() async throws {
         let model = model(lifetime: 1.5)
         await model.load()
-        await model.pair()
+        await model.startPairing()
         try await Task.sleep(for: .milliseconds(1000))
         await model.showCode()
         // The first code would have expired by now. The second has not.
@@ -148,7 +148,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func noNetworkSaysSo() async {
         let model = model(hosts: [])
         await model.load()
-        await model.pair()
+        await model.startPairing()
         guard case .notice(let notice) = model.screen else { return #expect(Bool(false), "expected a notice") }
         #expect(notice.title.contains("network"))
     }
@@ -188,7 +188,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func qrCodeCanBeRead() async throws {
         let model = model()
         await model.load()
-        await model.pair()
+        await model.startPairing()
         guard case .scan(let content, _) = model.screen else { return #expect(Bool(false), "expected a QR code") }
         let small = try #require(QRCode.image(for: content))
         let image = try #require(enlarge(small, by: 6))
