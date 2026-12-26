@@ -45,6 +45,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 028 | Build with Qwen 3.5 9B first, add Claude Opus 5.6 later | Accepted | Chunk 1 |
 | 029 | What a saved key is, and which TLS we allow | Accepted | Chunk 1 |
 | 030 | Pair on a separate, temporary port | Accepted | Chunk 1 |
+| 031 | The Mac app's identifier, and no App Sandbox | Accepted | Chunk 1 |
 
 ---
 
@@ -414,6 +415,21 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Other options:** Let unknown phones reach only `/v1/pair` on the main server. That is one port instead of two, but one mistake there would let strangers in.
 
 **Cost:** A second listener that must open and close at the right moments.
+
+## 031: The Mac app's identifier, and no App Sandbox
+**Status:** Accepted, 2026-12-26
+
+**What:** The Mac app's identifier is `io.github.darkangel007-design.bringback`. The app does not use Apple's App Sandbox.
+
+**Why:**
+- macOS ties permissions and settings to the identifier. An identifier should start with something we control. We own no domain, and this follows the usual form for a GitHub project
+- The agent has to run as a separate Python process and use folders the person picks (010). The sandbox makes both much harder. It is required only for the Mac App Store, and we release through GitHub and Homebrew
+
+**Other options:** Buy a domain first and use it, such as `app.bringback.mac`. Turn the sandbox on now and work around each limit.
+
+**Cost:** Changing the identifier after release resets every user's permissions. It also holds a GitHub account name, so moving the project to another account would leave it outdated, though still working. Without the sandbox, macOS limits the damage of a bug in our code less, so our own path checks and the separate agent process matter more.
+
+**Revisit if:** We buy a domain before the first release, or want to be on the Mac App Store.
 
 ---
 

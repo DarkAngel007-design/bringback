@@ -2,6 +2,9 @@
 
 It uses Python's own TLS (OpenSSL), not the Mac app's (BoringSSL), so a test that passes shows
 that two separate programs agree and not just one library with itself.
+
+To pair with the real app by hand, build it in debug, show the QR code, click "Copy for the Fake
+Phone", then run `uv run python -m scripts.fake_phone`.
 """
 
 import datetime
@@ -10,6 +13,8 @@ import hmac
 import json
 import socket
 import ssl
+import subprocess
+import tempfile
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -65,6 +70,7 @@ class Attempt:
     """The Mac accepted the secret. Show the code, then wait for the person at the Mac."""
 
     code: str
+    host: str
     port: int
     mac_key: str
 
@@ -109,15 +115,23 @@ class FakePhone:
         """Scan the QR code and send the secret, but only to the Mac the code names."""
         qr = json.loads(qr_text)
         body = json.dumps({"v": 1, "secret": qr["secret"], "name": name}).encode()
-        reply = self.request(qr["port"], qr["key"], "POST", "/v1/pair", body)
-        self._check(reply)
-        return Attempt(
-            pairing_code(qr["key"], self.fingerprint, qr["secret"]), qr["port"], qr["key"]
-        )
+        host = qr["hosts"][0]
+        self._check(self.request(qr["port"], qr["key"], "POST", "/v1/pair", body, host=host))
+        code = pairing_code(qr["key"], self.fingerprint, qr["secret"])
+        return Attempt(code, host, qr["port"], qr["key"])
 
-    def finish_pairing(self, attempt: Attempt) -> None:
+    def finish_pairing(self, attempt: Attempt, patience: float = TIMEOUT_SECONDS) -> None:
         """Wait for the answer. A real phone saves the Mac's key only when this returns."""
-        self._check(self.request(attempt.port, attempt.mac_key, "GET", "/v1/pair"))
+        self._check(
+            self.request(
+                attempt.port,
+                attempt.mac_key,
+                "GET",
+                "/v1/pair",
+                host=attempt.host,
+                patience=patience,
+            )
+        )
 
     @staticmethod
     def _check(reply: Reply) -> None:
@@ -135,6 +149,8 @@ class FakePhone:
         path: str = "/v1/hello",
         body: bytes = b"",
         *,
+        host: str = "127.0.0.1",
+        patience: float = TIMEOUT_SECONDS,
         show_certificate: bool = True,
         newest_tls: ssl.TLSVersion = ssl.TLSVersion.TLSv1_3,
         session: ssl.SSLSession | None = None,
@@ -143,7 +159,7 @@ class FakePhone:
         """Connect to the Mac, check its key, then send one request."""
         context = context or self.client_context(show_certificate, newest_tls)
         with (
-            socket.create_connection(("127.0.0.1", port), timeout=TIMEOUT_SECONDS) as raw,
+            socket.create_connection((host, port), timeout=patience) as raw,
             context.wrap_socket(raw, session=session) as link,
         ):
             certificate = link.getpeercert(binary_form=True)
@@ -212,3 +228,31 @@ class FakePhone:
                 yield listener.getsockname()[1], requests
             finally:
                 listener.close()
+
+
+def main() -> None:
+    """Pair with the Mac app, using the QR text on the clipboard."""
+    copied = subprocess.run(["/usr/bin/pbpaste"], check=True, capture_output=True, text=True).stdout
+    try:
+        json.loads(copied)["secret"]
+    except (ValueError, KeyError, TypeError):
+        raise SystemExit(
+            'The clipboard does not hold a pairing code. Click "Copy for the Fake Phone" first.'
+        ) from None
+    with tempfile.TemporaryDirectory() as folder:
+        phone = FakePhone.create(Path(folder))
+        try:
+            attempt = phone.start_pairing(copied, "Fake phone")
+            print(f"This phone shows: {attempt.code[:3]} {attempt.code[3:]}")
+            print("Answer in the Mac's panel. Waiting...", flush=True)
+            phone.finish_pairing(attempt, patience=130)
+        except PairingRefused as refused:
+            reply = refused.reply
+            raise SystemExit(f"{reply['message']} {reply['next_step']}") from None
+        except OSError as error:
+            raise SystemExit(f"Could not reach the Mac: {error}. Show a new code.") from None
+    print("Paired.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,210 @@
+import AppModel
+@testable import Core
+import CoreGraphics
+import Foundation
+import Security
+import Testing
+import Vision
+
+/// A store that can be locked and unlocked, like the Keychain.
+private final class TestStore: SecretStore, @unchecked Sendable {
+    private let memory = MemoryStore()
+    private let lock = NSLock()
+    private var readable = true
+    private var writable = true
+
+    func allow(reading: Bool, writing: Bool) { lock.withLock { (readable, writable) = (reading, writing) } }
+
+    func read(_ name: String) throws -> Data? {
+        guard lock.withLock({ readable }) else { throw KeychainError(status: errSecInteractionNotAllowed) }
+        return memory.read(name)
+    }
+
+    func write(_ name: String, _ value: Data) throws {
+        guard lock.withLock({ writable }) else { throw KeychainError(status: errSecInteractionNotAllowed) }
+        memory.write(name, value)
+    }
+
+    func remove(_ name: String) { memory.remove(name) }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(1))) struct PairingModelTests {
+    private let store = TestStore()
+
+    private func model(hosts: [String] = ["127.0.0.1"], lifetime: TimeInterval = 60) -> PairingModel {
+        PairingModel(store: store, hosts: hosts, bindTo: "127.0.0.1", lifetime: lifetime)
+    }
+
+    private func savedPhone(_ name: String = "Old phone") throws -> PairedPhone {
+        let phone = PairedPhone(fingerprint: try DeviceIdentity.generate().fingerprint, name: name)
+        try PairedPhones(store: store).replace(with: phone)
+        return phone
+    }
+
+    /// Waits for a screen that something else causes, such as a deadline.
+    private func wait(_ model: PairingModel, until isRight: (PairingModel.Screen) -> Bool) async throws {
+        while !isRight(model.screen) { try await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test func startsWithNoPhone() async {
+        let model = model()
+        #expect(model.screen == .loading)
+        await model.load()
+        #expect(model.screen == .notPaired)
+    }
+
+    @Test func remembersThePhone() async throws {
+        let phone = try savedPhone()
+        let model = model()
+        await model.load()
+        #expect(model.screen == .paired(phone))
+    }
+
+    @Test func showsACodeAndCancels() async {
+        let model = model()
+        await model.load()
+        await model.pair()
+        guard case .scan = model.screen else { return #expect(Bool(false), "expected a QR code") }
+        await model.cancel()
+        #expect(model.screen == .notPaired)
+    }
+
+    @Test func warnsBeforeReplacingAPhone() async throws {
+        let phone = try savedPhone()
+        let model = model()
+        await model.load()
+        await model.pair()
+        #expect(model.screen == .confirmReplace(phone))
+        await model.cancel()
+        #expect(model.screen == .paired(phone))
+    }
+
+    @Test func cancellingANewCodeKeepsTheOldPhone() async throws {
+        let phone = try savedPhone()
+        let model = model()
+        await model.load()
+        await model.showCode()
+        await model.cancel()
+        #expect(model.screen == .paired(phone))
+    }
+
+    /// Scans the code the panel shows, as a phone would.
+    private func scan(_ model: PairingModel, with phone: DeviceIdentity, name: String) async throws -> LinkResponse {
+        guard case .scan(let content, _) = model.screen else { throw PairingError.nothingToConfirm }
+        let offer = try JSONDecoder().decode(PairingOffer.self, from: content)
+        let body = try JSONSerialization.data(withJSONObject: ["v": 1, "secret": offer.secret, "name": name])
+        let request = OutgoingRequest(method: .POST, path: "/v1/pair", host: "127.0.0.1", body: body)
+        return try await LinkClient(identity: phone).send(request, port: offer.port, expecting: offer.key)
+    }
+
+    @Test func pairsAPhoneFromStartToFinish() async throws {
+        let model = model()
+        await model.load()
+        await model.pair()
+        let phone = try DeviceIdentity.generate()
+        #expect(try await scan(model, with: phone, name: "Pixel 8").status == 200)
+        try await wait(model) { if case .compare = $0 { true } else { false } }
+        guard case .compare(let name, let code, _) = model.screen else { return }
+        #expect(name == "Pixel 8")
+        #expect(code.count == 6)
+        await model.confirm()
+        try await wait(model) { if case .paired = $0 { true } else { false } }
+        #expect(try PairedPhones(store: store).current?.fingerprint == phone.fingerprint)
+    }
+
+    @Test func phoneThatCannotBeSavedIsReported() async throws {
+        let model = model()
+        await model.load()
+        await model.pair()
+        _ = try await scan(model, with: .generate(), name: "Pixel 8")
+        try await wait(model) { if case .compare = $0 { true } else { false } }
+        store.allow(reading: true, writing: false)
+        await model.confirm()
+        try await wait(model) { if case .notice = $0 { true } else { false } }
+        await model.dismiss()
+        #expect(model.screen == .notPaired)
+    }
+
+    @Test func expiredCodeSaysSo() async throws {
+        let model = model(lifetime: 0.05)
+        await model.load()
+        await model.pair()
+        try await wait(model) { if case .notice = $0 { true } else { false } }
+        await model.dismiss()
+        #expect(model.screen == .notPaired)
+    }
+
+    @Test func anOldCodeCannotDisturbANewOne() async throws {
+        let model = model(lifetime: 1.5)
+        await model.load()
+        await model.pair()
+        try await Task.sleep(for: .milliseconds(1000))
+        await model.showCode()
+        // The first code would have expired by now. The second has not.
+        try await Task.sleep(for: .milliseconds(700))
+        guard case .scan = model.screen else { return #expect(Bool(false), "expected the new QR code") }
+    }
+
+    @Test func noNetworkSaysSo() async {
+        let model = model(hosts: [])
+        await model.load()
+        await model.pair()
+        guard case .notice(let notice) = model.screen else { return #expect(Bool(false), "expected a notice") }
+        #expect(notice.title.contains("network"))
+    }
+
+    @Test func lockedKeychainSaysSoAndCanBeRetried() async {
+        store.allow(reading: false, writing: false)
+        let model = model()
+        await model.load()
+        guard case .notice = model.screen else { return #expect(Bool(false), "expected a notice") }
+        store.allow(reading: true, writing: true)
+        await model.dismiss()
+        #expect(model.screen == .notPaired)
+    }
+
+    @Test func unpairsOnlyAfterAsking() async throws {
+        let phone = try savedPhone()
+        let model = model()
+        await model.load()
+        model.askToUnpair()
+        #expect(model.screen == .confirmUnpair(phone))
+        model.unpair()
+        #expect(model.screen == .notPaired)
+        #expect(try PairedPhones(store: store).current == nil)
+    }
+
+    @Test func failedUnpairSaysThePhoneIsStillPaired() async throws {
+        let phone = try savedPhone()
+        let model = model()
+        await model.load()
+        store.allow(reading: true, writing: false)
+        model.unpair()
+        guard case .notice = model.screen else { return #expect(Bool(false), "expected a notice") }
+        await model.dismiss()
+        #expect(model.screen == .paired(phone))
+    }
+
+    @Test func qrCodeCanBeRead() async throws {
+        let model = model()
+        await model.load()
+        await model.pair()
+        guard case .scan(let content, _) = model.screen else { return #expect(Bool(false), "expected a QR code") }
+        let small = try #require(QRCode.image(for: content))
+        let image = try #require(enlarge(small, by: 6))
+        let request = VNDetectBarcodesRequest()
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        #expect(request.results?.first?.payloadStringValue == String(data: content, encoding: .utf8))
+        await model.cancel()
+    }
+
+    private func enlarge(_ image: CGImage, by scale: Int) -> CGImage? {
+        let context = CGContext(
+            data: nil, width: image.width * scale, height: image.height * scale, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        )
+        context?.interpolationQuality = .none
+        context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width * scale, height: image.height * scale))
+        return context?.makeImage()
+    }
+}

@@ -50,12 +50,19 @@ jobs:
           persist-credentials: false
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: mac/Core/.build
-          key: core-${{ runner.os }}-${{ hashFiles('mac/Core/Package.resolved') }}
+          path: |
+            mac/Core/.build
+            mac/build
+          key: mac-${{ runner.os }}-${{ hashFiles('mac/Core/Package.resolved') }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: swift test
         working-directory: mac/Core
       - run: uv sync --locked
       - run: uv run pytest -m mac
+      - name: Build the app
+        run: >
+          xcodebuild -quiet -project mac/Bringback.xcodeproj -scheme Bringback
+          -configuration Release -derivedDataPath mac/build
+          -destination platform=macOS,arch=arm64 build
 
   # The Gradle job joins in chunk 2, with the first code it tests.

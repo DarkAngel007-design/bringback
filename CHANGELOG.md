@@ -12,3 +12,4 @@ Versions follow [semantic versioning](https://semver.org).
 - The secure link in `mac/Core`: each device has a permanent key, and a connection opens only if both sides know the other's key
 - `scripts/fake_phone.py`, a pretend phone that tests the link in both directions
 - Pairing in `mac/Core`: a QR code with a one-time secret, a six-digit code to compare on both screens, and the key and paired phone saved in the Keychain
+- The Mac app: a menu bar icon with a panel to pair, replace and unpair a phone
