@@ -48,7 +48,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 031 | The Mac app's identifier, and no App Sandbox | Accepted | Chunk 1 |
 | 032 | Send any type of file, of any size | Accepted | Chunk 1 |
 | 033 | How a file is offered, resumed and checked | Accepted | Chunk 1 |
-| 034 | How the Mac finds the phone | Proposed | Chunk 1 |
+| 034 | How the Mac finds the phone | Accepted | Chunk 1 |
 
 ---
 
@@ -479,7 +479,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Revisit if:** That first read feels slow on a real phone in chunk 2.
 
 ## 034: How the Mac finds the phone
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** The phone announces itself on the local network with Bonjour, as `_bringback._tcp`. The announcement holds the first 16 digits of its key fingerprint as `id`. The Mac looks only while a file is waiting, and connects to the announcement whose `id` matches the paired phone.
 
