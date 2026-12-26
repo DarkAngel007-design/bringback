@@ -43,7 +43,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 026 | One phone per Mac in version 1 | Accepted | Chunk 1 |
 | 027 | The user chooses local or cloud, with no default | Accepted | Chunk 1 |
 | 028 | Build with Qwen 3.5 9B first, add Claude Opus 5.6 later | Accepted | Chunk 1 |
-| 029 | What a saved key is, and which TLS we allow | Proposed | Chunk 1 |
+| 029 | What a saved key is, and which TLS we allow | Accepted | Chunk 1 |
 
 ---
 
@@ -381,7 +381,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Revisit if:** Qwen cannot reliably write valid plans or usable notes.
 
 ## 029: What a saved key is, and which TLS we allow
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** Each device makes one P-256 key and a certificate signed by that same key. The other device saves the SHA-256 of the public key, not of the certificate. Only TLS 1.3 is allowed.
 
