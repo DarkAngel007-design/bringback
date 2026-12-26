@@ -3,35 +3,77 @@ import SwiftUI
 
 /// What grows out of the notch. It is empty unless there is something to show.
 struct NotchView: View {
+    let pairing: PairingModel
     let sending: SendModel
     let shape: NotchShapeModel
-    /// Tells the window whether it should catch the mouse.
-    let onVisible: (Bool) -> Void
+    /// Tells the window how large the panel is, or nil when there is none.
+    let onSize: (CGSize?) -> Void
 
     /// A headline that has been on screen long enough. It stays in the menu bar panel.
     @State private var retired: SendModel.Headline?
+    /// Set for a moment after pairing, so the person sees that it worked.
+    @State private var justPaired: String?
 
-    private var shown: SendModel.Headline? {
-        sending.headline == retired ? nil : sending.headline
+    private enum Content: Equatable {
+        case compare(name: String, code: String, until: Date)
+        case paired(String)
+        case sending(SendModel.Headline)
+    }
+
+    private var content: Content? {
+        // The menu bar panel closes when the person clicks anything else, so the digits are here too.
+        if case .compare(let name, let code, let until) = pairing.screen {
+            return .compare(name: name, code: code, until: until)
+        }
+        if let justPaired { return .paired(justPaired) }
+        guard let headline = sending.headline, headline != retired else { return nil }
+        return .sending(headline)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            if let headline = shown {
-                NotchContent(headline: headline, isTargeted: shape.isTargeted, sending: sending)
-                    .padding(.top, max(shape.notch.height, 8) + 4)
-                    .padding([.horizontal, .bottom], 16)
-                    .frame(width: max(shape.notch.width + 80, 320))
-                    .background(.black, in: .rect(bottomLeadingRadius: 22, bottomTrailingRadius: 22))
+            if let content {
+                panel(content)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
-        .animation(.snappy(duration: 0.25), value: shown == nil)
-        .onChange(of: shown != nil, initial: true) { onVisible(shown != nil) }
+        .animation(.snappy(duration: 0.25), value: content == nil)
+        .onChange(of: content == nil) { if content == nil { onSize(nil) } }
+        .onChange(of: pairing.screen) { before, now in celebrate(before, now) }
+        // Here and not in the menu bar panel, because this view is always there.
+        .onChange(of: pairing.pair?.phone) { sending.phoneChanged() }
         .task(id: sending.headline) { await retireWhenOld() }
+        .task(id: justPaired) {
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled { justPaired = nil }
+        }
+    }
+
+    private func panel(_ content: Content) -> some View {
+        Group {
+            switch content {
+            case .compare(let name, let code, let until):
+                VStack(spacing: 14) { CompareView(name: name, code: code, until: until, pairing: pairing) }
+            case .paired(let name):
+                Label("Paired with \(name)", systemImage: "checkmark.circle.fill")
+                    .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+            case .sending(let headline):
+                NotchContent(headline: headline, isTargeted: shape.isTargeted, sending: sending)
+            }
+        }
+        .padding(.top, max(shape.notch.height, 8) + 4)
+        .padding([.horizontal, .bottom], 16)
+        .frame(width: max(shape.notch.width + 80, 320))
+        .fixedSize(horizontal: false, vertical: true)
+        .background(.black, in: .rect(bottomLeadingRadius: 22, bottomTrailingRadius: 22))
+        .onGeometryChange(for: CGSize.self, of: \.size) { onSize($0) }
+    }
+
+    private func celebrate(_ before: PairingModel.Screen, _ now: PairingModel.Screen) {
+        if case .compare = before, case .paired(let phone) = now { justPaired = phone.name }
     }
 
     /// "Waiting" can last for hours, so it leaves the notch after a few seconds.

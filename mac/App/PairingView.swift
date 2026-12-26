@@ -109,7 +109,8 @@ private struct ScanView: View {
     }
 }
 
-private struct CompareView: View {
+/// The six digits, in the menu bar panel and at the notch.
+struct CompareView: View {
     let name: String
     let code: String
     let until: Date

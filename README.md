@@ -28,7 +28,7 @@ You need a Mac with Apple Silicon, macOS 14 or later, and Xcode.
 uv run python -m scripts.fake_phone
 ```
 
-4. The script prints six digits. If the panel shows the same ones, click **They Match**
+4. The script prints six digits. The same ones should appear at the top of the screen. Click **They Match** there
 5. Drag any file to the top of the screen and drop it on the panel that appears. It arrives in `Downloads/Fake phone`
 
 ## Where things are

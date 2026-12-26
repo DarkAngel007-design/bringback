@@ -7,7 +7,9 @@ import SwiftUI
 /// The window is always there but usually empty, and then lets every click through.
 @MainActor
 final class NotchController {
-    private static let size = CGSize(width: 420, height: 200)
+    /// The size while there is nothing to show, and while a file is being dragged. The second makes
+    /// it easy to hit.
+    private static let roomy = CGSize(width: 420, height: 200)
 
     private let sending: SendModel
     private let window: NSPanel
@@ -16,10 +18,10 @@ final class NotchController {
     /// The drag pasteboard keeps the last drag, so a new one is recognised by its count.
     private var lastDrag = NSPasteboard(name: .drag).changeCount
 
-    init(sending: SendModel) {
+    init(pairing: PairingModel, sending: SendModel) {
         self.sending = sending
         window = NSPanel(
-            contentRect: CGRect(origin: .zero, size: Self.size),
+            contentRect: CGRect(origin: .zero, size: Self.roomy),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
         )
         window.level = .statusBar
@@ -29,9 +31,7 @@ final class NotchController {
         window.hasShadow = false
         window.hidesOnDeactivate = false
         window.ignoresMouseEvents = true
-        let view = NotchView(sending: sending, shape: shape) { [window] isVisible in
-            window.ignoresMouseEvents = !isVisible
-        }
+        let view = NotchView(pairing: pairing, sending: sending, shape: shape) { [weak self] in self?.fit($0) }
         let dropView = NotchDropView(rootView: view)
         dropView.onDrop = { sending.add($0) }
         dropView.onHover = { [shape] in shape.isTargeted = $0 }
@@ -53,12 +53,23 @@ final class NotchController {
 
     private func place(on screen: NSScreen?) {
         guard let screen else { return }
-        let origin = CGPoint(x: screen.frame.midX - Self.size.width / 2, y: screen.frame.maxY - Self.size.height)
-        window.setFrame(CGRect(origin: origin, size: Self.size), display: true)
+        resize(to: window.frame.size, on: screen)
         let sides = (screen.auxiliaryTopLeftArea?.width ?? 0) + (screen.auxiliaryTopRightArea?.width ?? 0)
         shape.notch = screen.safeAreaInsets.top > 0
             ? CGSize(width: screen.frame.width - sides, height: screen.safeAreaInsets.top)
             : .zero
+    }
+
+    /// Makes the window as large as the panel, so it blocks no clicks beside it.
+    private func fit(_ panel: CGSize?) {
+        window.ignoresMouseEvents = panel == nil
+        guard let screen = window.screen ?? Self.homeScreen else { return }
+        resize(to: sending.isDragging ? Self.roomy : panel ?? Self.roomy, on: screen)
+    }
+
+    private func resize(to size: CGSize, on screen: NSScreen) {
+        let origin = CGPoint(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height)
+        window.setFrame(CGRect(origin: origin, size: size), display: true)
     }
 
     /// Mouse events can be watched without any permission. Key presses would need one.
