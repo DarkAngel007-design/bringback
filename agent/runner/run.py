@@ -1,5 +1,6 @@
 """Runs an approved plan, step by step. It never asks a model what to do next."""
 
+import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,7 +35,8 @@ class Result:
 
 async def _ocr_image(step: OcrImage, given: Result, job: Job) -> Result:
     texts: list[str] = []
-    for photo in ocr_image(given.files):
+    # In a thread, so that the job can still be cancelled while the photos are read.
+    for photo in await asyncio.to_thread(ocr_image, given.files):
         if photo.text:
             texts.append(photo.text)
         else:
@@ -48,7 +50,7 @@ async def _write_notes(step: WriteNotes, given: Result, job: Job) -> Result:
 
 async def _make_pdf(step: MakePdf, given: Result, job: Job) -> Result:
     file = _new_file(job, step.id, step.args.name)
-    make_pdf("\n\n".join(given.texts), file)
+    await asyncio.to_thread(make_pdf, "\n\n".join(given.texts), file)
     return Result(files=(file,))
 
 

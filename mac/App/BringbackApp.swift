@@ -1,5 +1,6 @@
 import AppModel
 import Core
+import os
 import SwiftUI
 
 @main
@@ -26,17 +27,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let sending: SendModel
     let receiving: ReceiveModel
     let network = NetworkAccess()
+    let jobs: JobModel
     private var notch: NotchController?
+
+    private nonisolated static let logger = Logger(subsystem: AppInfo.name, category: "agent")
+
+    /// Debug builds run the agent straight from this repository. Release builds have none yet.
+    private static var agent: AgentService.Program? {
+        guard let folder = Bundle.main.object(forInfoDictionaryKey: "BringbackAgentFolder") as? String,
+              !folder.isEmpty
+        else { return nil }
+        return .inRepository(URL(filePath: folder, directoryHint: .isDirectory).standardizedFileURL)
+    }
 
     override init() {
         let pairing = PairingModel(store: KeychainStore())
         self.pairing = pairing
         sending = SendModel(pair: { pairing.pair }, network: network)
         receiving = ReceiveModel(network: network)
+        jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let models = NotchModels(pairing: pairing, sending: sending, receiving: receiving, network: network)
+        let models = NotchModels(
+            pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs
+        )
         notch = NotchController(models: models)
         followPhone()
         // The notch must know at once whether a phone is paired, before the panel is ever opened.

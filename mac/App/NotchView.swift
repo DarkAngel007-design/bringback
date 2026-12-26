@@ -7,6 +7,7 @@ struct NotchModels {
     let sending: SendModel
     let receiving: ReceiveModel
     let network: NetworkAccess
+    let jobs: JobModel
 }
 
 /// What grows out of the notch. It is empty unless there is something to show.
@@ -15,6 +16,8 @@ struct NotchView: View {
     let shape: NotchShapeModel
     /// Tells the window how large the panel is, or nil when there is none.
     let onSize: (CGSize?) -> Void
+    /// Tells the window whether the person is about to type.
+    let onTyping: (Bool) -> Void
 
     /// A headline that has been on screen long enough. It stays in the menu bar panel.
     @State private var retired: SendModel.Headline?
@@ -26,6 +29,8 @@ struct NotchView: View {
         case paired(String)
         case sending(SendModel.Headline)
         case receiving(ReceiveModel.Headline)
+        case drop
+        case job
     }
 
     private var pairing: PairingModel { models.pairing }
@@ -37,6 +42,8 @@ struct NotchView: View {
             return .compare(name: name, code: code, until: until)
         }
         if let justPaired { return .paired(justPaired) }
+        if sending.isDragging { return .drop }
+        if models.jobs.screen != .idle { return .job }
         let outgoing = sending.headline == retired ? nil : sending.headline
         if let outgoing, outgoing.needsPerson { return .sending(outgoing) }
         if let incoming = models.receiving.headline { return .receiving(incoming) }
@@ -55,12 +62,17 @@ struct NotchView: View {
         .environment(\.colorScheme, .dark)
         .animation(.snappy(duration: 0.25), value: content == nil)
         .onChange(of: content == nil) { if content == nil { onSize(nil) } }
+        .onChange(of: isTyping) { onTyping(isTyping) }
         .onChange(of: pairing.screen) { before, now in celebrate(before, now) }
         .task(id: sending.headline) { await retireWhenOld() }
         .task(id: justPaired) {
             try? await Task.sleep(for: .seconds(2.5))
             if !Task.isCancelled { justPaired = nil }
         }
+    }
+
+    private var isTyping: Bool {
+        if case .ask = models.jobs.screen { content == .job } else { false }
     }
 
     private func panel(_ content: Content) -> some View {
@@ -72,11 +84,13 @@ struct NotchView: View {
                 Label("Paired with \(name)", systemImage: "checkmark.circle.fill")
                     .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
             case .sending(let headline):
-                NotchContent(
-                    headline: headline, isTargeted: shape.isTargeted, sending: sending, network: models.network
-                )
+                NotchContent(headline: headline, sending: sending, network: models.network)
             case .receiving(let headline):
                 NotchReceiving(headline: headline, phone: pairing.pair?.phone.name, receiving: models.receiving)
+            case .drop:
+                DropTargets(phone: pairing.pair?.phone.name, isBusy: models.jobs.isBusy, target: shape.target)
+            case .job:
+                JobView(jobs: models.jobs)
             }
         }
         .padding(.top, max(shape.notch.height, 8) + 4)
@@ -102,19 +116,14 @@ struct NotchView: View {
 
 private struct NotchContent: View {
     let headline: SendModel.Headline
-    let isTargeted: Bool
     let sending: SendModel
     let network: NetworkAccess
 
     var body: some View {
         switch headline {
-        case .drop(let phone):
-            Label("Drop to send to \(phone)", systemImage: "arrow.down.circle.fill")
-                .font(.body.weight(.medium))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(.white.opacity(isTargeted ? 0.25 : 0.1), in: .rect(cornerRadius: 12))
-                .animation(.easeOut(duration: 0.15), value: isTargeted)
+        case .drop:
+            // Shown as two halves, by `DropTargets`.
+            EmptyView()
         case .notPaired:
             NotchMessage(
                 symbol: "smartphone", title: "No phone is paired",
@@ -198,11 +207,13 @@ private struct NotchProgress: View {
     }
 }
 
-private struct NotchMessage: View {
+struct NotchMessage: View {
     let symbol: String
     let title: String
     let detail: String
     var button: String?
+    /// For a message that can also be closed without doing anything.
+    var close: (() -> Void)?
     var action: () -> Void = {}
 
     var body: some View {
@@ -211,7 +222,13 @@ private struct NotchMessage: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(4)
-                if let button { Button(button, action: action).controlSize(.small).padding(.top, 2) }
+                if let button {
+                    HStack {
+                        Button(button, action: action)
+                        if let close { Button("Close", action: close) }
+                    }
+                    .controlSize(.small).padding(.top, 2)
+                }
             }
             Spacer(minLength: 0)
         }

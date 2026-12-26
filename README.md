@@ -41,6 +41,8 @@ swift build --package-path mac/Core
 uv run python -m agent run photo1.jpg photo2.jpg "make notes"
 ```
 
+You can also do this in the Mac app: drag photos to the top of the screen, drop them on **Ask the agent**, and type what you want.
+
 It shows its plan and waits for your yes. Then it writes `notes.pdf` in the current folder. Your photos are never changed. So far it can read photos, write notes and make PDFs, and says so if you ask for anything else.
 
 ## Where things are

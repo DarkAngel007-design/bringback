@@ -52,6 +52,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 035 | How the phone finds the Mac, and where its files go | Accepted | Chunk 1 |
 | 036 | Notes lose nothing and invent no numbers | Accepted | Chunk 1 |
 | 037 | The planner sees file names, and thinks before it answers | Accepted | Chunk 1 |
+| 038 | The app talks to the agent through pipes | Proposed | Chunk 3 |
 
 ---
 
@@ -541,6 +542,19 @@ The PDF is laid out by a small Swift program with Apple's text engine.
 **Cost:** A plan takes 2 to 16 seconds. A cleverer name may still work one day. Then the approval screen, which shows what will really happen, and the fixed list of tools limit the harm.
 
 **Revisit if:** A file name changes a plan in the 50 test jobs of chunk 4.
+
+## 038: The app talks to the agent through pipes
+**Status:** Proposed
+
+**What:** The app starts the agent as a program of its own (010) and exchanges lines of JSON with it through standard input and output. `protocol/examples/agent.json` shows every message, and both sides are tested against it. The app keeps the plan exactly as it was shown and sends it back after approval, and the agent checks it once more before running it.
+
+**Why:** Nothing else can connect to a pipe, so there is no port or socket file to protect. When the app ends, the pipe closes and the agent ends too. When the agent crashes, the app notices at once, and sending files keeps working.
+
+**Other options:** A local socket, as the first drawing showed. It would let the agent run without the app, which nothing needs yet.
+
+**Cost:** Only one app can talk to one agent. The MCP server in chunk 5 needs its own way in.
+
+**Also open:** Jobs are not saved yet, so quitting the app forgets a plan that waits for approval. Release builds have no agent yet, because Python still has to be packed into the app (010).
 
 ---
 

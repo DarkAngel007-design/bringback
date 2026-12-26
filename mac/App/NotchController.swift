@@ -13,7 +13,7 @@ final class NotchController {
 
     private var sending: SendModel { models.sending }
     private let models: NotchModels
-    private let window: NSPanel
+    private let window: NotchPanel
     private let shape = NotchShapeModel()
     private var monitors: [Any] = []
     /// The drag pasteboard keeps the last drag, so a new one is recognised by its count.
@@ -21,7 +21,7 @@ final class NotchController {
 
     init(models: NotchModels) {
         self.models = models
-        window = NSPanel(
+        window = NotchPanel(
             contentRect: CGRect(origin: .zero, size: Self.roomy),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
         )
@@ -32,10 +32,17 @@ final class NotchController {
         window.hasShadow = false
         window.hidesOnDeactivate = false
         window.ignoresMouseEvents = true
-        let view = NotchView(models: models, shape: shape) { [weak self] in self?.fit($0) }
+        let view = NotchView(models: models, shape: shape) { [weak self] in
+            self?.fit($0)
+        } onTyping: { [window] in window.isTyping = $0 }
         let dropView = NotchDropView(rootView: view)
-        dropView.onDrop = { models.sending.add($0) }
-        dropView.onHover = { [shape] in shape.isTargeted = $0 }
+        dropView.onDrop = { files, target in
+            switch target {
+            case .phone: models.sending.add(files)
+            case .agent: models.jobs.drop(files)
+            }
+        }
+        dropView.onHover = { [shape] in shape.target = $0 }
         window.contentView = dropView
         place(on: Self.homeScreen)
         window.orderFrontRegardless()
@@ -104,10 +111,28 @@ final class NotchController {
     }
 }
 
+/// Takes the keyboard only while there is something to type, and without bringing the app to the front.
+final class NotchPanel: NSPanel {
+    var isTyping = false {
+        didSet {
+            guard isTyping != oldValue else { return }
+            if isTyping {
+                makeKey()
+            } else if isKeyWindow {
+                // Leaving the screen for a moment is what gives the keyboard back to the other app.
+                orderOut(nil)
+                orderFrontRegardless()
+            }
+        }
+    }
+
+    override var canBecomeKey: Bool { isTyping }
+}
+
 @MainActor @Observable
 final class NotchShapeModel {
     /// The size of the real notch, or zero on a screen without one.
     var notch = CGSize.zero
-    /// True while a file is held over the panel.
-    var isTargeted = false
+    /// The half that a file is held over.
+    var target: DropTarget?
 }
