@@ -83,6 +83,7 @@ fun Home(transfers: Transfers, actions: PairingActions) {
             Showing.HOME -> Start(transfers, actions, { isMyMacOpen = true }, { app.seen = emptySet() })
         }
     }
+    Landing(transfers.arrived, isAllowed = showing == Showing.HOME)
 }
 
 @Composable

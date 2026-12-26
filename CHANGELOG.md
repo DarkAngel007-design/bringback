@@ -14,6 +14,7 @@ Versions follow [semantic versioning](https://semver.org).
 - Slide a photo up on the phone, and it comes out of the notch on the Mac, which turns liquid for it
 - Unpairing on one device unpairs the other at the same moment, if both are on
 - Files dropped on the notch for the phone are pulled into it
+- Files from the Mac fall out of a liquid drop on the phone, while the app is open
 - The phone says what is wrong when the Mac is there but does not let it in, for example because it has an older version
 - Protocol: `phone.ready`, `drag.start`, `drag.move` and `drag.end`
 - An icon for both apps: a boomerang, drawn in pencil. It is also in the Mac's menu bar

@@ -251,9 +251,9 @@ fun HoldPage(uris: List<Uri>, send: () -> Unit, cancel: () -> Unit) {
     }
 }
 
-/** A liquid drop at the upper edge, on the side of the Mac. It reaches down for what is coming. */
+/** A liquid drop at the upper edge, on the side of the Mac. It reaches down for what goes there, or brings it. */
 @Composable
-private fun Mouth(out: () -> Float, across: () -> Float) {
+fun Mouth(out: () -> Float, across: () -> Float) {
     val berry = MaterialTheme.berry
     // Follows with a little swing, so it feels like a liquid and not like a thing.
     val reach by animateFloatAsState(out(), spring(dampingRatio = 0.4f, stiffness = 260f), label = "reach")

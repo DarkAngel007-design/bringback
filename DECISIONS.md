@@ -766,7 +766,7 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **How:** The phone sends a small picture once, and then where the finger is, up to 80 times a second, over the line from 048. The file itself is sent only after letting go, like any other. Without a line to the Mac, sliding still sends, and only the picture on the Mac is missing.
 
-**The feel:** Also after Slightdrop, but drawn by us. The photo grows and tilts in the hand, a liquid drop reaches down for it on the phone, and on the Mac the notch itself turns liquid and holds on to the photo until it snaps. Bubbles burst when it is far enough to let go. With animations turned off in the system settings, none of that moves. A file that is dropped on the notch for the phone goes in the same way, and the notch panel steps aside for that second.
+**The feel:** Also after Slightdrop, but drawn by us. The photo grows and tilts in the hand, a liquid drop reaches down for it on the phone, and on the Mac the notch itself turns liquid and holds on to the photo until it snaps. Bubbles burst when it is far enough to let go. With animations turned off in the system settings, none of that moves. A file that is dropped on the notch for the phone goes in the same way, and the notch panel steps aside for that second. On the phone, it falls out of the same liquid drop, but only while the app is open. Android does not let an app draw over others without a permission that we do not want to ask for, so otherwise there is a notification.
 
 **Other options:** Slide photos from any app, which needs the permission to draw over other apps. Show the latest photos right in the app, which needs access to all photos.
 
