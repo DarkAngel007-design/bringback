@@ -51,7 +51,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 034 | How the Mac finds the phone | Accepted | Chunk 1 |
 | 035 | How the phone finds the Mac, and where its files go | Accepted | Chunk 1 |
 | 036 | Notes lose nothing and invent no numbers | Accepted | Chunk 1 |
-| 037 | The planner sees file names, and thinks before it answers | Proposed | Chunk 1 |
+| 037 | The planner sees file names, and thinks before it answers | Accepted | Chunk 1 |
 
 ---
 
@@ -530,7 +530,7 @@ The PDF is laid out by a small Swift program with Apple's text engine.
 **Revisit if:** The 50 test jobs in chunk 4 show that the added lines are mostly clutter.
 
 ## 037: The planner sees file names, and thinks before it answers
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **What:** The planner gets each file's name, type and size, as 023 says. Qwen runs with thinking on for plans, and off for notes.
 
