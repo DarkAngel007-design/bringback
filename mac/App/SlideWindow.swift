@@ -23,7 +23,7 @@ final class SlideWindow {
         window.hasShadow = false
         window.hidesOnDeactivate = false
         window.ignoresMouseEvents = true
-        window.contentView = NSHostingView(rootView: SlideView(presence: presence))
+        window.contentView = NSHostingView(rootView: SlideView(presence: presence, notch: Self.notch))
         place()
         window.orderFrontRegardless()
         NotificationCenter.default.addObserver(
@@ -33,46 +33,86 @@ final class SlideWindow {
         }
     }
 
+    /// The real notch, or a drop in the middle of the edge.
+    private static var notch: CGSize {
+        guard let screen = NotchController.homeScreen, screen.safeAreaInsets.top > 0 else {
+            return CGSize(width: 150, height: 4)
+        }
+        let sides = (screen.auxiliaryTopLeftArea?.width ?? 0) + (screen.auxiliaryTopRightArea?.width ?? 0)
+        return CGSize(width: screen.frame.width - sides, height: screen.safeAreaInsets.top)
+    }
+
     private func place() {
         guard let screen = NotchController.homeScreen else { return }
         let origin = CGPoint(x: screen.frame.midX - Self.size.width / 2, y: screen.frame.maxY - Self.size.height)
         window.setFrame(CGRect(origin: origin, size: Self.size), display: true)
+        (window.contentView as? NSHostingView<SlideView>)?.rootView.notch = Self.notch
     }
 }
 
 struct SlideView: View {
     let presence: PresenceModel
+    /// The size of the real notch. A screen without one gets a drop from its edge.
+    var notch = CGSize(width: 180, height: 32)
 
     /// The last one, kept while it leaves the screen.
     @State private var shown: PresenceModel.Slide?
     @State private var picture: NSImage?
+    @State private var bursts: [Burst] = []
     @Environment(\.accessibilityReduceMotion) private var isStill
 
-    private static let side = 190.0
+    static let side = 190.0
 
     var body: some View {
         let slide = presence.slide
+        let isIn = slide != nil && slide?.isDropped == false
+        let out = isIn ? slide?.out ?? 0 : 0
+        let across = shown?.across ?? 0.5
         ZStack(alignment: .top) {
             Color.clear
-            light(strength: slide.map { $0.isDropped ? 0 : $0.out } ?? 0)
+            light(strength: out)
+            Drop(out: out, across: across, notch: notch).fill(.black)
+            ForEach(bursts) { BubblesView(burst: $0) }
             if let shown {
-                card(shown, isLeaving: slide == nil)
+                card(shown, out: out, isIn: isIn)
             }
         }
-        .animation(isStill ? nil : .interactiveSpring(response: 0.2, dampingFraction: 0.8), value: slide)
-        .onChange(of: slide) { before, now in
-            if let now {
-                if before?.drag != now.drag { picture = now.drag.preview.flatMap(Self.small) }
-                shown = now
-            }
-        }
-        .task(id: slide == nil || slide?.isDropped == true) {
-            guard slide == nil || slide?.isDropped == true else { return }
-            try? await Task.sleep(for: .milliseconds(700))
+        .animation(isStill ? nil : .interactiveSpring(response: 0.24, dampingFraction: 0.68), value: slide)
+        .onChange(of: slide) { before, now in follow(before, now) }
+        .task(id: isIn) {
+            guard !isIn else { return }
+            try? await Task.sleep(for: .milliseconds(900))
             if !Task.isCancelled { shown = nil }
         }
         .accessibilityHidden(true)
     }
+
+    private func follow(_ before: PresenceModel.Slide?, _ now: PresenceModel.Slide?) {
+        guard let now else { return }
+        if before?.drag != now.drag { picture = now.drag.preview.flatMap(Self.small) }
+        shown = now
+        guard !isStill else { return }
+        // Far enough to let go, and then again when it goes in.
+        if now.out >= 1, (before?.out ?? 0) < 1, !now.isDropped {
+            burst(at: CGPoint(x: Self.shift(now.across), y: 170), count: 14)
+        }
+        if now.isDropped, before?.isDropped != true { burst(at: CGPoint(x: 0, y: notch.height), count: 26) }
+    }
+
+    private func burst(at place: CGPoint, count: Int) {
+        let new = Burst(place: place, count: count)
+        bursts.append(new)
+        Task {
+            try? await Task.sleep(for: .seconds(1.3))
+            bursts.removeAll { $0.id == new.id }
+        }
+    }
+
+    /// How far beside the notch the card is.
+    static func shift(_ across: Double) -> Double { (across - 0.5) * 420 }
+
+    /// How far below the top edge its upper side is.
+    static func depth(_ out: Double) -> Double { -125 + out * 265 }
 
     /// Violet and pink, like in the app on the phone.
     private func light(strength: Double) -> some View {
@@ -90,9 +130,8 @@ struct SlideView: View {
             .frame(width: 520, height: 520)
     }
 
-    private func card(_ slide: PresenceModel.Slide, isLeaving: Bool) -> some View {
-        let out = isLeaving || slide.isDropped ? 0 : slide.out
-        return VStack(spacing: 10) {
+    private func card(_ slide: PresenceModel.Slide, out: Double, isIn: Bool) -> some View {
+        VStack(spacing: 10) {
             Group {
                 if let picture {
                     Image(nsImage: picture).resizable().scaledToFill()
@@ -119,15 +158,14 @@ struct SlideView: View {
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(.black.opacity(0.75), in: .capsule)
                 .frame(maxWidth: 260)
+                .opacity(isIn ? 1 : 0)
         }
-        .rotationEffect(.degrees((slide.across - 0.5) * 16))
-        // Dropped, it shrinks into the notch, where the file then arrives.
-        .scaleEffect(slide.isDropped ? 0.25 : 0.8 + 0.2 * out, anchor: .top)
-        .opacity(slide.isDropped || isLeaving ? 0 : 1)
-        .offset(
-            x: slide.isDropped ? 0 : (slide.across - 0.5) * 420,
-            y: -(Self.side + 70) + out * (Self.side + 150)
+        .rotationEffect(.degrees(isIn ? (slide.across - 0.5) * 26 : 0))
+        // Sucked in: narrow first, like something going down a drain.
+        .scaleEffect(
+            x: isIn ? 0.55 + 0.5 * out : 0.12, y: isIn ? 0.7 + 0.35 * out : 0.5, anchor: .top
         )
+        .offset(x: isIn ? Self.shift(slide.across) : 0, y: isIn ? Self.depth(out) : -Self.side * 0.9)
     }
 
     /// The picture comes from outside, so it is read by the system's own safe reader, and only small.
@@ -141,5 +179,117 @@ struct SlideView: View {
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         else { return nil }
         return NSImage(cgImage: image, size: .zero)
+    }
+}
+
+/// The notch turns liquid: it holds on to the card with a neck that gets thinner, until it lets go
+/// and springs back.
+struct Drop: Shape {
+    var out: Double
+    var across: Double
+    let notch: CGSize
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(out, across) }
+        set { (out, across) = (newValue.first, newValue.second) }
+    }
+
+    /// Where the neck breaks: just when the person may let go.
+    private static let breaks = 0.985
+
+    func path(in rect: CGRect) -> Path {
+        guard out > 0.01 else { return Path() }
+        let base = rect.minY + notch.height
+        let left = CGPoint(x: rect.midX - notch.width / 2, y: base - 8)
+        let right = CGPoint(x: rect.midX + notch.width / 2, y: base - 8)
+        var path = Path()
+        path.move(to: CGPoint(x: left.x, y: rect.minY))
+        path.addLine(to: left)
+        if out < Self.breaks {
+            // Into the upper edge of the card, which lies on top.
+            let tip = CGPoint(x: rect.midX + SlideView.shift(across), y: rect.minY + SlideView.depth(out) + 24)
+            let long = max(0, tip.y - base)
+            // The longer it gets, the thinner it is in the middle.
+            let neck = max(7, notch.width * 0.42 * (1 - long / 135))
+            let foot = min(notch.width * 0.46, 40 + neck * 0.6)
+            let end = CGPoint(x: tip.x, y: max(base - 8, tip.y))
+            let middle = CGPoint(x: (rect.midX + end.x) / 2, y: (base + end.y) / 2)
+            path.addQuadCurve(
+                to: CGPoint(x: middle.x - neck, y: middle.y), control: CGPoint(x: middle.x - neck, y: base)
+            )
+            path.addQuadCurve(
+                to: CGPoint(x: end.x - foot, y: end.y), control: CGPoint(x: middle.x - neck, y: end.y - 4)
+            )
+            path.addLine(to: CGPoint(x: end.x + foot, y: end.y))
+            path.addQuadCurve(
+                to: CGPoint(x: middle.x + neck, y: middle.y), control: CGPoint(x: middle.x + neck, y: end.y - 4)
+            )
+            path.addQuadCurve(to: right, control: CGPoint(x: middle.x + neck, y: base))
+        } else {
+            // It has let go. A small drop still hangs from the notch.
+            path.addCurve(
+                to: right,
+                control1: CGPoint(x: rect.midX - notch.width * 0.16, y: base + 26),
+                control2: CGPoint(x: rect.midX + notch.width * 0.16, y: base + 26)
+            )
+        }
+        path.addLine(to: CGPoint(x: right.x, y: rect.minY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Bubbles that fly apart and are gone.
+struct Burst: Identifiable {
+    struct Bubble {
+        let way: CGVector
+        let side: Double
+        let color: Color
+        let delay: Double
+    }
+
+    let id = UUID()
+    let place: CGPoint
+    let start = Date.now
+    let bubbles: [Bubble]
+
+    init(place: CGPoint, count: Int) {
+        self.place = place
+        let colors = [Color(red: 1, green: 0.48, blue: 0.72), Color(red: 0.81, green: 0.61, blue: 1), .white]
+        bubbles = (0..<count).map { index in
+            // Each one a good step further round, so they never fly in clumps.
+            let turn = Double(index) * 2.4
+            let far = Double.random(in: 60...190)
+            return Bubble(
+                way: CGVector(dx: cos(turn) * far, dy: abs(sin(turn)) * far * 0.9), side: .random(in: 6...26),
+                color: colors[index % colors.count], delay: Double(index) * 0.008
+            )
+        }
+    }
+}
+
+private struct BubblesView: View {
+    let burst: Burst
+
+    var body: some View {
+        TimelineView(.animation) { time in
+            Canvas { context, size in
+                let now = time.date.timeIntervalSince(burst.start)
+                for bubble in burst.bubbles {
+                    let share = (now - bubble.delay) / 0.95
+                    guard (0...1).contains(share) else { continue }
+                    let far = 1 - pow(1 - share, 3)
+                    let side = bubble.side * min(1, share * 5)
+                    let middle = CGPoint(
+                        x: size.width / 2 + burst.place.x + bubble.way.dx * far,
+                        y: burst.place.y + bubble.way.dy * far
+                    )
+                    context.opacity = min(1, (1 - share) * 2)
+                    let box = CGRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side)
+                    context.fill(Path(ellipseIn: box), with: .color(bubble.color))
+                }
+            }
+        }
+        .allowsHitTesting(false)
     }
 }

@@ -1,6 +1,7 @@
 package bringback.app
 
 import bringback.app.StayConnected.State
+import bringback.link.LiveLine
 import bringback.link.MacAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,10 +30,11 @@ class StayConnectedTest {
             return mac
         }
 
-        override suspend fun hold(address: MacAddress, opened: () -> Unit) {
-            if (!isLetIn) return
+        override suspend fun hold(address: MacAddress, opened: () -> Unit): LiveLine.End {
+            if (!isLetIn) return LiveLine.End.BLOCKED
             opened()
             end.await()
+            return LiveLine.End.LOST
         }
     }
 
@@ -87,7 +89,8 @@ class StayConnectedTest {
         world.isLetIn = false
         val connection = start()
         advanceTimeBy(1.minutes)
-        assertEquals(State.Away, connection.state.value)
+        // Not the same as a Mac that is away: here, the person can do something.
+        assertEquals(State.Trouble(LiveLine.End.BLOCKED), connection.state.value)
         assertEquals(3, world.searches.size)
     }
 }

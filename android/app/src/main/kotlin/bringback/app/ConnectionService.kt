@@ -153,11 +153,7 @@ class ConnectionService : Service() {
     }
 
     private fun status(state: StayConnected.State?): Notification {
-        val text = when (state) {
-            is StayConnected.State.Here -> R.string.line_here
-            StayConnected.State.Away -> R.string.line_away
-            StayConnected.State.Looking, null -> R.string.line_looking
-        }
+        val text = state.words()
         val open = PendingIntent.getActivity(
             this,
             0,
@@ -252,6 +248,25 @@ class ConnectionService : Service() {
             context.stopService(Intent(context, ConnectionService::class.java))
         }
     }
+}
+
+/** What to call this state, in a few words. */
+fun StayConnected.State?.words(): Int = when (this) {
+    is StayConnected.State.Here -> R.string.line_here
+    StayConnected.State.Away -> R.string.line_away
+    StayConnected.State.Looking, null -> R.string.line_looking
+    is StayConnected.State.Trouble -> when (why) {
+        LiveLine.End.OLD_MAC -> R.string.line_old
+        LiveLine.End.REFUSED -> R.string.line_refused
+        LiveLine.End.BLOCKED, LiveLine.End.LOST -> R.string.line_blocked
+    }
+}
+
+/** What the person can do about it. */
+fun StayConnected.State.Trouble.help(): Int = when (why) {
+    LiveLine.End.OLD_MAC -> R.string.help_old
+    LiveLine.End.REFUSED -> R.string.help_refused
+    LiveLine.End.BLOCKED, LiveLine.End.LOST -> R.string.help_blocked
 }
 
 /** Opens the file in whichever app the person uses for it. */

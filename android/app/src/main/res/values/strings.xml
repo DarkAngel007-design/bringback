@@ -26,6 +26,12 @@
     <string name="line_here">Connected to your Mac</string>
     <string name="line_looking">Looking for your Mac…</string>
     <string name="line_away">Your Mac is away</string>
+    <string name="line_old">Your Mac needs an update</string>
+    <string name="line_refused">Your Mac forgot this phone</string>
+    <string name="line_blocked">Your Mac does not answer</string>
+    <string name="help_old">%1$s on your Mac is older than on this phone. Open the newest version there.</string>
+    <string name="help_refused">It was removed on your Mac, or another phone took its place. Unpair here, then scan a new code.</string>
+    <string name="help_blocked">Your Mac is on the Wi-Fi, but it lets nothing through. On the Mac, open System Settings, Network, Firewall, Options, and allow %1$s.</string>
     <string name="channel_line">Connection to your Mac</string>
     <string name="channel_arrived">Files from your Mac</string>
     <string name="arrived_text">From your Mac</string>
@@ -64,6 +70,7 @@
     <string name="home_title">Send it\nto your\nMac.</string>
     <string name="hold_title">Slide it up\nto your Mac</string>
     <string name="hold_let_go">Let go!</string>
+    <string name="hold_gone">Off it goes!</string>
     <string name="hold_send">Just send it</string>
     <string name="send_something">Send something</string>
     <string name="photos">Photos</string>

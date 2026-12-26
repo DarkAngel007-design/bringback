@@ -11,7 +11,8 @@ Versions follow [semantic versioning](https://semver.org).
 - Send photos, files, or what you copied, straight from the phone app
 - The Mac sends files to the phone too. They land in Downloads, with a notification, and continue after a lost connection
 - The phone and the Mac stay connected, and both show whether the other one is there
-- Slide a photo up on the phone, and it comes out of the notch on the Mac
+- Slide a photo up on the phone, and it comes out of the notch on the Mac, which turns liquid for it
+- The phone says what is wrong when the Mac is there but does not let it in, for example because it has an older version
 - Protocol: `phone.ready`, `drag.start`, `drag.move` and `drag.end`
 - An icon for both apps: a boomerang, drawn in pencil. It is also in the Mac's menu bar
 - The phone app moves: small things to poke float around the button, pairing ends with a little celebration, and to unpair you pull the phone and the Mac apart

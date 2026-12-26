@@ -1,5 +1,7 @@
 package bringback.link
 
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
@@ -21,13 +23,28 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
     @Volatile
     private var socket: WebSocket? = null
 
+    /** Why the line has ended, or never opened. */
+    public enum class End {
+        /** It was open, and then it broke or the Mac hung up. */
+        LOST,
+
+        /** The Mac is there, but nobody answers. Usually its firewall blocks the app. */
+        BLOCKED,
+
+        /** The Mac does not know this phone any more. */
+        REFUSED,
+
+        /** The Mac has an older version of the app, which knows nothing of an open line. */
+        OLD_MAC
+    }
+
     /**
      * Connects, tells the Mac at which [port] we take files, and returns when the line has ended.
      * [opened] is called once the Mac has let us in. Cancelling hangs up.
      */
-    public suspend fun hold(address: MacAddress, port: Int, opened: () -> Unit) {
+    public suspend fun hold(address: MacAddress, port: Int, opened: () -> Unit): End {
         val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port).addPathSegments("v1/live")
-        try {
+        return try {
             suspendCancellableCoroutine { waiting ->
                 val listener = Listener(port, opened, waiting)
                 val opening = client.newWebSocket(Request.Builder().url(url.build()).build(), listener)
@@ -49,9 +66,12 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
     private inner class Listener(
         private val port: Int,
         private val opened: () -> Unit,
-        private val waiting: CancellableContinuation<Unit>
+        private val waiting: CancellableContinuation<End>
     ) : WebSocketListener() {
+        private var wasOpen = false
+
         override fun onOpen(webSocket: WebSocket, response: Response) {
+            wasOpen = true
             webSocket.send(LiveMessage.Ready(port).encode())
             socket = webSocket
             opened()
@@ -59,15 +79,23 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             webSocket.close(NORMAL, null)
-            end()
+            end(End.LOST)
         }
 
-        override fun onClosed(webSocket: WebSocket, code: Int, reason: String): Unit = end()
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String): Unit = end(End.LOST)
 
-        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?): Unit = end()
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?): Unit = end(
+            when {
+                wasOpen -> End.LOST
+                response != null -> End.OLD_MAC
+                // Nobody took the call, so the two never got as far as checking keys.
+                t is ConnectException || t is SocketTimeoutException -> End.BLOCKED
+                else -> End.REFUSED
+            }
+        )
 
-        private fun end() {
-            if (waiting.isActive) waiting.resume(Unit)
+        private fun end(why: End) {
+            if (waiting.isActive) waiting.resume(why)
         }
     }
 

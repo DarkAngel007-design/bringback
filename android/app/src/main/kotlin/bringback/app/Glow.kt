@@ -113,6 +113,8 @@ fun Stage(
     above: @Composable () -> Unit,
     below: @Composable () -> Unit,
     hasFloaters: Boolean = false,
+    /** Lies on the light, and under everything else. */
+    behind: @Composable () -> Unit = {},
     shape: @Composable BoxScope.() -> Unit
 ) {
     // Only read while the small things move, so a touch does not work out the screen again.
@@ -124,6 +126,7 @@ fun Stage(
         if (isWide) {
             Glow(across = 0.76f)
             if (hasFloaters) Floaters(finger, true, maxWidth.value, maxHeight.value)
+            behind()
             Row(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 12.dp)) {
                 Column(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -137,6 +140,7 @@ fun Stage(
         } else {
             Glow()
             if (hasFloaters) Floaters(finger, false, maxWidth.value, maxHeight.value)
+            behind()
             Column(
                 Modifier
                     .fillMaxSize()

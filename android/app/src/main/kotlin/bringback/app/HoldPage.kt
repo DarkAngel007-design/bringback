@@ -6,12 +6,15 @@ import android.net.Uri
 import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -26,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -35,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -119,13 +124,34 @@ fun HoldPage(uris: List<Uri>, send: () -> Unit, cancel: () -> Unit) {
     val hand = remember { Hand { app.line?.say(it) } }
     var isGone by remember { mutableStateOf(false) }
     var isReady by remember { mutableStateOf(false) }
+    var isHeld by remember { mutableStateOf(false) }
+    var bursts by remember { mutableIntStateOf(0) }
+    // In the hand, it comes a little closer.
+    val lift by animateFloatAsState(if (isHeld) 1.1f else 1f, bouncy(), label = "lift")
 
-    BackHandler(onBack = cancel)
+    /** Up into the drop, and only then is it sent. */
+    fun fly() {
+        if (isGone) return
+        isGone = true
+        feel.performHapticFeedback(HapticFeedbackType.Confirm)
+        scope.launch {
+            place.animateTo(Offset(place.value.x, -farEnough * 4.5f), tween(420, easing = FastOutLinearInEasing))
+            send()
+        }
+    }
+
+    BackHandler(enabled = !isGone, onBack = cancel)
     Stage(
         above = {
             Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(10.dp)) {
                 Text(
-                    stringResource(if (isReady) R.string.hold_let_go else R.string.hold_title),
+                    stringResource(
+                        when {
+                            isGone -> R.string.hold_gone
+                            isReady -> R.string.hold_let_go
+                            else -> R.string.hold_title
+                        }
+                    ),
                     Modifier.popIn().semantics { heading() },
                     style = MaterialTheme.typography.headlineLarge
                 )
@@ -140,9 +166,15 @@ fun HoldPage(uris: List<Uri>, send: () -> Unit, cancel: () -> Unit) {
         },
         below = {
             Column(Modifier.popIn(4), Arrangement.spacedBy(10.dp)) {
-                BigButton(stringResource(R.string.hold_send), send)
-                QuietButton(stringResource(R.string.cancel), cancel)
+                BigButton(stringResource(R.string.hold_send), ::fly)
+                QuietButton(stringResource(R.string.cancel)) { if (!isGone) cancel() }
             }
+        },
+        behind = {
+            Mouth(
+                out = { if (isGone) 1f else slidOut(-place.value.y, farEnough) },
+                across = { 0.5f + place.value.x / width }
+            )
         }
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -156,14 +188,9 @@ fun HoldPage(uris: List<Uri>, send: () -> Unit, cancel: () -> Unit) {
                             fun letGo(isDropped: Boolean) {
                                 hand.letGo(isDropped)
                                 isReady = false
+                                isHeld = false
                                 if (isDropped) {
-                                    isGone = true
-                                    feel.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    // Not in this scope, which ends with the screen.
-                                    scope.launch {
-                                        place.animateTo(Offset(place.value.x, -size.height * 6f), tween(260))
-                                        send()
-                                    }
+                                    fly()
                                 } else {
                                     launch { place.animateTo(Offset.Zero, bouncy()) }
                                 }
@@ -171,6 +198,7 @@ fun HoldPage(uris: List<Uri>, send: () -> Unit, cancel: () -> Unit) {
                             detectDragGestures(
                                 onDragStart = {
                                     if (isGone) return@detectDragGestures
+                                    isHeld = true
                                     speed.resetTracking()
                                     feel.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                                     hand.take(name.ifEmpty { "file" }, uris.size, preview)
@@ -191,6 +219,7 @@ fun HoldPage(uris: List<Uri>, send: () -> Unit, cancel: () -> Unit) {
                                 hand.move(0.5f + now.x / width, out)
                                 if ((out >= 1f) != isReady) {
                                     isReady = out >= 1f
+                                    if (isReady) bursts++
                                     feel.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 }
                             }
@@ -199,9 +228,12 @@ fun HoldPage(uris: List<Uri>, send: () -> Unit, cancel: () -> Unit) {
                     .absoluteOffset { IntOffset(place.value.x.roundToInt(), place.value.y.roundToInt()) }
                     .graphicsLayer {
                         val out = slidOut(-place.value.y, farEnough)
-                        rotationZ = place.value.x / width * 24
-                        scaleX = 1f - out * 0.18f
-                        scaleY = 1f - out * 0.18f
+                        rotationZ = place.value.x / width * 34 - (lift - 1) * 30
+                        // On its way into the drop, it gets narrow first, like something in a drain.
+                        val past = (-place.value.y / farEnough - 1.4f) / 2
+                        val gone = if (isGone) past.coerceIn(0f, 0.8f) else 0f
+                        scaleX = lift * (1f - out * 0.18f) * (1 - gone)
+                        scaleY = lift * (1f - out * 0.18f) * (1 - gone * 0.4f)
                     }
                     .size(236.dp),
                 contentAlignment = Alignment.Center
@@ -213,8 +245,38 @@ fun HoldPage(uris: List<Uri>, send: () -> Unit, cancel: () -> Unit) {
                     ) { FilePicture(name, uris[index], Modifier.fillMaxSize()) }
                 }
                 WaveRing({ 1f }, Modifier.fillMaxSize())
+                Bubbles(bursts, Modifier.fillMaxSize())
             }
         }
+    }
+}
+
+/** A liquid drop at the upper edge, on the side of the Mac. It reaches down for what is coming. */
+@Composable
+private fun Mouth(out: () -> Float, across: () -> Float) {
+    val berry = MaterialTheme.berry
+    // Follows with a little swing, so it feels like a liquid and not like a thing.
+    val reach by animateFloatAsState(out(), spring(dampingRatio = 0.4f, stiffness = 260f), label = "reach")
+    val drop = remember { Path() }
+    Canvas(Modifier.fillMaxSize()) {
+        if (reach <= 0.01f) return@Canvas
+        val middle = size.width * (0.5f + (across() - 0.5f) * 0.7f)
+        val wide = size.width * (0.46f - 0.1f * reach)
+        val deep = (18 + 150 * reach * reach).dp.toPx()
+        drop.rewind()
+        drop.moveTo(middle - wide, 0f)
+        drop.cubicTo(middle - wide * 0.35f, 0f, middle - wide * 0.42f, deep, middle, deep)
+        drop.cubicTo(middle + wide * 0.42f, deep, middle + wide * 0.35f, 0f, middle + wide, 0f)
+        drop.close()
+        drawPath(
+            drop,
+            Brush.linearGradient(
+                listOf(berry.leftLight, berry.rightLight),
+                Offset(middle - wide * 0.5f, 0f),
+                Offset(middle + wide * 0.5f, deep)
+            ),
+            alpha = (reach * 1.6f).coerceIn(0f, 1f)
+        )
     }
 }
 

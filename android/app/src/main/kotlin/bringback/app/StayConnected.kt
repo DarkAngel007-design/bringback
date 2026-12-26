@@ -1,5 +1,6 @@
 package bringback.app
 
+import bringback.link.LiveLine
 import bringback.link.MacAddress
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -16,7 +17,7 @@ interface Line {
     suspend fun find(isThorough: Boolean): MacAddress?
 
     /** Returns when the line has ended. [opened] is called once the Mac has let us in. */
-    suspend fun hold(address: MacAddress, opened: () -> Unit)
+    suspend fun hold(address: MacAddress, opened: () -> Unit): LiveLine.End
 }
 
 /**
@@ -31,6 +32,9 @@ class StayConnected(private val line: Line, private val pauses: List<Duration> =
         data class Here(val address: MacAddress) : State
 
         data object Away : State
+
+        /** The Mac is there, but something keeps us apart that only the person can solve. */
+        data class Trouble(val why: LiveLine.End) : State
     }
 
     private val mutableState = MutableStateFlow<State>(State.Looking)
@@ -53,13 +57,14 @@ class StayConnected(private val line: Line, private val pauses: List<Duration> =
             while (true) {
                 if (round == 0) mutableState.value = State.Looking
                 val address = line.find(isThorough = round < THOROUGH_ROUNDS)
-                if (address != null) {
-                    line.hold(address) {
+                val end = address?.let {
+                    line.hold(it) {
                         round = 0
-                        mutableState.value = State.Here(address)
+                        mutableState.value = State.Here(it)
                     }
                 }
-                mutableState.value = State.Away
+                mutableState.value =
+                    if (end == null || end == LiveLine.End.LOST) State.Away else State.Trouble(end)
                 val wasNudged = withTimeoutOrNull(pauses[minOf(round, pauses.size - 1)]) { nudges.receive() } != null
                 round = if (wasNudged) 0 else round + 1
             }

@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +41,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class Showing { HOME, HOLDING, SENDING, MY_MAC }
 
@@ -48,6 +53,7 @@ private enum class Showing { HOME, HOLDING, SENDING, MY_MAC }
 fun Home(transfers: Transfers, actions: PairingActions) {
     val app = LocalContext.current.bringback
     val files = transfers.sent
+    val scope = rememberCoroutineScope()
     var isMyMacOpen by rememberSaveable { mutableStateOf(false) }
     Watching()
     val showing = when {
@@ -63,7 +69,11 @@ fun Home(transfers: Transfers, actions: PairingActions) {
                     app.picked,
                     send = {
                         app.send(app.picked)
-                        app.picked = emptyList()
+                        scope.launch {
+                            // Until the service has them, or home would flash up in between.
+                            withTimeoutOrNull(3.seconds) { app.queue.files.first { it.isNews(app.seen) } }
+                            app.picked = emptyList()
+                        }
                     },
                     cancel = { app.picked = emptyList() }
                 )
@@ -108,10 +118,11 @@ private fun Start(transfers: Transfers, actions: PairingActions, openMac: () -> 
 private fun PairedChip(open: () -> Unit) {
     val connection = LocalContext.current.bringback.connection
     val state = connection?.state?.collectAsStateWithLifecycle()?.value ?: StayConnected.State.Looking
-    val (text, color) = when (state) {
-        is StayConnected.State.Here -> R.string.line_here to Color(0xFF19C964)
-        StayConnected.State.Looking -> R.string.line_looking to Color(0xFFFFC043)
-        StayConnected.State.Away -> R.string.line_away to MaterialTheme.colorScheme.outline
+    val color = when (state) {
+        is StayConnected.State.Here -> Color(0xFF19C964)
+        StayConnected.State.Looking -> Color(0xFFFFC043)
+        StayConnected.State.Away -> MaterialTheme.colorScheme.outline
+        is StayConnected.State.Trouble -> MaterialTheme.colorScheme.error
     }
     val dot by animateColorAsState(color, label = "dot")
     Panel(Modifier.popIn(), CircleShape, open) {
@@ -122,7 +133,7 @@ private fun PairedChip(open: () -> Unit) {
         ) {
             Canvas(Modifier.size(10.dp)) { drawCircle(dot) }
             Text(
-                stringResource(text),
+                stringResource(state.words()),
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.labelLarge
             )

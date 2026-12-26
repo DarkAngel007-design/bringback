@@ -740,6 +740,8 @@ The phone asks the Mac's last address, and then looks for its announcement on th
 
 If the line breaks, the phone looks for the Mac again: at once, and then less and less often, up to every five minutes. The Mac also calls the phone where it was last. So if the Mac got a new address, the phone learns it from that call.
 
+If the Mac is there and still does not let the phone in, the phone says why: the Mac has an older version, has forgotten this phone, or lets nothing through. On the first real try, an older copy of the Mac app was open, and "Your Mac is away" did not help anyone.
+
 **Why:**
 - On the owner's Wi-Fi, a search over the whole network gets no answer (046). The Mac could not find the phone that way. The phone knows where the Mac was, so it makes the first step
 - Whoever sends still uploads to the other device, as decided in 007. The line only carries short messages, and later also those about jobs
@@ -761,6 +763,8 @@ If the line breaks, the phone looks for the Mac again: at once, and then less an
 **Why:** The owner saw this in Slightdrop, which does it from Android to Windows, and wanted it here. Our notch is a natural place for something to come out of.
 
 **How:** The phone sends a small picture once, and then where the finger is, up to 80 times a second, over the line from 048. The file itself is sent only after letting go, like any other. Without a line to the Mac, sliding still sends, and only the picture on the Mac is missing.
+
+**The feel:** Also after Slightdrop, but drawn by us. The photo grows and tilts in the hand, a liquid drop reaches down for it on the phone, and on the Mac the notch itself turns liquid and holds on to the photo until it snaps. Bubbles burst when it is far enough to let go. With animations turned off in the system settings, none of that moves.
 
 **Other options:** Slide photos from any app, which needs the permission to draw over other apps. Show the latest photos right in the app, which needs access to all photos.
 

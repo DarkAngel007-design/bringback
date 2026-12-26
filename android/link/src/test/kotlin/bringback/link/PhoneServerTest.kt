@@ -179,6 +179,17 @@ class PhoneServerTest {
     }
 
     @Test
+    fun `says why there is no line`() = runBlocking {
+        val line = LiveLine(mac, phone.fingerprint)
+        // Another server of ours stands in for a Mac without an open line.
+        assertEquals(LiveLine.End.OLD_MAC, line.hold(MacAddress("127.0.0.1", serve()), 1) {})
+        val stranger = LiveLine(RealMac.phone(), phone.fingerprint)
+        assertEquals(LiveLine.End.REFUSED, stranger.hold(MacAddress("127.0.0.1", serve()), 1) {})
+        val nobody = java.net.ServerSocket(0).use { it.localPort }
+        assertEquals(LiveLine.End.BLOCKED, line.hold(MacAddress("127.0.0.1", nobody), 1) {})
+    }
+
+    @Test
     fun `the real Mac sends to where the open line comes from`() {
         RealMac().use { real ->
             real.ask("trust ${phone.fingerprint}")
