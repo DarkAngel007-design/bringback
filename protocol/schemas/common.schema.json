@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/common.schema.json",
+  "title": "Parts shared by every message",
+  "$defs": {
+    "version": { "const": 1 },
+    "message_id": { "$ref": "#/$defs/safe_id", "pattern": "^msg_" },
+    "job_id": { "$ref": "#/$defs/safe_id", "pattern": "^job_" },
+    "file_id": { "$ref": "#/$defs/safe_id", "pattern": "^file_" },
+    "plan_id": { "$ref": "#/$defs/safe_id", "pattern": "^plan_" },
+    "safe_id": {
+      "description": "Letters, digits, _ and - only, so an ID is always safe to use in a path or URL.",
+      "type": "string",
+      "minLength": 6,
+      "maxLength": 64,
+      "not": { "pattern": "[^0-9A-Za-z_-]" }
+    },
+    "file_ids": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/file_id" },
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true
+    },
+    "file_name": {
+      "description": "A bare name, never a path. The receiver must still check it before writing to disk.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "not": {
+        "anyOf": [
+          { "pattern": "[/\\\\\\u0000-\\u001f\\u007f]" },
+          { "enum": [".", ".."] }
+        ]
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "not": { "pattern": "[^0-9a-f]" }
+    },
+    "text": {
+      "description": "Text shown to a person. Must contain something other than spaces.",
+      "type": "string",
+      "maxLength": 4000,
+      "pattern": "\\S"
+    }
+  }
+}

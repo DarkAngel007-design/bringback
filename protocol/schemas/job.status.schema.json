@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/job.status.schema.json",
+  "title": "A job changed state or moved to its next step",
+  "description": "Mac to phone. Always the full current status, so the phone can miss one and still be right after the next.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "job.status"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "job_id": {
+      "$ref": "common.schema.json#/$defs/job_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "queued",
+            "planning",
+            "awaiting_approval",
+            "running",
+            "checking",
+            "done",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "progress": {
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "total_steps": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "step",
+            "total_steps"
+          ],
+          "additionalProperties": false
+        },
+        "reason": {
+          "$ref": "common.schema.json#/$defs/text",
+          "description": "Why the job stopped. Required when state is failed."
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "state": {
+            "const": "failed"
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "job_id",
+    "body"
+  ],
+  "additionalProperties": false
+}

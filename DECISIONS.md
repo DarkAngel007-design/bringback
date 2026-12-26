@@ -21,9 +21,9 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 004 | Put an agent at the centre of the product | Accepted | Now |
 | 005 | Build the Mac app first, then Android | Accepted | Chunk 1 |
 | 006 | Native apps: Swift on Mac, Kotlin on Android | Proposed | Chunk 1 |
-| 007 | The phone is always the client | Proposed | Chunk 0 |
+| 007 | The phone is always the client | Replaced by 021 | |
 | 008 | Pair by QR code and pin keys | Proposed | Chunk 1 |
-| 009 | WebSocket for messages, HTTPS for files | Proposed | Chunk 0 |
+| 009 | WebSocket for messages, HTTPS for files | Accepted | Chunk 0 |
 | 010 | Run the agent as a separate Python process | Proposed | Chunk 1 |
 | 011 | Use LangGraph for the agent | Replaced by 020 | |
 | 012 | Offer both a local and a cloud model | Accepted | Chunk 1 |
@@ -35,6 +35,8 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 018 | Android 12 or later | Accepted | Chunk 2 |
 | 019 | Call it Bringback | Accepted | Chunk 1 |
 | 020 | Use Pydantic AI with our own job runner | Accepted | Chunk 1 |
+| 021 | Both devices act as servers | Accepted | Chunk 0 |
+| 022 | Apache 2.0 license | Accepted | Chunk 0 |
 
 ---
 
@@ -97,7 +99,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Revisit if:** Keeping two native apps in step slows the project before chunk 2 ends.
 
 ## 007: The phone is always the client
-**Status:** Proposed
+**Status:** Replaced by 021 on 2026-12-26
 
 **Why:** Android restricts background work, so running a server on the phone is fragile. The phone uploads to the Mac and downloads from it over a connection it opened.
 
@@ -115,7 +117,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** Reinstalling either app means pairing again.
 
 ## 009: WebSocket for messages, HTTPS for files
-**Status:** Proposed
+**Status:** Accepted, 2026-12-26
 
 **Why:** Job updates need a live two-way channel. Large files need resume, progress and a hash check, which plain HTTP requests handle well.
 
@@ -245,13 +247,40 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 
 **Revisit if:** Jobs start to need parallel branches or several cooperating agents.
 
+## 021: Both devices act as servers
+**Status:** Accepted, 2026-12-26. Replaces 007
+
+**Why:** The owner chose it so that either side can start a transfer, as in LocalSend. The Mac can send to the phone without waiting for the phone to connect first.
+
+**How:** Each device runs an HTTPS server. Either one can open the WebSocket. Whoever sends a file uploads it to the other device's server. If a device cannot be reached, its files wait on the sender until the two connect again.
+
+**Other options:** 007, where only the Mac runs a server. It is simpler and exposes less.
+
+**Cost:**
+- Android can stop background work, so the phone's server is reachable only while its foreground service runs
+- The phone now accepts connections from the network, so it needs its own certificate, the same checks as the Mac and the same security review
+- Both sides may connect at the same moment, so a rule must pick one connection
+- The Android app needs a server library as well as OkHttp. Choose it in chunk 2
+- Pairing in 008 must also pin the phone's certificate. Settle that before chunk 1
+
+**Revisit if:** The phone's server is often unreachable on a real phone in chunk 2. The messages would stay the same with only the Mac as a server, except that the phone would download files instead of receiving uploads.
+
+## 022: Apache 2.0 license
+**Status:** Accepted, 2026-12-26
+
+**Why:** Anyone can use, change and ship the code. Unlike MIT, it includes a patent grant and says that the name is not part of the license.
+
+**Other options:** MIT, which is shorter but silent on both points. GPL 3.0, which stops closed copies but keeps some companies away.
+
+**Cost:** Someone can ship a closed version. Changing the license later needs every contributor to agree.
+
 ---
 
 ## Still open
 
 | Question | Needed by |
 | --- | --- |
-| License: MIT, Apache 2.0 or GPL | Chunk 0 |
+| With two servers, how pairing pins the phone's certificate, and which side keeps the connection when both connect at once (see 008 and 021) | Chunk 1 |
 | Which local model and which cloud provider to start with | Chunk 1 |
 
 ## Template

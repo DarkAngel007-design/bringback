@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/job.result.schema.json",
+  "title": "A job finished and its files are ready",
+  "description": "Mac to phone, after a file.offer for each output. file_ids point at those offers.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "job.result"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "job_id": {
+      "$ref": "common.schema.json#/$defs/job_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "$ref": "common.schema.json#/$defs/text"
+        },
+        "file_ids": {
+          "$ref": "common.schema.json#/$defs/file_ids"
+        }
+      },
+      "required": [
+        "summary",
+        "file_ids"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "job_id",
+    "body"
+  ],
+  "additionalProperties": false
+}

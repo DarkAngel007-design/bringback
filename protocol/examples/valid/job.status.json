@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "type": "job.status",
+  "id": "msg_03",
+  "job_id": "job_01",
+  "body": {
+    "state": "running",
+    "progress": {
+      "step": 2,
+      "total_steps": 3
+    }
+  }
+}

@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Swift and Xcode
+.build/
+DerivedData/
+xcuserdata/
+
+# Android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+
+# Secrets
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+*.pem
+
+# macOS
+.DS_Store

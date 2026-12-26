@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/job.create.schema.json",
+  "title": "Start a job on files already offered",
+  "description": "Phone to Mac. The phone picks job_id, so sending the same message again after a lost connection cannot start a second job.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "job.create"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "job_id": {
+      "$ref": "common.schema.json#/$defs/job_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "instruction": {
+          "$ref": "common.schema.json#/$defs/text"
+        },
+        "file_ids": {
+          "$ref": "common.schema.json#/$defs/file_ids"
+        }
+      },
+      "required": [
+        "instruction",
+        "file_ids"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "job_id",
+    "body"
+  ],
+  "additionalProperties": false
+}
