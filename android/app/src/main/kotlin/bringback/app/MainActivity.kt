@@ -30,6 +30,7 @@ import bringback.link.MacAddress
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val model: PairingModel by viewModels {
@@ -136,10 +137,31 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun open(file: Arrived) = try {
+    private fun open(file: Arrived) {
+        lifecycleScope.launch {
+            val problem = when {
+                !withContext(Dispatchers.IO) { isThere(file) } -> R.string.gone
+                !show(file) -> R.string.no_app
+                else -> return@launch
+            }
+            Toast.makeText(this@MainActivity, problem, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** The person may have deleted or moved it since it came. */
+    private fun isThere(file: Arrived): Boolean = try {
+        file.uri?.let { contentResolver.openFileDescriptor(it, "r")?.use { true } } ?: false
+    } catch (_: IOException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+
+    private fun show(file: Arrived): Boolean = try {
         startActivity(file.viewing())
+        true
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, R.string.no_app, Toast.LENGTH_LONG).show()
+        false
     }
 
     private fun openSettings() =

@@ -42,6 +42,14 @@
         <item quantity="one">From your Mac, and %d more</item>
         <item quantity="other">From your Mac, and %d more</item>
     </plurals>
+    <string name="history">History</string>
+    <string name="history_empty">Nothing yet. Whatever you send or get shows up here, with the date and time.</string>
+    <string name="history_sent">Sent to your Mac</string>
+    <string name="history_clear">Clear</string>
+    <string name="history_clear_sure">Tap again to clear</string>
+    <string name="today">Today, %1$s</string>
+    <string name="yesterday">Yesterday, %1$s</string>
+    <string name="gone">This file is not on your phone any more, or it was moved.</string>
     <string name="no_app">No app on this phone opens this file. It is in Downloads.</string>
     <string name="unpair">Unpair</string>
     <string name="unpair_sure">Tap again to unpair</string>

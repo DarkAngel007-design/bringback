@@ -146,6 +146,10 @@ class ConnectionService : Service() {
             is Arrival.Coming -> awake.acquire(LONGEST_SILENCE)
             is Arrival.Saved -> {
                 if (awake.isHeld) awake.release()
+                val now = System.currentTimeMillis()
+                bringback.history.add(
+                    Past(arrival.id, Past.Way.RECEIVED, arrival.name, now, arrival.mimeType, arrival.place)
+                )
                 tell(arrival)
             }
             is Arrival.Stopped -> if (awake.isHeld) awake.release()

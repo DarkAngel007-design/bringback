@@ -36,6 +36,9 @@ class Arrivals {
         }.take(MOST)
     }
 
+    /** The person has had time to see these. They are in the history from now on. */
+    fun putAway(ids: Set<String>) = mutableFiles.update { files -> files.filter { it.uri == null || it.id !in ids } }
+
     fun forget() {
         mutableFiles.value = emptyList()
     }

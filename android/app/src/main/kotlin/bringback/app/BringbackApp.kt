@@ -4,10 +4,13 @@ import android.app.Application
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.ContextCompat
 import bringback.link.FileSender
 import bringback.link.FileSource
@@ -15,19 +18,26 @@ import bringback.link.Fingerprint
 import bringback.link.LiveLine
 import bringback.link.PreparedFile
 import bringback.link.TransferException
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Holds what must outlive a screen: the paired Mac and the files on their way. */
 class BringbackApp : Application() {
     val pairedMac by lazy { PairedMacStore(noBackupFilesDir.resolve("paired-mac")) }
-    val queue by lazy { SendQueue(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), RealCourier(this)) }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val queue by lazy { SendQueue(scope, RealCourier(this), ::remember) }
+    val history by lazy {
+        History(noBackupFilesDir.resolve("history")) { Log.w("History", "Could not save the history", it) }
+    }
 
     /** How many screens show the files right now. Without any, a problem needs a notification. */
     var watchers = 0
@@ -50,6 +60,33 @@ class BringbackApp : Application() {
 
     /** What the person has put away with Hide or Done. The home screen shows the rest in large. */
     var seen by mutableStateOf(emptySet<Pair<Long, Boolean>>())
+
+    /** What was sent and is off the home screen, because the person has seen that it is there. */
+    var putAway by mutableStateOf(emptySet<Long>())
+
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch(Dispatchers.IO) { history.load() }
+    }
+
+    /** The person has seen how these are going. */
+    fun saw(files: List<Sending>) {
+        seen = files.looks()
+        if (files.all { it.isOver }) putAway = files.map { it.id }.toSet()
+    }
+
+    /** Puts a file that is on the Mac now into the history, with a picture while we may still read it. */
+    private fun remember(file: Sending) {
+        val at = System.currentTimeMillis()
+        scope.launch(Dispatchers.IO) {
+            val picture = file.uri?.let { Pictures.load(this@BringbackApp, it) }?.let { image ->
+                val bytes = ByteArrayOutputStream()
+                image.asAndroidBitmap().compress(Bitmap.CompressFormat.JPEG, 80, bytes)
+                bytes.toByteArray()
+            }
+            history.add(Past("sent-${UUID.randomUUID()}", Past.Way.SENT, file.name, at), picture)
+        }
+    }
 
     /** Trusts [mac] no longer, unless another one has taken its place already. */
     fun macLeft(mac: Fingerprint) {

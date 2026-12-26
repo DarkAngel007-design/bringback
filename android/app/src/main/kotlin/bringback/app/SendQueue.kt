@@ -69,8 +69,12 @@ interface Courier {
     suspend fun send(file: PreparedFile, progress: (Long) -> Unit)
 }
 
-/** Sends one file after the other, and says how far each one is. */
-class SendQueue(private val scope: CoroutineScope, private val courier: Courier) {
+/** Sends one file after the other, and says how far each one is. [arrived] is called once for each that is there. */
+class SendQueue(
+    private val scope: CoroutineScope,
+    private val courier: Courier,
+    private val arrived: (Sending) -> Unit = {}
+) {
     private val mutableFiles = MutableStateFlow<List<Sending>>(emptyList())
     val files: StateFlow<List<Sending>> = mutableFiles.asStateFlow()
 
@@ -120,6 +124,7 @@ class SendQueue(private val scope: CoroutineScope, private val courier: Courier)
                 Sending.State.Failed(error)
             }
             set(id, end)
+            if (end is Sending.State.Done) mutableFiles.value.firstOrNull { it.id == id }?.let(arrived)
         }
     }
 

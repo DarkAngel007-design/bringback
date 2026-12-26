@@ -1,5 +1,6 @@
 package bringback.app
 
+import android.content.ContentResolver
 import android.content.Context
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -53,7 +54,9 @@ object Pictures {
     }
 
     private fun fromPicture(context: Context, uri: Uri): ImageBitmap? = quietly {
-        if (context.contentResolver.getType(uri)?.startsWith("image/") != true) return@quietly null
+        // The files of this app are always pictures.
+        val isOurs = uri.scheme == ContentResolver.SCHEME_FILE
+        if (!isOurs && context.contentResolver.getType(uri)?.startsWith("image/") != true) return@quietly null
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             decoder.setTargetSampleSize(maxOf(1, minOf(info.size.width, info.size.height) / SIDE))
         }.asImageBitmap()

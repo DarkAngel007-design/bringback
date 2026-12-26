@@ -1,7 +1,12 @@
 package bringback.app
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,8 +26,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,11 +49,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-private enum class Showing { HOME, HOLDING, SENDING, MY_MAC }
+private enum class Showing { HOME, HOLDING, SENDING, MY_MAC, HISTORY }
 
 /** The screens of a paired phone: pick something to send, see how it is going, or part ways. */
 @Composable
@@ -55,11 +63,13 @@ fun Home(transfers: Transfers, actions: PairingActions) {
     val files = transfers.sent
     val scope = rememberCoroutineScope()
     var isMyMacOpen by rememberSaveable { mutableStateOf(false) }
+    var isHistoryOpen by rememberSaveable { mutableStateOf(false) }
     Watching()
     val showing = when {
         app.picked.isNotEmpty() -> Showing.HOLDING
         files.isNews(app.seen) -> Showing.SENDING
         isMyMacOpen -> Showing.MY_MAC
+        isHistoryOpen -> Showing.HISTORY
         else -> Showing.HOME
     }
     Swap(showing, "home") {
@@ -78,20 +88,66 @@ fun Home(transfers: Transfers, actions: PairingActions) {
                     cancel = { app.picked = emptyList() }
                 )
             }
-            Showing.SENDING -> SendingPage(files) { app.seen = files.looks() }
+            Showing.SENDING -> SendingPage(files) { app.saw(files) }
             Showing.MY_MAC -> MyMac({ isMyMacOpen = false }, actions.unpair)
-            Showing.HOME -> Start(transfers, actions, { isMyMacOpen = true }, { app.seen = emptySet() })
+            Showing.HISTORY -> HistoryPage(actions.open) { isHistoryOpen = false }
+            Showing.HOME -> Start(
+                transfers,
+                actions,
+                openMac = { isMyMacOpen = true },
+                openHistory = { isHistoryOpen = true },
+                openFiles = { app.seen = emptySet() }
+            )
         }
     }
+    if (showing == Showing.HOME) TidyUp(transfers)
     Landing(transfers.arrived, isAllowed = showing == Showing.HOME)
 }
 
+/** Files that are over stay on the home screen just long enough to be seen. Then they are in the history. */
 @Composable
-private fun Start(transfers: Transfers, actions: PairingActions, openMac: () -> Unit, openFiles: () -> Unit) {
+private fun TidyUp(transfers: Transfers) {
+    val app = LocalContext.current.bringback
+    val arrived = transfers.arrived.filter { it.uri != null }.map { it.id }.toSet()
+    LaunchedEffect(arrived) {
+        if (arrived.isEmpty()) return@LaunchedEffect
+        delay(LONG_ENOUGH)
+        app.arrivals.putAway(arrived)
+    }
+    val isOver = transfers.sent.isNotEmpty() && transfers.sent.all { it.isOver }
+    LaunchedEffect(isOver) {
+        if (!isOver) return@LaunchedEffect
+        delay(LONG_ENOUGH)
+        app.saw(app.queue.files.value)
+    }
+}
+
+private val LONG_ENOUGH = 8.seconds
+
+@Composable
+private fun Start(
+    transfers: Transfers,
+    actions: PairingActions,
+    openMac: () -> Unit,
+    openHistory: () -> Unit,
+    openFiles: () -> Unit
+) {
+    val putAway = LocalContext.current.bringback.putAway
     Stage(
         above = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                PairedChip(openMac)
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    PairedChip(openMac)
+                    Panel(Modifier.popIn(), CircleShape, openHistory) {
+                        Box(Modifier.size(48.dp), Alignment.Center) {
+                            Icon(
+                                painterResource(R.drawable.ic_history),
+                                stringResource(R.string.history),
+                                Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
                     stringResource(R.string.home_title),
                     Modifier.popIn(1).semantics { heading() },
@@ -100,10 +156,10 @@ private fun Start(transfers: Transfers, actions: PairingActions, openMac: () -> 
             }
         },
         below = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column {
                 Ways(actions)
-                transfers.arrived.firstOrNull()?.let { FromMac(it, transfers.arrived.size, actions.open) }
-                if (transfers.sent.isNotEmpty()) Last(transfers.sent, openFiles)
+                WhileNew(transfers.arrived.ifEmpty { null }) { FromMac(it.first(), it.size, actions.open) }
+                WhileNew(transfers.sent.takeIf { sent -> sent.any { it.id !in putAway } }) { Last(it, openFiles) }
             }
         },
         hasFloaters = true
@@ -111,6 +167,21 @@ private fun Start(transfers: Transfers, actions: PairingActions, openMac: () -> 
         Box(Modifier.popIn(2)) {
             WaveButton(stringResource(R.string.send_something), 240.dp, actions.pickFiles) { ArrowUp(96.dp) }
         }
+    }
+}
+
+/** Makes room for [item], and closes the gap smoothly when it is null again. */
+@Composable
+private fun <T : Any> WhileNew(item: T?, content: @Composable (T) -> Unit) {
+    // Still drawn while it leaves.
+    var last by remember { mutableStateOf(item) }
+    if (item != null && item != last) last = item
+    AnimatedVisibility(
+        item != null,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut()
+    ) {
+        Box(Modifier.padding(top = 12.dp)) { last?.let { content(it) } }
     }
 }
 

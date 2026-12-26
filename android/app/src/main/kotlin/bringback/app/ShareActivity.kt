@@ -139,7 +139,7 @@ class ShareActivity : ComponentActivity() {
 
     /** The person has seen these files here, so the app does not show them in large again. */
     override fun finish() {
-        bringback.seen = bringback.queue.files.value.looks()
+        bringback.saw(bringback.queue.files.value)
         super.finish()
     }
 
