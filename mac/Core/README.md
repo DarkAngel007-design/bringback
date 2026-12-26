@@ -2,7 +2,7 @@
 
 The part of the Mac app that talks to the phone. It has no interface, so it can be tested alone.
 
-So far it holds the secure link:
+So far it holds the secure link and pairing:
 
 | File | What it does |
 | --- | --- |
@@ -10,11 +10,17 @@ So far it holds the secure link:
 | `Fingerprint.swift` | The short form of a key, which the other device saves when pairing |
 | `LinkTLS.swift` | The rule for who may connect. Both directions use it |
 | `LinkServer.swift` | Accepts connections. Answers `GET /v1/hello` for now |
+| `RequestReader.swift` | Reads one request, with limits on time and size |
 | `LinkClient.swift` | Opens connections to the phone |
+| `PairingSession.swift` | One attempt to pair, from the QR code to the click. Start here |
+| `PairingCode.swift` | The one-time secret and the six digits |
+| `PairingMessages.swift` | What the QR code, the phone and the Mac say |
+| `PairedPhones.swift` | Which phone is trusted |
+| `SecretStore.swift` | Saves secrets in the Keychain |
 
 `link-check` is a development tool that lets `scripts/tests/test_link.py` drive this code.
 
-The key is not stored yet. It moves to the Keychain together with pairing.
+Not done yet: removing a phone stops its next connection, but does not cut one that is already open. That comes with the first long-lived connection, the WebSocket.
 
 ## Run the tests
 

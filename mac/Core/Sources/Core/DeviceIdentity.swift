@@ -19,6 +19,20 @@ public struct DeviceIdentity: Sendable {
         try DeviceIdentity(key: P256.Signing.PrivateKey())
     }
 
+    /// Loads this Mac's identity, or makes and saves one the first time.
+    ///
+    /// If the store cannot be read, this throws. Making a new key instead would silently break
+    /// the pairing.
+    public static func loadOrCreate(in store: any SecretStore) throws -> DeviceIdentity {
+        let item = "device-key"
+        if let saved = try store.read(item) {
+            return try DeviceIdentity(key: P256.Signing.PrivateKey(rawRepresentation: saved))
+        }
+        let key = P256.Signing.PrivateKey()
+        try store.write(item, key.rawRepresentation)
+        return try DeviceIdentity(key: key)
+    }
+
     init(key: P256.Signing.PrivateKey, now: Date = Date()) throws {
         let name = try DistinguishedName { CommonName("\(AppInfo.name) device") }
         let certificate = try Certificate(

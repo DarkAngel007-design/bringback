@@ -44,6 +44,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 027 | The user chooses local or cloud, with no default | Accepted | Chunk 1 |
 | 028 | Build with Qwen 3.5 9B first, add Claude Opus 5.6 later | Accepted | Chunk 1 |
 | 029 | What a saved key is, and which TLS we allow | Accepted | Chunk 1 |
+| 030 | Pair on a separate, temporary port | Accepted | Chunk 1 |
 
 ---
 
@@ -395,6 +396,24 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Other options:** Save the certificate's hash, which is simpler but forces a new pairing on renewal. Ed25519 keys, which have weaker hardware support on phones.
 
 **Cost:** Changing any of this later means everyone pairs again.
+
+## 030: Pair on a separate, temporary port
+**Status:** Accepted, 2026-12-26
+
+**What:** Pairing listens on its own port, which exists only during the attempt. The phone sends the secret there with `POST /v1/pair`, then waits for the person's answer with `GET /v1/pair`. Both devices work out the six-digit code themselves, and it is never sent. The QR code lasts two minutes, and the person then has two minutes to answer.
+
+**Why:** Pairing has to accept a phone the Mac does not know. On its own port, that exception never exists in the main server, which refuses every unknown key at all times.
+
+**Also decided here:**
+- The first phone to send the right secret is the only one that can use it. It may repeat its request if a reply gets lost
+- The phone's name and key are saved in the Keychain, not in SQLite. Anyone able to change them could let in another phone
+- If the Keychain cannot be read, the app says so. It never makes a new identity instead, because that would silently break the pairing
+
+**Checked:** 16 tests with the pretend phone, including a second phone, a guessed secret, an expired code, an impostor Mac and a declined request. Breaking four of the rules on purpose made the tests fail.
+
+**Other options:** Let unknown phones reach only `/v1/pair` on the main server. That is one port instead of two, but one mistake there would let strangers in.
+
+**Cost:** A second listener that must open and close at the right moments.
 
 ---
 

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/pair.reply.schema.json",
+  "title": "The Mac's answer while pairing",
+  "description": "Mac to phone. compare means show the six-digit code. paired and refused are final.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "state": {
+      "enum": [
+        "compare",
+        "paired",
+        "refused"
+      ]
+    },
+    "message": {
+      "$ref": "common.schema.json#/$defs/text",
+      "description": "What happened, in plain words. Required when refused."
+    },
+    "next_step": {
+      "$ref": "common.schema.json#/$defs/text",
+      "description": "What the person can do about it. Required when refused."
+    }
+  },
+  "required": [
+    "v",
+    "state"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "state": {
+        "const": "refused"
+      }
+    },
+    "required": [
+      "state"
+    ]
+  },
+  "then": {
+    "required": [
+      "message",
+      "next_step"
+    ]
+  }
+}

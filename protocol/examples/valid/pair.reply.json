@@ -1,0 +1,6 @@
+{
+  "v": 1,
+  "state": "refused",
+  "message": "This QR code has expired.",
+  "next_step": "Show a new code on the Mac and scan it again."
+}

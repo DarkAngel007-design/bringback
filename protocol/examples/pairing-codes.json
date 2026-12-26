@@ -1,0 +1,20 @@
+[
+  {
+    "mac_key": "3c8891931ef492fe7762781dd5d535bd14795862aa60d0eae0356786852ea1c3",
+    "phone_key": "ee6eff4cb7c572f2333a6ae83ca556c25416ef5952b176f6779d30c7428e7458",
+    "secret": "6b85ef3dff7bb6fea77cd2b8662cb19b",
+    "code": "470926"
+  },
+  {
+    "mac_key": "e93cc6dee2791558eab0ffef88a7bdef8c10cd3fbffe05706c7f252ac65d2710",
+    "phone_key": "fd17957e700482693a1f33365b810042fced122242f03736ce5845cd715762e4",
+    "secret": "5485cb5d03981cc3bd989290a6be33ca",
+    "code": "888338"
+  },
+  {
+    "mac_key": "57033bb4608a96c3944a5f5d27c2ce5a41f2b87553afcc366a934bb07963736d",
+    "phone_key": "dab4bf75d0d2c0d0902a3ed67537ed16522b29aec2091631fb9074768f6c3cdc",
+    "secret": "6cce0a8c87195cc42ef2fda274f9bbf7",
+    "code": "019089"
+  }
+]

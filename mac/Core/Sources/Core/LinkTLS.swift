@@ -45,13 +45,19 @@ enum LinkTLS {
     /// TLS itself proves that the other side holds the private key. This proves it is a key we know.
     private static func verifier(_ isTrusted: @escaping TrustCheck) -> NIOSSLCustomVerificationCallback {
         { certificates, result in
-            guard let key = try? certificates.first?.extractPublicKey().toSPKIBytes(),
-                  isTrusted(Fingerprint(publicKey: key))
-            else {
+            guard let device = certificates.first.flatMap(Fingerprint.init(certificate:)), isTrusted(device) else {
                 result.succeed(.failed)
                 return
             }
             result.succeed(.certificateVerified)
         }
+    }
+}
+
+extension Fingerprint {
+    /// The key inside a certificate, or nil if it cannot be read.
+    init?(certificate: NIOSSLCertificate) {
+        guard let key = try? certificate.extractPublicKey().toSPKIBytes() else { return nil }
+        self.init(publicKey: key)
     }
 }

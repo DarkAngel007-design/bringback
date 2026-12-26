@@ -4,7 +4,7 @@ You send it, it brings back the result.
 
 Bringback makes a Mac and an Android phone act as one device, with an agent on the Mac that does work on whatever you send. Share three whiteboard photos from the phone, type "make notes", approve the plan, and get a clean PDF back on the phone.
 
-**Status:** early. There is no app to install yet. So far there is the message protocol that all three parts will share, and the secure link between the Mac and the phone.
+**Status:** early. There is no app to install yet. So far there is the message protocol that all three parts will share, and the code that pairs a phone with the Mac and connects them securely.
 
 ## Try what exists
 

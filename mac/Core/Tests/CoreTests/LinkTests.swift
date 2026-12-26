@@ -7,6 +7,8 @@ import Testing
     private let mac: DeviceIdentity
     private let phone: DeviceIdentity
 
+    private let sayYes: RequestHandler = { _ in LinkReply(status: 200) }
+
     init() throws {
         mac = try .generate()
         phone = try .generate()
@@ -51,7 +53,10 @@ import Testing
     }
 
     @Test func silentConnectionIsClosed() async throws {
-        let server = LinkServer(identity: mac, handshakeSeconds: 0.2) { _ in true }
+        let limits = LinkServer.Limits(request: .milliseconds(200))
+        let server = LinkServer(
+            identity: mac, limits: limits, log: { _ in }, isTrusted: { _ in true }, handler: sayYes
+        )
         let port = try await server.start()
         let channel = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
             .connect(host: "127.0.0.1", port: port).get()

@@ -6,6 +6,8 @@ that two separate programs agree and not just one library with itself.
 
 import datetime
 import hashlib
+import hmac
+import json
 import socket
 import ssl
 import threading
@@ -13,19 +15,33 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Self
+from typing import Any, Self
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
-HELLO = b"GET /v1/hello HTTP/1.1\r\nHost: device\r\nConnection: close\r\n\r\n"
 TIMEOUT_SECONDS = 5
 
 
 class WrongDevice(Exception):
     """The other side is not the device we paired with."""
+
+
+class PairingRefused(Exception):
+    """The Mac said no. Holds its reply, with the message and next step to show the person."""
+
+    def __init__(self, reply: dict[str, Any]) -> None:
+        super().__init__(reply["message"])
+        self.reply = reply
+
+
+def pairing_code(mac_key: str, phone_key: str, secret: str) -> str:
+    """The six digits both screens show. Must match `PairingSecret.code` in Core."""
+    message = b"bringback pairing v1" + bytes.fromhex(mac_key) + bytes.fromhex(phone_key)
+    digest = hmac.new(bytes.fromhex(secret), message, hashlib.sha256).digest()
+    return f"{int.from_bytes(digest[:8], 'big') % 1_000_000:06d}"
 
 
 def fingerprint(certificate_der: bytes) -> str:
@@ -42,6 +58,15 @@ class Reply:
     status: int
     body: bytes
     session: ssl.SSLSession | None
+
+
+@dataclass(frozen=True)
+class Attempt:
+    """The Mac accepted the secret. Show the code, then wait for the person at the Mac."""
+
+    code: str
+    port: int
+    mac_key: str
 
 
 @dataclass(frozen=True)
@@ -80,17 +105,42 @@ class FakePhone:
     def fingerprint(self) -> str:
         return fingerprint(self.certificate_der)
 
-    def hello(
+    def start_pairing(self, qr_text: str, name: str = "Pixel 8") -> Attempt:
+        """Scan the QR code and send the secret, but only to the Mac the code names."""
+        qr = json.loads(qr_text)
+        body = json.dumps({"v": 1, "secret": qr["secret"], "name": name}).encode()
+        reply = self.request(qr["port"], qr["key"], "POST", "/v1/pair", body)
+        self._check(reply)
+        return Attempt(
+            pairing_code(qr["key"], self.fingerprint, qr["secret"]), qr["port"], qr["key"]
+        )
+
+    def finish_pairing(self, attempt: Attempt) -> None:
+        """Wait for the answer. A real phone saves the Mac's key only when this returns."""
+        self._check(self.request(attempt.port, attempt.mac_key, "GET", "/v1/pair"))
+
+    @staticmethod
+    def _check(reply: Reply) -> None:
+        answer = json.loads(reply.body)
+        if answer.get("state") == "refused":
+            raise PairingRefused(answer)
+        if reply.status != 200:
+            raise ConnectionError(f"unexpected answer {reply.status}")
+
+    def request(
         self,
         port: int,
         expecting: str,
+        method: str = "GET",
+        path: str = "/v1/hello",
+        body: bytes = b"",
         *,
         show_certificate: bool = True,
         newest_tls: ssl.TLSVersion = ssl.TLSVersion.TLSv1_3,
         session: ssl.SSLSession | None = None,
         context: ssl.SSLContext | None = None,
     ) -> Reply:
-        """Connect to the Mac, check its key, then say hello."""
+        """Connect to the Mac, check its key, then send one request."""
         context = context or self.client_context(show_certificate, newest_tls)
         with (
             socket.create_connection(("127.0.0.1", port), timeout=TIMEOUT_SECONDS) as raw,
@@ -99,14 +149,18 @@ class FakePhone:
             certificate = link.getpeercert(binary_form=True)
             if certificate is None or fingerprint(certificate) != expecting:
                 raise WrongDevice
-            link.sendall(HELLO)
+            head_out = (
+                f"{method} {path} HTTP/1.1\r\nHost: mac\r\nConnection: close\r\n"
+                f"Content-Length: {len(body)}\r\n\r\n"
+            )
+            link.sendall(head_out.encode() + body)
             answer = b""
             while part := link.recv(65536):
                 answer += part
             if not answer:
                 raise ConnectionResetError("the Mac closed the connection without answering")
-            head, _, body = answer.partition(b"\r\n\r\n")
-            return Reply(int(head.split()[1]), body, link.session)
+            head, _, content = answer.partition(b"\r\n\r\n")
+            return Reply(int(head.split()[1]), content, link.session)
 
     def client_context(
         self,
@@ -114,7 +168,7 @@ class FakePhone:
         newest_tls: ssl.TLSVersion = ssl.TLSVersion.TLSv1_3,
     ) -> ssl.SSLContext:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        # Python would check who issued the certificate. `hello` checks the saved key instead.
+        # Python would check who issued the certificate. `request` checks the saved key instead.
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
         context.maximum_version = newest_tls

@@ -82,7 +82,7 @@ One phone per Mac in version 1. If both devices connect at once, keep the phone'
 
 After pairing, the devices find each other with Bonjour. A WebSocket carries messages. HTTPS carries file bytes, with resume and a SHA-256 check.
 
-Every message uses one envelope:
+Every message after pairing uses one envelope:
 
 ```json
 { "v": 1, "type": "job.create", "id": "msg_01", "job_id": "job_01", "body": {} }
