@@ -13,8 +13,13 @@ public enum PictureMaker {
             let size = CGSize(width: image.width, height: image.height)
             image = try Direction.turned(image, quarters: Direction.quarters(of: lines, in: size))
         }
-        let canvas = TextReader.canvas(width: image.width, height: image.height)
-        canvas?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        // The model looks at fixed small squares, so it reads a small photo better when it is enlarged.
+        // More than twice would only be blurry.
+        let scale = min(2, max(1, Double(longestSide) / Double(max(image.width, image.height))))
+        let (width, height) = (Int(Double(image.width) * scale), Int(Double(image.height) * scale))
+        let canvas = TextReader.canvas(width: width, height: height)
+        canvas?.interpolationQuality = .high
+        canvas?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
 
         let data = NSMutableData()
         guard let flat = canvas?.makeImage(),

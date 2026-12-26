@@ -520,6 +520,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 - A number that is not in the text sends the notes back to the model
 - If much of a photo is missing, the notes are sent back too
 - A few missing lines are added by code, under "Also in the photo"
+- Words in the points that the text does not have send the notes back once. While tidying real notes, the model once wrote that an enzyme "converts to" the thing it breaks down
 - If several tries fail, the photos are done one by one. A photo that still fails is included just as it was read, and marked
 
 The PDF is laid out by a small Swift program with Apple's text engine.
@@ -588,15 +589,15 @@ Turning the photo matters as much. One of the owner's pages was stored sideways,
 
 **What:** The agent adds an entry called `bringback-qwen3.5:9b` to Ollama and uses that. It is the same model with room for 8,192 tokens instead of 4,096. It shares the model file and takes about 1 MB.
 
-The photos are then shown at 2,200 pixels instead of 1,600.
+The photos are then shown at 2,200 pixels instead of 1,600. A smaller photo is enlarged, up to twice, because the model looks at small squares of a fixed size.
 
-**Why:** A sharp picture of one page takes 3,700 tokens, and what does not fit is dropped without a word. A request cannot ask for more room. On three crops of a real page, the model found 91 percent of the words instead of 87. That is a small gain, measured on one page.
+**Why:** A sharp picture of one page takes 3,700 tokens, and what does not fit is dropped without a word. A request cannot ask for more room. On crops of a real page, the model found 91 percent of the words instead of 87. That is a small gain, measured on one page.
 
 **Other options:** A stronger model that runs on a Mac with 24 GB. On the same page:
 
 | Model | Size | Words found |
 | --- | --- | --- |
-| Qwen 3.5 9B, sharper picture | 7.6 GB | 89 to 93 percent |
+| Qwen 3.5 9B, sharper picture | 7.6 GB | 90 to 92 percent, over four crops |
 | GLM-OCR | 2.7 GB | 81 to 86 percent |
 | Gemma 4 12B | 7.7 GB | 47 to 74 percent, and it got stuck |
 | Qwen 3.8 27B | 18 GB | stopped, because the Mac ran out of memory |

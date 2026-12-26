@@ -34,6 +34,15 @@ import Testing
         #expect(picture.height == 1200)
     }
 
+    @Test(arguments: [(1000, 1600), (500, 1000)]) func smallPhotoIsEnlargedUpToTwice(side: Int, result: Int) throws {
+        var drawing = Drawing()
+        drawing.size = CGSize(width: side, height: side / 2)
+        try Drawing.save(drawing.image([]), to: file, as: .jpeg)
+        let picture = try open(PictureMaker.jpeg(of: file, longestSide: 1600))
+        #expect(picture.width == result)
+        #expect(picture.height == result / 2)
+    }
+
     @Test func photoThatIsStoredSidewaysIsTurned() throws {
         var drawing = Drawing()
         drawing.size = CGSize(width: 900, height: 600)
