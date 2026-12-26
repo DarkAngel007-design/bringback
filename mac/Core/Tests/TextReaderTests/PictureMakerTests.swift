@@ -15,6 +15,11 @@ import Testing
         return try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
     }
 
+    private func picture() async throws -> CGImage {
+        let file = file
+        return try open(await Photos.alone { try PictureMaker.jpeg(of: file, longestSide: 1600) })
+    }
+
     private func brightness(of image: CGImage) throws -> UInt8 {
         var pixel: [UInt8] = [0]
         let canvas = try #require(CGContext(
@@ -25,56 +30,58 @@ import Testing
         return pixel[0]
     }
 
-    @Test func largePhotoIsMadeSmaller() throws {
+    @Test func largePhotoIsMadeSmaller() async throws {
         var drawing = Drawing()
         drawing.size = CGSize(width: 4000, height: 3000)
         try Drawing.save(drawing.image([]), to: file, as: .jpeg)
-        let picture = try open(PictureMaker.jpeg(of: file, longestSide: 1600))
+        let picture = try await picture()
         #expect(picture.width == 1600)
         #expect(picture.height == 1200)
     }
 
-    @Test(arguments: [(1000, 1600), (500, 1000)]) func smallPhotoIsEnlargedUpToTwice(side: Int, result: Int) throws {
+    @Test(arguments: [(1000, 1600), (500, 1000)])
+    func smallPhotoIsEnlargedUpToTwice(side: Int, result: Int) async throws {
         var drawing = Drawing()
         drawing.size = CGSize(width: side, height: side / 2)
         try Drawing.save(drawing.image([]), to: file, as: .jpeg)
-        let picture = try open(PictureMaker.jpeg(of: file, longestSide: 1600))
+        let picture = try await picture()
         #expect(picture.width == result)
         #expect(picture.height == result / 2)
     }
 
-    @Test func photoThatIsStoredSidewaysIsTurned() throws {
+    @Test func photoThatIsStoredSidewaysIsTurned() async throws {
         var drawing = Drawing()
         drawing.size = CGSize(width: 900, height: 600)
         try Drawing.save(Drawing.sideways(drawing.image([])), to: file, as: .jpeg, orientation: 6)
-        let picture = try open(PictureMaker.jpeg(of: file, longestSide: 1600))
+        let picture = try await picture()
         #expect(picture.width > picture.height)
     }
 
     /// The phone says nothing here, so only the writing tells which way is up.
-    @Test(arguments: 0...3) func pageIsTurnedUntilItsTextIsUpright(quarters: Int) throws {
+    @Test(arguments: 0...3) func pageIsTurnedUntilItsTextIsUpright(quarters: Int) async throws {
         var drawing = Drawing()
         drawing.size = CGSize(width: 1200, height: 800)
         let page = try drawing.image([
             .init(text: "Glycogen is stored", left: 100, top: 100), .init(text: "in the liver", left: 100, top: 200)
         ])
         try Drawing.save(Direction.turned(page, quarters: quarters), to: file, as: .jpeg)
-        let picture = try open(PictureMaker.jpeg(of: file, longestSide: 1600))
+        let picture = try await picture()
         #expect(picture.width > picture.height)
-        let lines = try TextReader.recognize(picture)
+        let lines = try await Photos.alone { try TextReader.recognize(picture) }
         #expect(Direction.quarters(of: lines, in: CGSize(width: picture.width, height: picture.height)) == 0)
         #expect(lines.first?.topCandidates(1).first?.string == "Glycogen is stored")
         // The second reader turns the page too.
-        #expect(try TextReader.read(file).text == "Glycogen is stored\nin the liver")
+        let file = file
+        #expect(try await Photos.alone { try TextReader.read(file).text } == "Glycogen is stored\nin the liver")
     }
 
-    @Test func seeThroughPartsBecomeWhite() throws {
+    @Test func seeThroughPartsBecomeWhite() async throws {
         let canvas = try #require(CGContext(
             data: nil, width: 50, height: 50, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
         try Drawing.save(#require(canvas.makeImage()), to: file, as: .png)
-        #expect(try brightness(of: open(PictureMaker.jpeg(of: file, longestSide: 1600))) > 250)
+        #expect(try await brightness(of: picture()) > 250)
     }
 
     @Test func otherFilesAreRefused() throws {
