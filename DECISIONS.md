@@ -46,6 +46,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 029 | What a saved key is, and which TLS we allow | Accepted | Chunk 1 |
 | 030 | Pair on a separate, temporary port | Accepted | Chunk 1 |
 | 031 | The Mac app's identifier, and no App Sandbox | Accepted | Chunk 1 |
+| 032 | Send any type of file, of any size | Accepted | Chunk 1 |
 
 ---
 
@@ -430,6 +431,24 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** Changing the identifier after release resets every user's permissions. It also holds a GitHub account name, so moving the project to another account would leave it outdated, though still working. Without the sandbox, macOS limits the damage of a bug in our code less, so our own path checks and the separate agent process matter more.
 
 **Revisit if:** We buy a domain before the first release, or want to be on the Mac App Store.
+
+## 032: Send any type of file, of any size
+**Status:** Accepted, 2026-12-26
+
+**What:** Bringback never refuses a transfer because of the file's type or size. The only limits are free space on the receiving device and the speed of the Wi-Fi.
+
+**Why:** Size and format limits in similar apps are a hassle, and nothing goes through a server that would need one.
+
+**How:**
+- File bytes are streamed to disk in pieces and never held in memory whole
+- A transfer that stops continues where it was
+- The receiver checks for free space before it starts, and says how much is missing
+
+**This is about sending files, not jobs.** The agent can work only on the types its tools understand. For any other file it says so, and the file still arrives.
+
+**Other options:** A generous limit, such as 10 GB. It is simpler to test, but it would still surprise someone with a long video.
+
+**Cost:** Very large files need their own tests, for memory use, for resuming and for a full disk.
 
 ---
 
