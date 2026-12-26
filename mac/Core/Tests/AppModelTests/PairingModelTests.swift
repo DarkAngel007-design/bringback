@@ -135,13 +135,13 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     }
 
     @Test func anOldCodeCannotDisturbANewOne() async throws {
-        let model = model(lifetime: 0.3)
+        let model = model(lifetime: 1.5)
         await model.load()
         await model.pair()
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(1000))
         await model.showCode()
         // The first code would have expired by now. The second has not.
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(700))
         guard case .scan = model.screen else { return #expect(Bool(false), "expected the new QR code") }
     }
 
