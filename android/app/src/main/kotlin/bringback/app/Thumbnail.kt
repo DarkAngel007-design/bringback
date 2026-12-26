@@ -38,7 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Small pictures of files. Kept for a while, because we may only read a shared file until it is sent. */
-private object Pictures {
+object Pictures {
     private const val SIDE = 320
     private val known = LruCache<Uri, ImageBitmap>(60)
 
