@@ -4,7 +4,9 @@ version = "0.0.0"
 description = "Send it, and it brings back the result."
 requires-python = ">=3.13"
 license = "Apache-2.0"
-dependencies = []
+dependencies = [
+    "pydantic-ai-slim[openai]==2.84.0",
+]
 
 [dependency-groups]
 dev = [
@@ -18,7 +20,7 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-testpaths = ["protocol/tests", "scripts/tests"]
+testpaths = ["agent", "protocol/tests", "scripts/tests"]
 pythonpath = ["."]
 markers = ["mac: needs a Mac, because it runs the Swift code"]
 addopts = "--strict-markers --strict-config"
