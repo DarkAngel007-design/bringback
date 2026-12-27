@@ -224,7 +224,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 **Cost:** Nobody on the team can review the app code by reading it. To make up for that:
 - behaviour is covered by automated tests and a hand-run checklist for every change
 - pairing and encryption use standard libraries, and someone experienced reviews that code before release
-- the README says openly which parts were written with AI
+- the README said openly which parts were written with AI. The owner took that out on 2026-12-28. It still stands here and in `CLAUDE.md`
 
 **Revisit if:** App bugs start blocking the agent work.
 

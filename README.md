@@ -213,10 +213,6 @@ flowchart TB
 - The agent runs apart from the app. If it crashes, sharing goes on
 - The model only suggests a plan. Code checks it, and decides what runs
 
-## How it is written
-
-The code is written with Claude, an AI model. The project owner decides what gets built and how it should work and feel, and tries it on real devices.
-
 ## License
 
 [Apache 2.0](LICENSE)
