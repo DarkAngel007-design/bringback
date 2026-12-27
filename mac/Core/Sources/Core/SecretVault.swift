@@ -3,12 +3,13 @@ import Foundation
 /// Keeps all secrets of the app in one item of another store, and reads it only once.
 ///
 /// macOS asks the person about each item in the Keychain, and does so again on every try after a no. With
-/// one item there is at most one question, and mostly none.
+/// one item, made by the signed app itself, there is mostly none.
+///
+/// Builds before this one had an item for each secret, and no signature. macOS ties an item to the app that
+/// made it, so moving those over would mean two passwords for each. They are left alone, and the person pairs
+/// once more instead.
 public final class SecretVault: SecretStore, @unchecked Sendable {
     static let item = "vault"
-    /// Items of earlier versions. Without the first two there is no pairing, so they must not get lost.
-    static let needed = ["device-key", "paired-phones"]
-    static let helpful = ["remote-key", "control-key", "anywhere"]
 
     private let store: any SecretStore
     private let patience: TimeInterval
@@ -57,7 +58,7 @@ public final class SecretVault: SecretStore, @unchecked Sendable {
         if let refusal, now().timeIntervalSince(refusal.time) < patience { throw refusal.error }
         do {
             let loaded = try store.read(Self.item).map { try JSONDecoder().decode([String: Data].self, from: $0) }
-            let found = try loaded ?? moveIn()
+            let found = loaded ?? [:]
             values = found
             refusal = nil
             return found
@@ -65,17 +66,5 @@ public final class SecretVault: SecretStore, @unchecked Sendable {
             refusal = (error, now())
             throw error
         }
-    }
-
-    /// Takes over what an earlier version has left. Nothing is removed before all of it is safe in here.
-    private func moveIn() throws -> [String: Data] {
-        var found: [String: Data] = [:]
-        for name in Self.needed { found[name] = try store.read(name) }
-        // The person can allow these again on the phone, so a no is no reason to stop.
-        for name in Self.helpful { found[name] = (try? store.read(name)) ?? nil }
-        guard !found.isEmpty else { return found }
-        try store.write(Self.item, JSONEncoder().encode(found))
-        for name in Self.needed + Self.helpful { try? store.remove(name) }
-        return found
     }
 }

@@ -51,24 +51,13 @@ private final class AskingStore: SecretStore, @unchecked Sendable {
         #expect(try vault.read("device-key") == Data([1]))
     }
 
-    @Test func movesInFromTheEarlierVersion() throws {
-        for (index, name) in (SecretVault.needed + SecretVault.helpful).enumerated() {
-            store.write(name, Data([UInt8(index)]))
-        }
-        store.refused.with { $0 = ["anywhere"] }
-        let vault = vault()
-        #expect(try vault.read("device-key") == Data([0]) && vault.read("control-key") == Data([3]))
-        #expect(try vault.read("anywhere") == nil)
-        #expect(store.memory.read("device-key") == nil, "no second copy of a key stays behind")
-        #expect(store.asked.with { $0.count } == 5)
-        #expect(try self.vault().read("paired-phones") == Data([1]))
-    }
-
-    @Test func aNoWhileMovingLosesNothing() throws {
+    /// Even a look at them would make macOS ask for the password.
+    @Test func leavesTheItemsOfEarlierVersionsAlone() throws {
         store.write("device-key", Data([1]))
-        store.write("paired-phones", Data([2]))
-        store.refused.with { $0 = ["paired-phones"] }
-        #expect(throws: AskingStore.Refusal.self) { try vault().read("device-key") }
-        #expect(store.memory.read("device-key") == Data([1]) && store.memory.read("vault") == nil)
+        let vault = vault()
+        #expect(try vault.read("device-key") == nil)
+        try vault.write("device-key", Data([2]))
+        #expect(try self.vault().read("device-key") == Data([2]) && store.memory.read("device-key") == Data([1]))
+        #expect(store.asked.with { $0 } == ["vault"])
     }
 }
