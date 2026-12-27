@@ -149,6 +149,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        if let folder = UserDefaults.standard.string(forKey: "checkLock") {
+            Task {
+                await LockCheck(folder: URL(filePath: folder)).run(lock: RealMacControls().lock)
+                exit(0)
+            }
+            return
+        }
         #endif
         let models = NotchModels(
             pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs, clip: clip,

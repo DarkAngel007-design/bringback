@@ -12,5 +12,7 @@
 	<string>Files from your phone are saved in a Bringback folder in Downloads.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Bringback finds your phone on this network, so files can go straight to it.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>To show you who is at your Mac while it is locked. Photos go to your own phone only.</string>
 </dict>
 </plist>

@@ -946,6 +946,21 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 060: Unlock the Mac from the phone
+**Status:** The owner chose on 2026-12-27 to keep the password on the phone. Not built yet: it depends on a test at the lock screen of a real Mac. It is part of the review in 016
+
+**The problem:** 052 and 056 left the lock screen out on purpose. So a Mac that is locked, as it should be when nobody is there, cannot be used from away.
+
+**What:** The person types the Mac's password on the phone once. The phone keeps it encrypted with a key that needs a finger each time, never the PIN, and that stops working when somebody adds a finger. To unlock, the phone sends it over the paired connection, and the Mac types it. The Mac never saves it, so a stolen Mac does not hold it.
+
+**The limits:** The Mac types only while the lock screen is there, and looks again before each letter, so that the password cannot end up in another window. It tries once and does not repeat a wrong password. It locks again when the phone leaves. The password is never in a log.
+
+**Other options:** Typing it on the phone each time is safer still, and slower. Saving it on the Mac, as similar apps do, would leave it on the device that may be stolen. Apple's Screen Sharing would need another app and open a second way in.
+
+**Cost:** Whoever has the unlocked phone and the finger has the Mac. The Mac must be awake and somebody must have logged in since it was started, because Bringback does not run before that.
+
+---
+
 ## Still open
 
 | Question | Needed by |
