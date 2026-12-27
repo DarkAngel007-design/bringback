@@ -8,6 +8,9 @@ import OpenDirectory
 /// The lock screen of this Mac: whether it is there, typing into it, and how often somebody got it wrong.
 @MainActor
 enum LockScreen {
+    /// How many letters the last password had. A wrong one stays in the field.
+    private static var leftBehind = 0
+
     static var isLocked: Bool {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
         return session?["CGSSessionScreenIsLocked"] as? Bool ?? false
@@ -25,17 +28,24 @@ enum LockScreen {
         guard isLocked else { return false }
         wake()
         try? await Task.sleep(for: .milliseconds(700))
-        // Since macOS 26 the field appears only with the first key, which is then lost. An arrow types nothing.
-        press(ControlInput.Key.right.code)
-        try? await Task.sleep(for: .milliseconds(900))
-        for letter in password {
+        for key in LockKey.keys(for: password, leftBehind: leftBehind) {
             guard isLocked else { return false }
-            press(0, typing: String(letter))
-            try? await Task.sleep(for: .milliseconds(25))
+            press(key)
+            // The field needs a moment to appear.
+            try? await Task.sleep(for: .milliseconds(key == .arrow ? 900 : 25))
         }
-        guard isLocked else { return false }
-        press(ControlInput.Key.return.code)
+        leftBehind = password.count
         return true
+    }
+
+    private static func press(_ key: LockKey) {
+        switch key {
+        case .arrow: press(ControlInput.Key.right.code)
+        case .selectAll: press(MacKeyboard.code(for: "a") ?? 0, holding: .maskCommand)
+        case .delete: press(ControlInput.Key.delete.code)
+        case .letter(let letter): press(0, typing: String(letter))
+        case .enter: press(ControlInput.Key.return.code)
+        }
     }
 
     /// macOS counts wrong passwords by itself, and starts again after a right one. Nil if it does not say.
@@ -51,9 +61,11 @@ enum LockScreen {
         return policy["failedLoginCount"] as? Int
     }
 
-    private static func press(_ code: CGKeyCode, typing text: String? = nil) {
+    private static func press(_ code: CGKeyCode, typing text: String? = nil, holding flags: CGEventFlags = []) {
         for isDown in [true, false] {
             let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown)
+            // Set also if there are none, so that a key held at the Mac does not turn a letter into a command.
+            event?.flags = flags
             if let text {
                 let units = Array(text.utf16)
                 event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)

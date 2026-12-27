@@ -48,7 +48,7 @@ public final class UnlockModel {
         case .wrong: misses += 1
         default: break
         }
-        logger.info("The phone wanted to unlock this Mac: \(result.rawValue)")
+        logger.info("The phone wanted to unlock this Mac: \(result.rawValue, privacy: .public)")
         return result
     }
 

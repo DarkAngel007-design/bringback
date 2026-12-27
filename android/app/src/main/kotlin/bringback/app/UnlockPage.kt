@@ -50,7 +50,7 @@ fun UnlockPage(state: ControlActivity.State.MacLocked, unlock: (String?) -> Unit
     // On purpose only in memory, and gone when the page is.
     var password by remember { mutableStateOf("") }
     val usesSaved = state.isSaved && !wantsAnother
-    LaunchedEffect(state) { if (state.problem == R.string.unlock_wrong) password = "" }
+    LaunchedEffect(state) { if (state.problem != null) password = "" }
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(32.dp),
         Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
