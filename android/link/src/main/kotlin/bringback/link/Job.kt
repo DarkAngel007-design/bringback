@@ -25,6 +25,9 @@ public sealed interface LiveNews {
     /** The person at the Mac wants to see this screen, or does not any more. */
     public data class Screen(val isWanted: Boolean) : LiveNews
 
+    /** For this phone's screen, while the Mac shows it. */
+    public data class Touch(val input: TouchInput) : LiveNews
+
     public companion object {
         /** Null for anything that this version does not know. */
         internal fun read(text: String): LiveNews? = quietly {
@@ -37,6 +40,7 @@ public sealed interface LiveNews {
                 "job.status" -> Job(strictJson.decodeFromJsonElement<StatusBody>(body).state)
                 "pair.end" -> Unpaired.takeIf { LiveMessage.isUnpaired(text) }
                 "display.ask" -> Display(strictJson.decodeFromJsonElement<ScreenBody>(body).wanted)
+                "touch.input" -> strictJson.decodeFromJsonElement<TouchBody>(body).read()?.let(::Touch)
                 "screen.ask" -> Screen(strictJson.decodeFromJsonElement<ScreenBody>(body).wanted)
                 else -> null
             }

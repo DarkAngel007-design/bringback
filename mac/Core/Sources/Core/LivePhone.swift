@@ -108,6 +108,10 @@ public final class LivePhone: Sendable {
         say("screen.ask", ["wanted": isWanted])
     }
 
+    /// Does this on the phone. It obeys only while it shows its screen here.
+    @discardableResult
+    public func touch(_ input: TouchInput) -> Bool { say("touch.input", input.body) }
+
     /// Asks the phone to be a display, or says that it is over. Returns false if the phone is not here.
     @discardableResult
     public func askForDisplay(_ isWanted: Bool) -> Bool {

@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/touch.input.schema.json",
+  "title": "A finger or a key, for the phone",
+  "description": "Mac to phone, on the open line, while the phone shows its screen on the Mac. The phone ignores it at any other time. x and y are shares of its screen, from the top left corner as the person holds it. text, key and edit go only with what has the same name.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "touch.input"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "do": {
+          "enum": [
+            "down",
+            "move",
+            "up",
+            "back",
+            "home",
+            "recents",
+            "text",
+            "key",
+            "edit"
+          ]
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "key": {
+          "enum": [
+            "return",
+            "delete",
+            "left",
+            "right",
+            "up",
+            "down",
+            "tab"
+          ]
+        },
+        "edit": {
+          "enum": [
+            "copy",
+            "paste",
+            "cut",
+            "select_all"
+          ]
+        }
+      },
+      "required": [
+        "do"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "down",
+                  "move",
+                  "up"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "text": false,
+              "key": false,
+              "edit": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "back",
+                  "home",
+                  "recents"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "do"
+            ],
+            "properties": {
+              "x": false,
+              "y": false,
+              "text": false,
+              "key": false,
+              "edit": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "text"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "x": false,
+              "y": false,
+              "key": false,
+              "edit": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "key"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "x": false,
+              "y": false,
+              "text": false,
+              "edit": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "edit"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "edit"
+            ],
+            "properties": {
+              "x": false,
+              "y": false,
+              "text": false,
+              "key": false
+            }
+          }
+        }
+      ]
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

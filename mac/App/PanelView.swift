@@ -130,7 +130,7 @@ struct PanelView: View {
         }
         .controlSize(.large)
         .disabled(!presence.isHere && screen.state == .off)
-        .help("Shows your phone's screen in a window. Your phone asks you each time, and nothing is recorded.")
+        .help("Shows your phone's screen, for your mouse and keyboard as well. Your phone asks each time.")
     }
 
     private var useAsDisplay: some View {

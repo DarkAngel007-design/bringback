@@ -851,7 +851,7 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 ## 054: Show the phone's screen on the Mac
 **Status:** Asked for by the owner on 2026-12-27, view only and with a yes on the phone each time. Version 1 was to have no mirroring
 
-**What:** The person asks for it in the menu bar panel. The phone then shows Android's own question, or a notification that leads to it if the app is not open. After a yes, the screen shows in a normal window on the Mac. Closing the window, the stop button on the phone, or locking a newer phone ends it. Nothing is recorded, and the Mac cannot press anything on the phone.
+**What:** The person asks for it in the menu bar panel. The phone then shows Android's own question, or a notification that leads to it if the app is not open. After a yes, the screen shows in a normal window on the Mac. Closing the window, the stop button on the phone, or locking a newer phone ends it. Nothing is recorded. Decision 057 added the mouse and the keyboard.
 
 **How:** The phone's video chip makes H.264, and the phone sends it as the body of one long request to the Mac, `POST /v1/screen`. That uses the TLS and the saved keys that we have, and works from anywhere without anything new. At home it is up to 1920 pixels and 60 pictures a second, and over the internet 1280 and 30. On a slow network the phone skips pictures, because it makes the next one only once the last one is on its way. The Mac refuses a screen that it has not asked for.
 
@@ -896,6 +896,21 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 **Cost:** With several displays, the picture shows only the main one, and the trackpad reaches all of them. The login screen of a locked Mac cannot be used from the phone.
 
 **Testing:** A virtual phone may have no finger. A build with `-PforVirtualPhone` takes its PIN instead, and must not be put on a real phone.
+
+---
+
+## 057: Mouse and keyboard on the mirrored phone
+**Status:** Asked for by the owner on 2026-12-27. It changes 054, which was view only
+
+**What:** Over the mirrored phone, the mouse is a finger: click, long press and drag. Two fingers on the trackpad scroll, a right click or Escape goes back, and what the person types goes into the active text field. ⌘C, ⌘V, ⌘X and ⌘A work with the phone's own clipboard.
+
+**How:** Android gives an app only one way to touch other apps without developer options, and that is an accessibility service. The person turns it on once in the settings of Android, after a page of ours that explains it.
+
+**What keeps it small:** The service gets no events and may not read the window content, so it cannot see what is on the screen. The app passes something on to it only while the phone shows its screen on the Mac, which needs a yes in Android's own question each time. It does nothing while the phone is locked, so nobody can unlock it from the Mac. Only the paired Mac can say anything at all.
+
+**Other options:** scrcpy with USB debugging, which the owner does not want. A Bluetooth keyboard and mouse, which the Mac cannot pretend to be. A keyboard app of our own, which would only type.
+
+**Cost:** The permission is a powerful one, and Android says so in strong words. Typing needs Android 13 or later. For an app from outside of the Play Store, Android may first want "Allow restricted settings" on the app's own page, and a phone with Advanced Protection refuses it. Google Play has strict rules for such services, so a release there would need its approval.
 
 ---
 

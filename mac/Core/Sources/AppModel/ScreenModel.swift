@@ -45,6 +45,12 @@ public final class ScreenModel {
         end()
     }
 
+    /// For the mouse and the keyboard over the phone's screen. Nothing happens while there is none.
+    public func touch(_ input: TouchInput) {
+        guard state == .showing else { return }
+        live.touch(input)
+    }
+
     /// Shows what the phone sends until it is over. Returns false if nobody has asked for it.
     public func show(_ feed: ScreenFeed) async -> Bool {
         guard state == .asking else { return false }

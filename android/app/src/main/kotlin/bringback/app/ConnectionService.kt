@@ -39,6 +39,7 @@ import bringback.link.LiveNews
 import bringback.link.MacAddress
 import bringback.link.PhoneServer
 import bringback.link.SentText
+import bringback.link.TouchInput
 import java.io.IOException
 import java.net.InetAddress
 import kotlinx.coroutines.CoroutineScope
@@ -62,6 +63,7 @@ class ConnectionService : Service() {
     }
     private var server: PhoneServer? = null
     private var isRunning = false
+    private var hasOfferedTouch = false
 
     /** The last state of a job that the person has seen or heard of. */
     private var told: JobState? = null
@@ -252,6 +254,7 @@ class ConnectionService : Service() {
                     notifications.cancel(DISPLAY)
                 }
             }
+            is LiveNews.Touch -> scope.launch { touch(news.input) }
             is LiveNews.Screen -> scope.launch { if (news.isWanted) askForScreen() else stopScreen() }
         }
     }
@@ -278,8 +281,19 @@ class ConnectionService : Service() {
         notifications.notify(id, notification)
     }
 
-    private suspend fun askForScreen() =
+    private suspend fun askForScreen() {
+        hasOfferedTouch = false
         offer(ScreenActivity::class.java, SCREEN, R.string.screen_wanted, R.string.screen_wanted_text)
+    }
+
+    /** From the Mac's mouse or keyboard. Without the permission, the person hears of it once for each time. */
+    private suspend fun touch(input: TouchInput) {
+        if (!bringback.isScreenShown) return
+        if (TouchService.isOn) return TouchService.take(input)
+        if (hasOfferedTouch) return
+        hasOfferedTouch = true
+        offer(TouchActivity::class.java, TOUCH, R.string.touch_wanted, R.string.touch_wanted_text)
+    }
 
     private fun stopScreen() {
         notifications.cancel(SCREEN)
@@ -416,6 +430,7 @@ class ConnectionService : Service() {
         private const val STATUS = 3
         private const val NEW_FILE = 4
         private const val LINK = 5
+        private const val TOUCH = 10
 
         /** "Your Mac needs your OK". Not needed any more once the app is open. */
         const val JOB = 6

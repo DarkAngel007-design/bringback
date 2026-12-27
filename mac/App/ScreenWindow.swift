@@ -2,8 +2,10 @@ import AppKit
 import AppModel
 import AVFoundation
 import Core
+import SwiftUI
 
-/// The window with the phone's screen. It opens with the first picture, and closing it stops the phone.
+/// The window with the phone's screen. It opens with the first picture, and closing it stops the phone. The mouse
+/// and the keyboard work in it as a finger and a keyboard do on the phone.
 @MainActor
 final class ScreenWindow: NSObject, NSWindowDelegate {
     private let screen: ScreenModel
@@ -18,6 +20,7 @@ final class ScreenWindow: NSObject, NSWindowDelegate {
         super.init()
         screen.onPart = { [weak self] in self?.draw($0) }
         screen.onEnd = { [weak self] in self?.end() }
+        view.touch = { [weak screen] in screen?.touch($0) }
     }
 
     private func draw(_ part: ScreenPart) {
@@ -50,6 +53,7 @@ final class ScreenWindow: NSObject, NSWindowDelegate {
             window.center()
             self.window = window
             window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(view)
             NSApp.activate()
         } else {
             let frame = window.frame
@@ -67,7 +71,27 @@ final class ScreenWindow: NSObject, NSWindowDelegate {
         window.contentMinSize = CGSize(width: 160, height: 160)
         window.contentView = view
         window.delegate = self
+        window.addTitlebarAccessoryViewController(buttons())
         return window
+    }
+
+    /// What the lower edge of an Android phone has.
+    private func buttons() -> NSTitlebarAccessoryViewController {
+        let screen = screen
+        let row = HStack(spacing: 2) {
+            ForEach(PhoneButton.allCases, id: \.self) { button in
+                Button { screen.touch(button.input) } label: { Image(systemName: button.symbol) }
+                    .help(button.name)
+                    .accessibilityLabel(button.name)
+            }
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 8)
+        let accessory = NSTitlebarAccessoryViewController()
+        accessory.view = NSHostingView(rootView: row)
+        accessory.view.frame.size = accessory.view.fittingSize
+        accessory.layoutAttribute = .trailing
+        return accessory
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -88,20 +112,30 @@ final class ScreenWindow: NSObject, NSWindowDelegate {
     }
 }
 
-private final class ScreenView: NSView {
-    let pictures = AVSampleBufferDisplayLayer()
+private enum PhoneButton: CaseIterable {
+    case back, home, recents
 
-    init() {
-        super.init(frame: .zero)
-        pictures.videoGravity = .resizeAspect
-        pictures.backgroundColor = .black
-        layer = pictures
-        wantsLayer = true
-        setAccessibilityElement(true)
-        setAccessibilityRole(.image)
-        setAccessibilityLabel("Your phone's screen")
+    var input: TouchInput {
+        switch self {
+        case .back: .back
+        case .home: .home
+        case .recents: .recents
+        }
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
+    var name: String {
+        switch self {
+        case .back: "Back"
+        case .home: "Home"
+        case .recents: "Recent Apps"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .back: "chevron.backward"
+        case .home: "circle"
+        case .recents: "square.on.square"
+        }
+    }
 }

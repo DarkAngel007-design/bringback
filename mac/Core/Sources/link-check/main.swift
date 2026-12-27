@@ -114,6 +114,9 @@ let displays = Displays()
         let isWanted = words[1] == "on"
         try await screens.want(isWanted, file: words.count > 2 ? words[2] : nil)
         return ["ok": live.askForScreen(isWanted)]
+    case "touch":
+        // "touch down 0.5 0.5", "touch text Hello", "touch back"
+        return ["ok": touchInput(words).map { live.touch($0) } ?? false]
     case "display":
         // "fake" sends a few bytes, "real" adds a display to this Mac, and "off" ends it.
         guard words.count > 1 else { return await displays.seen }
@@ -242,7 +245,7 @@ let displays = Displays()
         let id = try tunnel.id(secret: tunnelSecret)
         live.sayAnywhere(id: id)
         return ["id": id]
-    case "screen", "display":
+    case "screen", "display", "touch":
         return try await runPictures(words)
     case "job":
         // job <state> [step]: the agent's job is at this point now. "job none" puts it away.

@@ -33,6 +33,7 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `display.ask` | Mac to phone | My person wants to use you as a display, or does not any more |
 | `display.open` | Phone to Mac | This is how large my screen is. Sent with `POST /v1/display`, and the answer is the picture |
 | `control.input` | Phone to Mac | Move the pointer, click, scroll or type this |
+| `touch.input` | Mac to phone | Put a finger here, move it, lift it, or type this, while I show your screen |
 | `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. Said on the open line, and with `POST /v1/unpair` in either direction if there is none |
 
 ## The phone's screen

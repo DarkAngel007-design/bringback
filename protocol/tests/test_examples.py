@@ -44,6 +44,7 @@ EXPECTED_FAILURES = {
     "display.ask": ("$.body", "required"),  # does not say what it wants
     "display.open": ("$.body.height", "minimum"),  # is as flat as a line
     "control.input": ("$.body.key", "enum"),  # wants a key that nobody offers
+    "touch.input": ("$.body.y", "maximum"),  # a finger next to the phone
     "pair.end": ("$.body", "additionalProperties"),  # tries to unpair somebody else
 }
 ENVELOPE_TYPES = sorted(EXPECTED_FAILURES)

@@ -69,6 +69,10 @@ class BringbackApp : Application() {
     /** Whether the person at the Mac wants to use this phone as a display. */
     val isDisplayWanted = MutableStateFlow(false)
 
+    /** Whether the Mac shows this screen right now. Only then do its mouse and keyboard work here. */
+    @Volatile
+    var isScreenShown = false
+
     /** How often one of the pages that the Mac opens has opened, because Android may block that. */
     var openings = 0
 

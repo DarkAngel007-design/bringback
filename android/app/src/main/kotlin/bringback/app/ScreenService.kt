@@ -101,6 +101,7 @@ class ScreenService : Service() {
             }
             val line = ScreenLine(identity, mac.key)
             this@ScreenService.line = line
+            bringback.isScreenShown = true
             line.hold(address, capture::run)
         } catch (error: IOException) {
             Log.w(TAG, "Could not share the screen", error)
@@ -118,6 +119,7 @@ class ScreenService : Service() {
     }
 
     override fun onDestroy() {
+        bringback.isScreenShown = false
         capture?.stop()
         line?.hangUp()
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(turned)
@@ -140,7 +142,9 @@ class ScreenService : Service() {
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.screen_on))
-            .setContentText(getString(R.string.screen_on_text))
+            .setContentText(
+                getString(if (TouchService.isOn) R.string.screen_controlled_text else R.string.screen_on_text)
+            )
             .addAction(0, getString(R.string.screen_stop), stop)
             .setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
