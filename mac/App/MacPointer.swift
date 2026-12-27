@@ -4,6 +4,7 @@ import Core
 
 /// Moves the pointer and types, as a mouse and a keyboard would. macOS allows it under Accessibility.
 final class MacPointer: MacInput {
+    private let wheel = MacWheel()
     private var isHeld = false
     private var clicks = 0
     private var lastClick = (time: Date.distantPast, place: CGPoint.zero)
@@ -21,11 +22,7 @@ final class MacPointer: MacInput {
         case .place(let across, let down):
             let screen = CGDisplayBounds(CGMainDisplayID())
             go(to: CGPoint(x: screen.minX + across * screen.width, y: screen.minY + down * screen.height))
-        case .scroll(let across, let down):
-            CGEvent(
-                scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(down), wheel2: Int32(across),
-                wheel3: 0
-            )?.post(tap: .cghidEventTap)
+        case .scroll(let across, let down): wheel.roll(across: across, down: down)
         case .click:
             count()
             mouse(.leftMouseDown)
@@ -45,6 +42,7 @@ final class MacPointer: MacInput {
             mouse(.leftMouseUp)
         case .text(let text): type(text)
         case .key(let key): press(key.code)
+        case .gesture(let gesture): perform(gesture)
         }
     }
 
@@ -98,10 +96,24 @@ final class MacPointer: MacInput {
         }
     }
 
-    private func press(_ code: CGKeyCode) {
+    private func perform(_ gesture: ControlInput.Gesture) {
+        switch gesture {
+        case .missionControl: MissionControl.open()
+        case .appWindows: MissionControl.open(.appWindows)
+        case .showDesktop: MissionControl.open(.desktop)
+        case .apps: MissionControl.openApps()
+        // macOS has no other way for these than the keys of its own shortcuts. Arrows count as function keys.
+        case .nextSpace: press(ControlInput.Key.right.code, with: [.maskControl, .maskSecondaryFn])
+        case .previousSpace: press(ControlInput.Key.left.code, with: [.maskControl, .maskSecondaryFn])
+        case .zoomIn: press(24, with: .maskCommand)
+        case .zoomOut: press(27, with: .maskCommand)
+        }
+    }
+
+    private func press(_ code: CGKeyCode, with flags: CGEventFlags = []) {
         for isDown in [true, false] {
             let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown)
-            event?.flags = []
+            event?.flags = flags
             event?.post(tap: .cghidEventTap)
         }
     }

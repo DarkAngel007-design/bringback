@@ -87,7 +87,7 @@
     <string name="control_asking">Click Allow on your Mac. It asks at the top of the screen, only this once.</string>
     <string name="control_no_finger">This needs a fingerprint on your phone. Add one in Settings first. A PIN is not enough to control your Mac.</string>
     <string name="control_not_unlocked">It stayed locked. Try again with your finger.</string>
-    <string name="control_pad">One finger moves the pointer, a tap clicks.\nTwo fingers scroll, and a tap with two is a right click.\nTap, then hold and move to drag.</string>
+    <string name="control_pad">Tap to click, tap with two for a right click.\nTap, then hold and move to drag.\n\nTwo fingers scroll and zoom.\n\nThree up: all windows\nThree down: windows of this app\nThree left or right: next desktop\n\nFour together: apps\nFour apart: show the desktop</string>
     <string name="control_not_allowed">macOS does not let your Mac show its screen yet. Click the %1$s icon in its menu bar to see what to do.\n\nThe trackpad and the keyboard may work already.</string>
     <string name="control_close">Close</string>
     <string name="control_screen">Screen of your Mac</string>

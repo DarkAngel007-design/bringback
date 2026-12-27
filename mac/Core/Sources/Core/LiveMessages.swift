@@ -22,6 +22,18 @@ public enum ControlInput: Equatable, Sendable {
         case `return`, delete, escape, tab, left, right, up, down // swiftlint:disable:this identifier_name
     }
 
+    /// What macOS does for several fingers on its own trackpad.
+    public enum Gesture: String, Sendable {
+        case missionControl = "mission_control"
+        case appWindows = "app_windows"
+        case nextSpace = "next_space"
+        case previousSpace = "previous_space"
+        case showDesktop = "show_desktop"
+        case apps
+        case zoomIn = "zoom_in"
+        case zoomOut = "zoom_out"
+    }
+
     /// In points, as the person sees them.
     case move(across: Double, down: Double)
     /// Shares of the main display, from its top left corner.
@@ -32,6 +44,7 @@ public enum ControlInput: Equatable, Sendable {
     case press, release
     case text(String)
     case key(Key)
+    case gesture(Gesture)
 }
 
 /// What the phone says on its open line. See `protocol/schemas/phone.ready.schema.json` and `drag.*`.
@@ -148,6 +161,8 @@ public enum LiveMessage: Equatable, Sendable {
             case ("text", ["text"]):
                 (fields["text"] as? String).flatMap { (1...500).contains($0.unicodeScalars.count) ? .text($0) : nil }
             case ("key", ["key"]): (fields["key"] as? String).flatMap(ControlInput.Key.init).map(ControlInput.key)
+            case ("gesture", ["gesture"]):
+                (fields["gesture"] as? String).flatMap(ControlInput.Gesture.init).map(ControlInput.gesture)
             default: nil
             }
             return input.map { .input(token: token, $0) }

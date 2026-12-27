@@ -64,6 +64,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import bringback.app.ControlActivity.State
 import bringback.link.ControlInput
 import bringback.link.ControlInput.Key
+import bringback.link.ControlInput.What
 import bringback.link.DisplayLine
 import bringback.link.MacAddress
 import java.io.IOException
@@ -71,6 +72,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The Mac on this phone. [line] gets its picture, and [say] tells it what the fingers do. */
@@ -290,8 +293,13 @@ private fun Fingers(look: Look, room: Size, hasScreen: Boolean, say: (ControlInp
     val density = LocalDensity.current.density
     val slop = LocalViewConfiguration.current.touchSlop
     val feel = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    // Scrolls on after the fingers have left, until the next one stops it.
+    var rolling by remember { mutableStateOf<Job?>(null) }
     val pad = remember(room, hasScreen) {
         object : Touchpad.Pad {
+            private var pinched = 1f
+
             override fun move(by: Offset) {
                 val step = quicker(by, density)
                 if (!hasScreen) return say(ControlInput.Move(step.x / density, step.y / density))
@@ -305,9 +313,43 @@ private fun Fingers(look: Look, room: Size, hasScreen: Boolean, say: (ControlInp
 
             override fun scroll(by: Offset) = say(ControlInput.Scroll(by.x * SCROLL / density, by.y * SCROLL / density))
 
-            override fun zoom(factor: Float) {
-                if (hasScreen) look.zoom = (look.zoom * factor).coerceIn(1f, 6f)
+            override fun fling(speed: Offset) {
+                rolling = scope.launch {
+                    var now = speed.coerce(FASTEST * density)
+                    while (now.getDistance() > SLOWEST * density) {
+                        delay(FRAME)
+                        scroll(now * (FRAME / 1000f))
+                        now *= FADES
+                    }
+                }
             }
+
+            override fun zoom(factor: Float) {
+                if (hasScreen) {
+                    look.zoom = (look.zoom * factor).coerceIn(1f, 6f)
+                    return
+                }
+                // Nothing to look at closely here, so what is on the Mac gets larger, step by step.
+                pinched *= factor
+                if (pinched !in 1 / STEP..STEP) {
+                    say(ControlInput.Gesture(if (pinched > 1) What.ZOOM_IN else What.ZOOM_OUT))
+                    pinched = 1f
+                }
+            }
+
+            override fun swipe(way: Touchpad.Way) = gesture(
+                when (way) {
+                    Touchpad.Way.UP -> What.MISSION_CONTROL
+                    Touchpad.Way.DOWN -> What.APP_WINDOWS
+                    // The desktops move along with the fingers, as on the Mac.
+                    Touchpad.Way.LEFT -> What.NEXT_SPACE
+                    Touchpad.Way.RIGHT -> What.PREVIOUS_SPACE
+                }
+            )
+
+            override fun pinch(isClosing: Boolean) = gesture(if (isClosing) What.APPS else What.SHOW_DESKTOP)
+
+            private fun gesture(what: What) = tap(ControlInput.Gesture(what))
 
             override fun click() = tap(ControlInput.Click)
 
@@ -327,6 +369,7 @@ private fun Fingers(look: Look, room: Size, hasScreen: Boolean, say: (ControlInp
         Modifier.fillMaxSize().pointerInput(pad) {
             val touchpad = Touchpad(slop, pad)
             awaitEachGesture {
+                rolling?.cancel()
                 do {
                     val event = awaitPointerEvent()
                     val down = event.changes.filter { it.pressed }.sortedBy { it.id.value }
@@ -390,3 +433,14 @@ private val keys = listOf(
 )
 
 private const val SCROLL = 1.6f
+
+/** How scrolling runs out: each picture a little slower, between these speeds in dp per second. */
+private const val FRAME = 16L
+private const val FADES = 0.955f
+private const val FASTEST = 4000f
+private const val SLOWEST = 30f
+
+/** How far two fingers part for one step of the Mac's own zoom. */
+private const val STEP = 1.25f
+
+private fun Offset.coerce(most: Float): Offset = getDistance().let { if (it > most) this * (most / it) else this }

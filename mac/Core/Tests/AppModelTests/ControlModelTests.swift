@@ -116,6 +116,7 @@ private struct NoScreen: ScreenSource {
         (["do": "at", "x": 0.5, "y": 1], .place(across: 0.5, down: 1)),
         (["do": "at", "x": 0.5, "y": 1.1], nil), (["do": "move", "x": 1], nil),
         (["do": "click", "x": 1, "y": 1], nil), (["do": "key", "key": "escape"], .key(.escape)),
+        (["do": "gesture", "gesture": "next_space"], .gesture(.nextSpace)), (["do": "gesture"], nil),
         (["do": "key", "key": "power"], nil), (["do": "text", "text": ""], nil), (["do": "run"], nil)
     ] as [([String: any Sendable], ControlInput?)])
     func refusesWhatDoesNotBelong(_ what: [String: any Sendable], _ expected: ControlInput?) throws {

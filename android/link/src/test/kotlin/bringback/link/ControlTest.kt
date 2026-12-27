@@ -97,7 +97,8 @@ class ControlTest {
             ControlInput.Press to "press",
             ControlInput.Release to "release",
             ControlInput.Text("Grüße 👋") to "text(\"Grüße 👋\")"
-        ) + ControlInput.Key.entries.map { ControlInput.KeyPress(it) to null }
+        ) + ControlInput.Key.entries.map { ControlInput.KeyPress(it) to null } +
+            ControlInput.What.entries.map { ControlInput.Gesture(it) to null }
         for ((input, expected) in all) {
             assertTrue(line.say(LiveMessage.Input(token, input)))
             val event = mac.ask("live")

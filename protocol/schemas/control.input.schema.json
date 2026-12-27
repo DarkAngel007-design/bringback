@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bringback.invalid/protocol/v1/control.input.schema.json",
   "title": "A finger or a key, for the Mac",
-  "description": "Phone to Mac, on the open line, with the token from the remote.reply that opened control at POST /v1/control. x and y go with move and scroll as points, and with at as shares of the main display, from its top left corner. text goes with text only, and key with key only.",
+  "description": "Phone to Mac, on the open line, with the token from the remote.reply that opened control at POST /v1/control. x and y go with move and scroll as points, and with at as shares of the main display, from its top left corner. text goes with text only, key with key only, and gesture with gesture only.",
   "type": "object",
   "properties": {
     "v": {
@@ -31,7 +31,8 @@
             "down",
             "up",
             "text",
-            "key"
+            "key",
+            "gesture"
           ]
         },
         "x": {
@@ -60,6 +61,18 @@
             "up",
             "down"
           ]
+        },
+        "gesture": {
+          "enum": [
+            "mission_control",
+            "app_windows",
+            "next_space",
+            "previous_space",
+            "show_desktop",
+            "apps",
+            "zoom_in",
+            "zoom_out"
+          ]
         }
       },
       "required": [
@@ -86,7 +99,8 @@
             ],
             "properties": {
               "text": false,
-              "key": false
+              "key": false,
+              "gesture": false
             }
           }
         },
@@ -115,7 +129,8 @@
                 "maximum": 1
               },
               "text": false,
-              "key": false
+              "key": false,
+              "gesture": false
             }
           }
         },
@@ -140,7 +155,8 @@
               "x": false,
               "y": false,
               "text": false,
-              "key": false
+              "key": false,
+              "gesture": false
             }
           }
         },
@@ -161,7 +177,8 @@
             "properties": {
               "x": false,
               "y": false,
-              "key": false
+              "key": false,
+              "gesture": false
             }
           }
         },
@@ -182,7 +199,30 @@
             "properties": {
               "x": false,
               "y": false,
-              "text": false
+              "text": false,
+              "gesture": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "gesture"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "gesture"
+            ],
+            "properties": {
+              "x": false,
+              "y": false,
+              "text": false,
+              "key": false
             }
           }
         }

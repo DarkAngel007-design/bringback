@@ -26,6 +26,20 @@ public sealed interface ControlInput {
 
     public data class KeyPress(val key: Key) : ControlInput
 
+    /** What macOS does for several fingers on its own trackpad. */
+    public data class Gesture(val what: What) : ControlInput
+
+    public enum class What(internal val word: String) {
+        MISSION_CONTROL("mission_control"),
+        APP_WINDOWS("app_windows"),
+        NEXT_SPACE("next_space"),
+        PREVIOUS_SPACE("previous_space"),
+        SHOW_DESKTOP("show_desktop"),
+        APPS("apps"),
+        ZOOM_IN("zoom_in"),
+        ZOOM_OUT("zoom_out")
+    }
+
     public enum class Key(internal val word: String) {
         RETURN("return"),
         DELETE("delete"),
@@ -45,7 +59,8 @@ internal data class InputBody(
     val x: Double? = null,
     val y: Double? = null,
     val text: String? = null,
-    val key: String? = null
+    val key: String? = null,
+    val gesture: String? = null
 )
 
 internal fun ControlInput.body(token: String): InputBody = when (this) {
@@ -57,6 +72,7 @@ internal fun ControlInput.body(token: String): InputBody = when (this) {
     ControlInput.Press -> InputBody(token, "down")
     ControlInput.Release -> InputBody(token, "up")
     is ControlInput.Text -> InputBody(token, "text", text = text)
+    is ControlInput.Gesture -> InputBody(token, "gesture", gesture = what.word)
     is ControlInput.KeyPress -> InputBody(token, "key", key = key.word)
 }
 
