@@ -21,7 +21,8 @@ struct BringbackApp: App {
             PanelView(
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
                 presence: delegate.presence, network: delegate.network, clip: delegate.clip,
-                remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen, display: delegate.display
+                remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen,
+                display: delegate.display, control: delegate.control.remote
             )
         } label: {
             Image("MenuBar")
@@ -45,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let anywhere: AnywhereModel
     let screen: ScreenModel
     let display: DisplayModel
+    let control: ControlModel
     private let screenWindow: ScreenWindow
     private var notch: NotchController?
     private var slide: SlideWindow?
@@ -90,6 +92,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ))
         self.display = display
         receiving.display = display
+        control = Self.makeControl(live: live, pairing: pairing)
+        receiving.control = control.remote.gate
+        receiving.giveScreen = { try? await PhoneScreen.main($0) }
         let jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
@@ -105,6 +110,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { for await event in events { if case .here = event { await desk.phoneIsHere() } } }
     }
 
+    private static func makeControl(live: LivePhone, pairing: PairingModel) -> ControlModel {
+        let pointer = MacPointer()
+        let remote = RemoteModel(
+            store: KeychainStore(), purpose: .control, controls: RealMacControls(), phone: { pairing.phone }
+        )
+        // Both questions of macOS come while the person is here, and not once they are away.
+        remote.onAllowed = {
+            _ = pointer.isAllowed(asks: true)
+            if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+        }
+        return ControlModel(remote: remote, live: live, input: pointer) { pairing.phone }
+    }
+
     var windowModels: WindowModels {
         WindowModels(library: library, pairing: pairing, presence: presence, sending: sending, clip: clip, jobs: jobs)
     }
@@ -112,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let models = NotchModels(
             pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs, clip: clip,
-            remote: remote
+            remote: remote, control: control.remote
         )
         let slide = SlideWindow(presence: presence)
         self.slide = slide
@@ -133,6 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 presence.phoneChanged()
                 sending.phoneChanged()
                 remote.phoneChanged()
+                control.remote.phoneChanged()
                 anywhere.phoneChanged()
                 receiving.phoneChanged(pairing.pair, trust: pairing.trust)
                 followPhone()

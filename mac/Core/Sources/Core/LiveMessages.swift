@@ -16,6 +16,24 @@ public struct Drag: Equatable, Sendable {
     }
 }
 
+/// What a finger on the phone does on this Mac. See `protocol/schemas/control.input.schema.json`.
+public enum ControlInput: Equatable, Sendable {
+    public enum Key: String, Sendable {
+        case `return`, delete, escape, tab, left, right, up, down // swiftlint:disable:this identifier_name
+    }
+
+    /// In points, as the person sees them.
+    case move(across: Double, down: Double)
+    /// Shares of the main display, from its top left corner.
+    case place(across: Double, down: Double)
+    case scroll(across: Double, down: Double)
+    case click, rightClick
+    /// To drag something along.
+    case press, release
+    case text(String)
+    case key(Key)
+}
+
 /// What the phone says on its open line. See `protocol/schemas/phone.ready.schema.json` and `drag.*`.
 public enum LiveMessage: Equatable, Sendable {
     /// The phone takes files at this port now.
@@ -28,6 +46,8 @@ public enum LiveMessage: Equatable, Sendable {
     case unpaired
     /// How to find the phone from anywhere: its key in iroh.
     case anywhere(String)
+    /// For the pointer or the keyboard. It counts only with the token of an open control.
+    case input(token: String, ControlInput)
 
     /// Previews make a message long. Nothing longer than this is read.
     static let longest = 131_072
@@ -80,6 +100,8 @@ public enum LiveMessage: Equatable, Sendable {
                 return nil
             }
             return .anywhere(id)
+        case "control.input":
+            return body.input
         default:
             return nil
         }
@@ -108,6 +130,33 @@ public enum LiveMessage: Equatable, Sendable {
 
         func share(_ key: String) -> Double? {
             number(key).flatMap { (0...1).contains($0) ? $0 : nil }
+        }
+
+        /// Everything else is refused, and so is anything that does not belong to what it does.
+        var input: LiveMessage? {
+            guard let token = fields["token"] as? String, Fingerprint(hex: token) != nil,
+                  let action = fields["do"] as? String
+            else { return nil }
+            let input: ControlInput? = switch (action, Set(fields.keys).subtracting(["token", "do"])) {
+            case ("move", ["x", "y"]): pair(in: -10_000...10_000).map(ControlInput.move)
+            case ("at", ["x", "y"]): pair(in: 0...1).map(ControlInput.place)
+            case ("scroll", ["x", "y"]): pair(in: -10_000...10_000).map(ControlInput.scroll)
+            case ("click", []): .click
+            case ("right_click", []): .rightClick
+            case ("down", []): .press
+            case ("up", []): .release
+            case ("text", ["text"]):
+                (fields["text"] as? String).flatMap { (1...500).contains($0.unicodeScalars.count) ? .text($0) : nil }
+            case ("key", ["key"]): (fields["key"] as? String).flatMap(ControlInput.Key.init).map(ControlInput.key)
+            default: nil
+            }
+            return input.map { .input(token: token, $0) }
+        }
+
+        private func pair(in range: ClosedRange<Double>) -> (Double, Double)? {
+            guard let across = number("x"), let down = number("y"), range.contains(across), range.contains(down)
+            else { return nil }
+            return (across, down)
         }
 
         func answer(_ key: String) -> Bool? {

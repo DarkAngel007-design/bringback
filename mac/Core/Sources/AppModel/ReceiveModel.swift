@@ -54,6 +54,10 @@ public final class ReceiveModel {
     public var screen: ScreenModel?
     /// Makes the phone a display of this Mac.
     public var display: DisplayModel?
+    /// Decides whether the phone may see and control this Mac.
+    public var control: RemoteGate?
+    /// Makes the picture of the main display.
+    public var giveScreen: (@MainActor @Sendable (DisplayRequest) async -> (any ScreenSource)?)?
     /// Told at which port this Mac listens, and nil when it stops.
     public var onPort: (@MainActor (Int?) -> Void)?
     /// Gets text that the phone sends to the clipboard.
@@ -130,8 +134,11 @@ public final class ReceiveModel {
                 identity: mac, receiver: receiver, live: live,
                 takeText: { [weak self] text in await self?.take(text) },
                 remote: remote, jobs: jobs,
-                takeScreen: { [screen] feed in await screen?.show(feed) ?? false },
-                giveDisplay: { [display] request in await display?.open(request) },
+                pictures: PictureDesk(
+                    takeScreen: { [screen] feed in await screen?.show(feed) ?? false },
+                    giveDisplay: { [display] request in await display?.open(request) },
+                    control: control, giveScreen: giveScreen
+                ),
                 log: log, isTrusted: trust
             )
             let port = try await server.start(host: bindTo)

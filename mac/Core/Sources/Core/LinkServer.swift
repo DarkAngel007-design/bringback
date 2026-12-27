@@ -32,9 +32,7 @@ public actor LinkServer {
     /// `remote` decides about the phone as a remote. Without it, there is none.
     /// `takeText` gets what the phone sends to the clipboard. Without it, text is refused.
     ///
-    /// `takeScreen` shows the phone's screen until it is over, and returns false if nobody has asked for it.
-    ///
-    /// `giveDisplay` makes a display for the phone, and returns nil if nobody has asked for it.
+    /// `pictures` shows the phone's screen here, and this Mac on the phone.
     ///
     /// `log` receives short messages about refused connections. They never hold keys or content.
     public init(
@@ -44,8 +42,7 @@ public actor LinkServer {
         takeText: (@Sendable (SentText) async -> Void)? = nil,
         remote: RemoteGate? = nil,
         jobs: JobDesk? = nil,
-        takeScreen: (@Sendable (ScreenFeed) async -> Bool)? = nil,
-        giveDisplay: (@Sendable (DisplayRequest) async -> (any ScreenSource)?)? = nil,
+        pictures: PictureDesk = PictureDesk(),
         log: @escaping @Sendable (String) -> Void = { _ in },
         isTrusted: @escaping TrustCheck
     ) {
@@ -68,15 +65,7 @@ public actor LinkServer {
                 await takeText(sent)
                 return LinkReply(status: 200, json: ["v": 1])
             }
-            if let takeScreen, request.method == "POST", request.path == "/v1/screen" {
-                let wasWanted = await takeScreen(ScreenFeed { try await request.body.next() })
-                return LinkReply(status: wasWanted ? 200 : 409, json: ["v": 1])
-            }
-            if let giveDisplay, request.method == "POST", request.path == "/v1/display" {
-                guard let json = await request.body.message(), let wanted = DisplayRequest(json: json)
-                else { return LinkReply(status: 400) }
-                return await giveDisplay(wanted).map(LinkReply.init(showing:)) ?? LinkReply(status: 409)
-            }
+            if let reply = await pictures.answer(request, mac: identity.fingerprint) { return reply }
             if let remote, request.method == "POST", request.path == "/v1/remote" {
                 return await remote.answer(request.body.message(), from: request.device, mac: identity.fingerprint)
             }

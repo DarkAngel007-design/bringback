@@ -109,13 +109,13 @@ public final class PresenceModel {
         case .unpaired:
             leftByItself = true
             phoneLeft()
-        case .anywhere: break
+        case .anywhere, .input: break
         }
     }
 
     private func follow(_ message: LiveMessage) {
         switch message {
-        case .ready, .unpaired, .anywhere: break
+        case .ready, .unpaired, .anywhere, .input: break
         case .dragStarted(let drag):
             ending?.cancel()
             slide = Slide(drag: drag)

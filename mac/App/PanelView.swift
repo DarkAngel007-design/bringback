@@ -14,6 +14,7 @@ struct PanelView: View {
     let anywhere: AnywhereModel
     let screen: ScreenModel
     let display: DisplayModel
+    let control: RemoteModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -28,6 +29,7 @@ struct PanelView: View {
                 }
             }
             if remote.isAllowed { remoteRow }
+            if control.isAllowed { controlRow }
             if pairing.pair != nil { anywhereRow }
             if let problem = display.problem { displayProblem(problem) }
             SendingView(sending: sending)
@@ -52,6 +54,20 @@ struct PanelView: View {
             Spacer()
             if remote.isKeptAwake { Button("Let Sleep") { remote.stayAwake(false) } }
             Button("Turn Off") { remote.turnOff() }
+        }
+        .controlSize(.small)
+    }
+
+    private var controlRow: some View {
+        HStack {
+            Image(systemName: "cursorarrow.motionlines")
+                .foregroundStyle(control.isOpen ? .green : .secondary).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Screen and Pointer").font(.callout)
+                Text(control.isOpen ? "In use on your phone" : "Locked").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Turn Off") { control.turnOff() }
         }
         .controlSize(.small)
     }

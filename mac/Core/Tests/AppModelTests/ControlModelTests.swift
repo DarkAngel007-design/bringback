@@ -1,0 +1,100 @@
+import Crypto
+import Foundation
+import Testing
+@testable import AppModel
+@testable import Core
+
+@MainActor private final class FakeInput: MacInput {
+    var done: [ControlInput] = []
+    func isAllowed(asks: Bool) -> Bool { true }
+    func perform(_ input: ControlInput) { done.append(input) }
+}
+
+@MainActor private final class NoControls: MacControls {
+    var volume: Int? = 30
+    var isKeptAwake = false
+    var locks = 0
+    func lock() { locks += 1 }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(1))) struct ControlModelTests {
+    private let live = LivePhone()
+    private let input = FakeInput()
+    private let controls = NoControls()
+    private let phone = PairedPhone(fingerprint: Fingerprint(publicKey: [1]), name: "Pixel 8")
+    private let mac = Fingerprint(publicKey: [2])
+    private let key = P256.Signing.PrivateKey()
+
+    private func message(_ type: String, _ body: [String: Any]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: ["v": 1, "type": type, "id": "msg_test1", "body": body])
+    }
+
+    private func body(_ reply: LinkReply) throws -> [String: Any] {
+        let object = try JSONSerialization.jsonObject(with: reply.body) as? [String: Any]
+        return try #require(object?["body"] as? [String: Any])
+    }
+
+    /// Allowed by the person at the Mac, and opened with a finger on the phone.
+    private func open(_ remote: RemoteModel, signing purpose: RemotePurpose = .control) async throws -> [String: Any] {
+        let enroll = try message("remote.enroll", ["key": key.publicKey.derRepresentation.base64EncodedString()])
+        let asked = Task { [phone, mac] in await remote.gate.answer(enroll, from: phone.fingerprint, mac: mac) }
+        // The second time, this key is known, and nobody is asked.
+        while remote.asking == nil, !remote.isAllowed { await Task.yield() }
+        if remote.asking != nil { remote.answer(true) }
+        let nonce = try #require(try body(await asked.value)["nonce"] as? String)
+        let signature = try key.signature(for: RemoteGate.proof(purpose, mac: mac, nonce: nonce))
+        return try body(await remote.gate.answer(
+            message("remote.open", ["nonce": nonce, "signature": signature.derRepresentation.base64EncodedString()]),
+            from: phone.fingerprint, mac: mac
+        ))
+    }
+
+    private func model() -> ControlModel {
+        let remote = RemoteModel(
+            store: MemoryStore(), purpose: .control, controls: controls, phone: { [phone] in phone }
+        )
+        return ControlModel(remote: remote, live: live, input: input) { [phone] in phone }
+    }
+
+    @Test func onlyAnOpenControlMovesThePointer() async throws {
+        let model = model()
+        let line = live.opened {}
+        _ = live.received(.ready(port: 1), on: line, from: "10.0.0.2")
+        let guess = String(repeating: "0", count: 64)
+        _ = live.received(.input(token: guess, .click), on: line, from: "10.0.0.2")
+        let token = try #require(try await open(model.remote)["token"] as? String)
+        _ = live.received(.input(token: guess, .click), on: line, from: "10.0.0.2")
+        _ = live.received(.input(token: token, .move(across: 3, down: 4)), on: line, from: "10.0.0.2")
+        _ = live.received(.input(token: token, .text("ü")), on: line, from: "10.0.0.2")
+        while input.done.count < 2 { await Task.yield() }
+        #expect(input.done == [.move(across: 3, down: 4), .text("ü")])
+
+        // Nothing stays pressed when the phone is gone.
+        live.closed(line)
+        while input.done.count < 3 { await Task.yield() }
+        #expect(input.done.last == .release)
+    }
+
+    @Test func itsKeyDoesNotOpenTheRemoteAndObeysNothingElse() async throws {
+        let model = model()
+        #expect(try await open(model.remote, signing: .remote)["state"] as? String == "ready")
+        let token = try #require(try await open(model.remote)["token"] as? String)
+        let reply = await model.remote.gate.answer(
+            try message("remote.command", ["token": token, "action": "lock"]), from: phone.fingerprint, mac: mac
+        )
+        #expect(try body(reply)["state"] as? String == "open" && controls.locks == 0)
+    }
+
+    @Test(arguments: [
+        (["do": "move", "x": 12.5, "y": -3], ControlInput.move(across: 12.5, down: -3)),
+        (["do": "at", "x": 0.5, "y": 1], .place(across: 0.5, down: 1)),
+        (["do": "at", "x": 0.5, "y": 1.1], nil), (["do": "move", "x": 1], nil),
+        (["do": "click", "x": 1, "y": 1], nil), (["do": "key", "key": "escape"], .key(.escape)),
+        (["do": "key", "key": "power"], nil), (["do": "text", "text": ""], nil), (["do": "run"], nil)
+    ] as [([String: any Sendable], ControlInput?)])
+    func refusesWhatDoesNotBelong(_ what: [String: any Sendable], _ expected: ControlInput?) throws {
+        let token = String(repeating: "0f", count: 32)
+        let read = LiveMessage(json: try message("control.input", what.merging(["token": token]) { $1 }))
+        #expect(read == expected.map { .input(token: token, $0) })
+    }
+}

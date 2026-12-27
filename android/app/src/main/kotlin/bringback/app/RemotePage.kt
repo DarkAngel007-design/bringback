@@ -100,6 +100,10 @@ private fun Locked(problem: Problem?, working: Screen.Working?, isWaiting: Boole
                     }
                 } else {
                     BigButton(stringResource(R.string.remote_unlock), unlock)
+                    // Has a lock of its own, so it does not need this one.
+                    QuietButton(stringResource(R.string.control_open)) {
+                        context.startActivity(Intent(context, ControlActivity::class.java))
+                    }
                 }
             }
         }
@@ -154,6 +158,12 @@ private fun Controls(open: Screen.Open, job: Job?, model: RemoteModel) {
         },
         below = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val context = LocalContext.current
+                Box(Modifier.popIn(2)) {
+                    QuietButton(stringResource(R.string.control_open)) {
+                        context.startActivity(Intent(context, ControlActivity::class.java))
+                    }
+                }
                 Panel(Modifier.popIn(2).fillMaxWidth()) {
                     Row(
                         Modifier.heightIn(min = 72.dp).padding(horizontal = 18.dp),

@@ -71,7 +71,7 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
     public fun say(message: LiveMessage): Boolean {
         val line = socket ?: return false
         // On a slow network, skip some movements and do not let them pile up.
-        if (message is LiveMessage.DragMove && line.queueSize() > MOST_WAITING) return true
+        if (message.canBeSkipped && line.queueSize() > MOST_WAITING) return true
         return line.send(message.encode())
     }
 
@@ -84,6 +84,10 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
         if (!say(LiveMessage.Unpaired)) return false
         return withTimeoutOrNull(2.seconds) { end.await() } ?: false
     }
+
+    /** The next one says where it is now, so nobody misses it. A relative movement would be missed. */
+    private val LiveMessage.canBeSkipped: Boolean
+        get() = this is LiveMessage.DragMove || (this is LiveMessage.Input && what is ControlInput.Place)
 
     private inner class Listener(
         private val port: Int,

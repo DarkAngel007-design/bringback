@@ -59,7 +59,8 @@ func describe(live event: LivePhone.Event) -> [String: Any] {
     case .drag(.dragEnded(let id, let dropped)): ["event": "end", "id": id, "dropped": dropped]
     case .unpaired: ["event": "unpaired"]
     case .anywhere(let id): ["event": "anywhere", "id": id]
-    case .drag(.ready), .drag(.unpaired), .drag(.anywhere): ["event": "none"]
+    case .input(let token, let input): ["event": "input", "token": token, "did": "\(input)"]
+    case .drag(.ready), .drag(.unpaired), .drag(.anywhere), .drag(.input): ["event": "none"]
     }
 }
 
@@ -80,6 +81,10 @@ let gate = RemoteGate(store: MemoryStore(), hooks: .init(
         return RemoteStatus(volume: 30, isAwake: action == .awake(true))
     },
     openUntil: { remoteLog.continuation.yield($0 == nil ? "closed" : "open") }
+))
+let controlGate = RemoteGate(store: MemoryStore(), purpose: .control, hooks: .init(
+    ask: { welcomesRemote }, act: { _ in RemoteStatus(volume: nil, isAwake: false) },
+    openUntil: { remoteLog.continuation.yield($0 == nil ? "control closed" : "control open") }
 ))
 let desk = JobDesk(gate: gate, live: live) { plan, isApproved in
     remoteLog.continuation.yield("\(isApproved ? "approved" : "rejected") \(plan)")
@@ -112,7 +117,9 @@ let displays = Displays()
     case "display":
         // "fake" sends a few bytes, "real" adds a display to this Mac, and "off" ends it.
         guard words.count > 1 else { return await displays.seen }
-        await displays.want(words[1])
+        await displays.want(words[1].replacingOccurrences(of: "want-", with: ""))
+        // The phone's own wish to see this Mac needs no question.
+        if words[1].hasPrefix("want-") { return ["ok": true] }
         return ["ok": live.askForDisplay(words[1] != "off")]
     default:
         return ["error": "unknown command"]
@@ -122,8 +129,11 @@ let displays = Displays()
 @MainActor func makeServer() -> LinkServer {
     LinkServer(
         identity: identity, receiver: receiver, live: live, takeText: { texts.yield($0) }, remote: gate, jobs: desk,
-        takeScreen: { await screens.take($0) },
-        giveDisplay: { await displays.give($0) }, log: log, isTrusted: { phones.contains($0) }
+        pictures: PictureDesk(
+            takeScreen: { await screens.take($0) }, giveDisplay: { await displays.give($0) },
+            control: controlGate, giveScreen: { await displays.give($0) }
+        ),
+        log: log, isTrusted: { phones.contains($0) }
     )
 }
 

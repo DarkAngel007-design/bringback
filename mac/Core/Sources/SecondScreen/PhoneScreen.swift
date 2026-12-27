@@ -5,7 +5,7 @@ import Foundation
 import ScreenCaptureKit
 import VirtualDisplay
 
-/// Adds a display to this Mac and turns what macOS draws there into video for the phone.
+/// Adds a display to this Mac, or takes the main one, and turns what macOS draws there into video for the phone.
 ///
 /// Only that display is recorded. See decision 055.
 public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
@@ -26,6 +26,7 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
 
     /// It is there for as long as somebody holds on to it.
     private var display: VirtualDisplay?
+    private let id: CGDirectDisplayID
     private let encoder: ScreenEncoder
     private let state = Locked(State())
     /// Only the newest picture waits. While the network is slow, the ones in between are skipped.
@@ -43,13 +44,29 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
         let scale = request.isLow ? min(1, 1280 / Double(max(width, height))) : 1
         let (wide, high) = (Int(Double(width) * scale) / 2 * 2, Int(Double(height) * scale) / 2 * 2)
         let encoder = try ScreenEncoder(width: wide, height: high, isLow: request.isLow)
-        let screen = PhoneScreen(display: display, encoder: encoder)
+        let screen = PhoneScreen(display: display, id: display.displayID, encoder: encoder)
         try await screen.start(width: wide, height: high, rate: request.isLow ? 30 : 60)
         return screen
     }
 
-    private init(display: VirtualDisplay, encoder: ScreenEncoder) {
+    /// Shows the phone what is on the main display, at most as large as its own screen can show.
+    @MainActor public static func main(_ request: DisplayRequest) async throws -> PhoneScreen {
+        let display = CGMainDisplayID()
+        guard let mode = CGDisplayCopyDisplayMode(display) else { throw Failure(what: "There is no main display") }
+        let (width, height) = (Double(mode.pixelWidth), Double(mode.pixelHeight))
+        let longest = request.isLow ? 1280 : Double(max(request.width, request.height))
+        let scale = min(1, longest / max(width, height))
+        let (wide, high) = (Int(width * scale) / 2 * 2, Int(height * scale) / 2 * 2)
+        let screen = PhoneScreen(
+            display: nil, id: display, encoder: try ScreenEncoder(width: wide, height: high, isLow: request.isLow)
+        )
+        try await screen.start(width: wide, height: high, rate: request.isLow ? 30 : 60)
+        return screen
+    }
+
+    private init(display: VirtualDisplay?, id: CGDirectDisplayID, encoder: ScreenEncoder) {
         self.display = display
+        self.id = id
         self.encoder = encoder
         (pictures, add) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
@@ -81,7 +98,7 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
     private func find() async throws -> SCDisplay {
         for _ in 0..<30 {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-            if let found = content.displays.first(where: { $0.displayID == display?.displayID }) { return found }
+            if let found = content.displays.first(where: { $0.displayID == id }) { return found }
             try await Task.sleep(for: .milliseconds(150))
         }
         throw Failure(what: "The new display did not appear")

@@ -23,9 +23,13 @@ public final class RemoteModel {
     public private(set) var isOpen = false
     public private(set) var isKeptAwake = false
 
+    /// Called when the person here has allowed a phone, before the phone hears of it.
+    @ObservationIgnored public var onAllowed: (() -> Void)?
+
     /// Put into the server, which asks it about every message.
     @ObservationIgnored public private(set) lazy var gate = makeGate()
 
+    public let purpose: RemotePurpose
     private let store: any SecretStore
     private var controls: any MacControls
     private let phone: @MainActor () -> PairedPhone?
@@ -37,10 +41,11 @@ public final class RemoteModel {
 
     /// `waits` is how long the question stays without an answer.
     public init(
-        store: any SecretStore, controls: any MacControls, phone: @escaping @MainActor () -> PairedPhone?,
-        waits: Duration = .seconds(60)
+        store: any SecretStore, purpose: RemotePurpose = .remote, controls: any MacControls,
+        phone: @escaping @MainActor () -> PairedPhone?, waits: Duration = .seconds(60)
     ) {
         self.store = store
+        self.purpose = purpose
         self.controls = controls
         self.phone = phone
         self.waits = waits
@@ -52,14 +57,17 @@ public final class RemoteModel {
             act: { [weak self] in await self?.act($0) ?? RemoteStatus(volume: nil, isAwake: false) },
             openUntil: { [weak self] in await self?.show(openUntil: $0) }
         )
-        return RemoteGate(store: store, hooks: hooks, log: { [logger] in logger.info("\($0)") })
+        return RemoteGate(store: store, purpose: purpose, hooks: hooks, log: { [logger] in logger.info("\($0)") })
     }
 
     /// The person has decided about the phone that is asking.
     public func answer(_ isWelcome: Bool) {
         givingUp?.cancel()
         asking = nil
-        if isWelcome { isAllowed = true }
+        if isWelcome {
+            isAllowed = true
+            onAllowed?()
+        }
         answer?.resume(returning: isWelcome)
         answer = nil
     }
@@ -110,7 +118,8 @@ public final class RemoteModel {
     }
 
     private func act(_ action: RemoteAction) -> RemoteStatus {
-        switch action {
+        // Its key says nothing about these. They have a lock of their own.
+        switch purpose == .remote ? action : .status {
         case .status: break
         case .lock: controls.lock()
         case .awake(let isKept): stayAwake(isKept)

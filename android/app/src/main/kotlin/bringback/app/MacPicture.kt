@@ -16,7 +16,13 @@ import kotlin.concurrent.thread
  * A phone has more than one decoder, and the best one does not work on every phone. So if one fails
  * before anything was drawn, the next one gets everything from the start.
  */
-class MacPicture(private val surface: Surface, private val width: Int, private val height: Int) : AutoCloseable {
+class MacPicture(
+    private val surface: Surface,
+    private val width: Int,
+    private val height: Int,
+    /** Called from another thread, once it is known how large the pictures really are. */
+    private val sized: (Int, Int) -> Unit = { _, _ -> }
+) : AutoCloseable {
     private val decoders = ArrayDeque(
         MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
             .filter { !it.isEncoder && MediaFormat.MIMETYPE_VIDEO_AVC in it.supportedTypes }
@@ -63,7 +69,7 @@ class MacPicture(private val surface: Surface, private val width: Int, private v
             setInteger(MediaFormat.KEY_PRIORITY, 0)
             setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
         }
-        Decoder(name, format, surface).also { decoder = it }.run { undrawn.forEach(::draw) }
+        Decoder(name, format, surface, sized).also { decoder = it }.run { undrawn.forEach(::draw) }
     }
 
     override fun close() {
@@ -71,7 +77,8 @@ class MacPicture(private val surface: Surface, private val width: Int, private v
         decoder = null
     }
 
-    private class Decoder(name: String, format: MediaFormat, surface: Surface) : AutoCloseable {
+    private class Decoder(name: String, format: MediaFormat, surface: Surface, private val sized: (Int, Int) -> Unit) :
+        AutoCloseable {
         private val codec = MediaCodec.createByCodecName(name)
 
         @Volatile
@@ -87,6 +94,7 @@ class MacPicture(private val surface: Surface, private val width: Int, private v
             try {
                 while (!isClosed) {
                     val index = codec.dequeueOutputBuffer(info, 50_000)
+                    if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) tell(codec.outputFormat)
                     if (index < 0) continue
                     codec.releaseOutputBuffer(index, true)
                     hasDrawn = true
@@ -106,6 +114,13 @@ class MacPicture(private val surface: Surface, private val width: Int, private v
                 throw error
             }
             drawing.start()
+        }
+
+        /** Decoders work with whole blocks, so the picture may be a little smaller than their buffer. */
+        private fun tell(format: MediaFormat) {
+            val right = format.getInteger("crop-right", format.getInteger(MediaFormat.KEY_WIDTH) - 1)
+            val bottom = format.getInteger("crop-bottom", format.getInteger(MediaFormat.KEY_HEIGHT) - 1)
+            sized(right + 1 - format.getInteger("crop-left", 0), bottom + 1 - format.getInteger("crop-top", 0))
         }
 
         fun draw(content: ByteArray) {

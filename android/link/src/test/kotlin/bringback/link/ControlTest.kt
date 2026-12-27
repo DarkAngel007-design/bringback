@@ -1,0 +1,101 @@
+package bringback.link
+
+import bringback.link.ScreenLine.Kind
+import java.security.KeyPairGenerator
+import java.security.PrivateKey
+import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+import kotlin.concurrent.thread
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Timeout
+
+/** Against the real Mac code. */
+@Timeout(60)
+class ControlTest {
+    private val phone = RealMac.phone()
+    private val keys = KeyPairGenerator.getInstance("EC").run {
+        initialize(ECGenParameterSpec("secp256r1"))
+        generateKeyPair()
+    }
+    private val screen = DisplayLine.Screen(1080, 2340, isLow = false)
+
+    private fun PrivateKey.sign(bytes: ByteArray) = Signature.getInstance("SHA256withECDSA").run {
+        initSign(this@sign)
+        update(bytes)
+        sign()
+    }
+
+    private fun with(block: suspend (RealMac, Remote, MacAddress) -> Unit) = RealMac().use { mac ->
+        mac.ask("trust ${phone.fingerprint}")
+        val address = MacAddress("127.0.0.1", mac.ask("serve").getValue("port").toInt())
+        runBlocking { block(mac, Remote(phone, mac.key, RemotePurpose.CONTROL) { address }, address) }
+    }
+
+    private suspend fun Remote.unlock(): String {
+        val ready = assertIs<RemoteState.Ready>(enroll(keys.public.encoded))
+        assertIs<RemoteState.Open>(open(ready.nonce, keys.private.sign(proof(ready.nonce))))
+        return assertNotNull(token)
+    }
+
+    @Test
+    fun `sees the screen only with the token, and until it is locked`() = with { mac, control, address ->
+        mac.ask("display fake")
+        var parts = 0
+        val line = DisplayLine(phone, mac.key)
+        assertEquals(DisplayLine.End.OVER, line.hold(address, screen, "0".repeat(64)) { _, _ -> parts++ })
+        assertEquals(0, parts)
+        val token = control.unlock()
+        var end: DisplayLine.End? = null
+        val looking = thread { end = line.hold(address, screen, token) { kind, _ -> if (kind == Kind.ALIVE) parts++ } }
+        while (parts < 3) Thread.sleep(10)
+        control.command(RemoteAction.CLOSE)
+        looking.join()
+        assertEquals(DisplayLine.End.OVER, end)
+    }
+
+    @Test
+    fun `the key for the remote does not open control`() = with { mac, control, address ->
+        val ready = assertIs<RemoteState.Ready>(control.enroll(keys.public.encoded))
+        val remote = Remote(phone, mac.key) { address }
+        assertIs<RemoteState.Ready>(control.open(ready.nonce, keys.private.sign(remote.proof(ready.nonce))))
+        assertEquals(null, control.token)
+    }
+
+    @Test
+    fun `the Mac understands every finger and key`() = with { mac, control, address ->
+        val token = control.unlock()
+        val line = LiveLine(phone, mac.key)
+        val holding = thread {
+            try {
+                runBlocking { line.hold(address, 5000) { } }
+            } catch (_: InterruptedException) {
+                // The end of this test hangs up like that.
+            }
+        }
+        assertEquals("here", mac.ask("live")["event"])
+        val all = listOf(
+            ControlInput.Move(1.5f, -2f) to "move(across: 1.5, down: -2.0)",
+            ControlInput.Place(0.25f, 1f) to "place(across: 0.25, down: 1.0)",
+            ControlInput.Scroll(0f, 30f) to "scroll(across: 0.0, down: 30.0)",
+            ControlInput.Click to "click",
+            ControlInput.RightClick to "rightClick",
+            ControlInput.Press to "press",
+            ControlInput.Release to "release",
+            ControlInput.Text("Grüße 👋") to "text(\"Grüße 👋\")"
+        ) + ControlInput.Key.entries.map { ControlInput.KeyPress(it) to null }
+        for ((input, expected) in all) {
+            assertTrue(line.say(LiveMessage.Input(token, input)))
+            val event = mac.ask("live")
+            assertEquals("input", event["event"])
+            assertEquals(token, event["token"])
+            if (expected != null) assertEquals(expected, event["did"])
+        }
+        holding.interrupt()
+        holding.join()
+    }
+}

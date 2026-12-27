@@ -35,3 +35,29 @@ public protocol ScreenSource: Sendable {
     /// Called once, when nobody looks any more.
     func close() async
 }
+
+/// Shows something only for as long as the gate is open. Looking counts as use, so it stays open meanwhile.
+actor GuardedScreen: ScreenSource {
+    private let screen: any ScreenSource
+    private let gate: RemoteGate
+    private let token: String
+    private let phone: Fingerprint
+    private var asked = ContinuousClock.now
+
+    init(screen: any ScreenSource, gate: RemoteGate, token: String, phone: Fingerprint) {
+        self.screen = screen
+        self.gate = gate
+        self.token = token
+        self.phone = phone
+    }
+
+    func next() async -> ScreenPart? {
+        // Not for each of sixty pictures a second to make it longer, but for each of them to be allowed.
+        let isLong = ContinuousClock.now - asked > .seconds(20)
+        if isLong { asked = .now }
+        guard await gate.admits(token, from: phone, isUse: isLong) else { return nil }
+        return await screen.next()
+    }
+
+    func close() async { await screen.close() }
+}

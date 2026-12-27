@@ -24,6 +24,7 @@ public final class LivePhone: Sendable {
         case unpaired
         /// This is the phone's key in iroh.
         case anywhere(String)
+        case input(token: String, ControlInput)
     }
 
     private struct State: Sendable {
@@ -148,6 +149,7 @@ public final class LivePhone: Sendable {
             switch message {
             case .unpaired: state.tell(.unpaired)
             case .anywhere(let id): state.tell(.anywhere(id))
+            case .input(let token, let input): state.tell(.input(token: token, input))
             default: state.tell(.drag(message))
             }
             return true

@@ -23,6 +23,7 @@ import bringback.link.LiveLine
 import bringback.link.PreparedFile
 import bringback.link.Remote
 import bringback.link.RemoteAction
+import bringback.link.RemotePurpose
 import bringback.link.RemoteState
 import bringback.link.SentText
 import bringback.link.TextSender
@@ -155,6 +156,11 @@ class BringbackApp : Application() {
         }
     }
 
+    /** Goes on also when the page that wants it is closed. */
+    fun later(work: suspend () -> Unit) {
+        scope.launch { work() }
+    }
+
     private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     /** Trusts [mac] no longer, unless another one has taken its place already. */
@@ -209,7 +215,7 @@ class BringbackApp : Application() {
         ConnectionService.stop(this)
         pairedMac.forget()
         // The next Mac asks its own person, about a new key.
-        RemoteKey(this).forget()
+        RemotePurpose.entries.forEach { RemoteKey(this, it).forget() }
         anywhere.forget()
         jobState.value = null
         arrivals.forget()

@@ -12,6 +12,10 @@ android {
         minSdk = 31
         targetSdk = 37
         // Every phone with Android 12 has one of these two. The virtual phone on a Mac uses the first.
+        // The virtual phone has no finger. With -PforVirtualPhone, its PIN opens the control of the Mac, and
+        // tests can take pictures of it. Never install such a build on a real phone.
+        val isForVirtualPhone = providers.gradleProperty("forVirtualPhone").isPresent
+        buildConfigField("boolean", "IS_FOR_VIRTUAL_PHONE", isForVirtualPhone.toString())
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         versionCode = 1
         versionName = "0.1.0"

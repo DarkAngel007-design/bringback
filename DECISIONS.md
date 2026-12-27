@@ -878,6 +878,25 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 056: See and control the Mac from the phone
+**Status:** Asked for by the owner on 2026-12-27. The lock is part of the review in 016
+
+**What:** The phone shows the Mac's main display. One finger moves the pointer as on a trackpad, two scroll or zoom, and there is a keyboard. Without the picture, the same page is only a trackpad, for when the person sits at the Mac.
+
+**The lock:** Whoever gets in here has the whole Mac, so this has a lock apart from the remote in 052, with its own question at the Mac and its own key on the phone. That key works only with a finger, never with the PIN, and it stops working when somebody adds a finger to the phone. Being in the remote does not open it. 053 asked for a second finger on top of an open remote. This is one finger instead, for a key that is as strict, so nobody has to unlock twice to move a pointer.
+
+**What stays impossible:** The agent has nothing to do with it, and there is still no way to run a command. The phone sends only what a mouse and a keyboard could do.
+
+**It locks** when the person leaves the page, turns the phone off or presses close, and by itself after five minutes in which nothing is shown or touched. The page does not appear in screenshots or in the list of recent apps.
+
+**The permissions:** macOS wants Accessibility for the pointer and Screen Recording for the picture. Both are asked for right after the person at the Mac has allowed the phone, because nobody can answer them from away.
+
+**Cost:** With several displays, the picture shows only the main one, and the trackpad reaches all of them. The login screen of a locked Mac cannot be used from the phone.
+
+**Testing:** A virtual phone may have no finger. A build with `-PforVirtualPhone` takes its PIN instead, and must not be put on a real phone.
+
+---
+
 ## Still open
 
 | Question | Needed by |

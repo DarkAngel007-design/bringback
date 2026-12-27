@@ -86,7 +86,7 @@ import Testing
         let wrongMac = try signature(second["nonce"], for: phone, by: key)
         let third = try await say("remote.open", wrongMac, to: gate)
         #expect(third["state"] as? String == "ready")
-        world.time.with { $0 += RemoteGate.patience + 1 }
+        world.time.with { $0 += RemotePurpose.remote.patience + 1 }
         #expect(try await say("remote.open", signature(third["nonce"], for: mac, by: key), to: gate)["state"] as? String
             == "ready")
         // Another phone, and a made-up token.
@@ -101,11 +101,11 @@ import Testing
         let (gate, nonce) = try await enrolled()
         let opened = try await say("remote.open", signature(nonce, for: mac, by: key), to: gate)
         let status: [String: Any] = ["token": try #require(opened["token"]), "action": "status"]
-        world.time.with { $0 += RemoteGate.patience - 1 }
+        world.time.with { $0 += RemotePurpose.remote.patience - 1 }
         #expect(try await say("remote.command", status, to: gate)["state"] as? String == "open")
-        world.time.with { $0 += RemoteGate.patience - 1 }
+        world.time.with { $0 += RemotePurpose.remote.patience - 1 }
         #expect(try await say("remote.command", status, to: gate)["state"] as? String == "open")
-        world.time.with { $0 += RemoteGate.patience + 1 }
+        world.time.with { $0 += RemotePurpose.remote.patience + 1 }
         #expect(try await say("remote.command", status, to: gate)["state"] as? String == "ready")
         #expect(world.isOpen.with { !$0 })
     }

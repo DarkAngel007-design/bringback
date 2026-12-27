@@ -20,6 +20,19 @@ public struct RemoteStatus: Equatable, Sendable {
     }
 }
 
+/// What an open gate is good for. Each has a key of its own on the phone.
+public enum RemotePurpose: String, Sendable {
+    /// Lock, volume, sleep, and the agent's plans.
+    case remote
+    /// See the screen, move the pointer and type. The phone's key for it needs a finger, and no PIN will do.
+    case control
+
+    var item: String { "\(rawValue)-key" }
+
+    /// Closed after this long without a command. Whoever reads something on the screen does not move for a while.
+    var patience: TimeInterval { self == .remote ? 120 : 300 }
+}
+
 /// Decides whether the paired phone may control this Mac right now.
 ///
 /// Being paired is not enough. The phone also has to sign something new with a key that works only
@@ -54,10 +67,7 @@ public actor RemoteGate {
         var end: Date
     }
 
-    private static let item = "remote-key"
-    /// Closed after this long without a command.
-    static let patience: TimeInterval = 120
-
+    private let purpose: RemotePurpose
     private let store: any SecretStore
     private let hooks: Hooks
     private let log: @Sendable (String) -> Void
@@ -69,10 +79,11 @@ public actor RemoteGate {
     private var session: Session?
 
     public init(
-        store: any SecretStore, hooks: Hooks,
+        store: any SecretStore, purpose: RemotePurpose = .remote, hooks: Hooks,
         log: @escaping @Sendable (String) -> Void = { _ in }, now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.store = store
+        self.purpose = purpose
         self.hooks = hooks
         self.log = log
         self.now = now
@@ -97,7 +108,7 @@ public actor RemoteGate {
         nonce = nil
         allowed = nil
         await close()
-        try store.remove(Self.item)
+        try store.remove(purpose.item)
     }
 
     func answer(_ json: Data?, from phone: Fingerprint, mac: Fingerprint) async -> LinkReply {
@@ -118,7 +129,7 @@ public actor RemoteGate {
     private func load() {
         guard !isLoaded else { return }
         do {
-            allowed = try store.read(Self.item).map { try JSONDecoder().decode(Allowed.self, from: $0) }
+            allowed = try store.read(purpose.item).map { try JSONDecoder().decode(Allowed.self, from: $0) }
             isLoaded = true
         } catch {
             // Stays off, and the next question tries again.
@@ -135,7 +146,7 @@ public actor RemoteGate {
         guard isWelcome else { return reply(["state": "refused"]) }
         do {
             let new = Allowed(phone: phone, key: key)
-            try store.write(Self.item, JSONEncoder().encode(new))
+            try store.write(purpose.item, JSONEncoder().encode(new))
             await close()
             allowed = new
         } catch {
@@ -154,13 +165,13 @@ public actor RemoteGate {
         guard let allowed, allowed.phone == phone, let expected, expected.value == answered, now() < expected.end,
               let key = try? P256.Signing.PublicKey(derRepresentation: allowed.key),
               let signed = try? P256.Signing.ECDSASignature(derRepresentation: signature),
-              key.isValidSignature(signed, for: Self.proof(mac: mac, nonce: answered))
+              key.isValidSignature(signed, for: Self.proof(purpose, mac: mac, nonce: answered))
         else {
             log("Refused to open the remote")
             return idle(phone)
         }
         let token = Self.random()
-        session = Session(token: Array(token.utf8), end: now().addingTimeInterval(Self.patience))
+        session = Session(token: Array(token.utf8), end: now().addingTimeInterval(purpose.patience))
         await hooks.openUntil(session?.end)
         return await status(after: .status, extra: ["token": token])
     }
@@ -174,20 +185,20 @@ public actor RemoteGate {
             await close()
             return idle(phone)
         }
-        session?.end = now().addingTimeInterval(Self.patience)
+        session?.end = now().addingTimeInterval(purpose.patience)
         await hooks.openUntil(session?.end)
         return await status(after: action)
     }
 
     /// Whether this token belongs to the open remote of this phone. With `isUse`, it stays open longer.
-    func admits(_ token: String, from phone: Fingerprint, isUse: Bool) async -> Bool {
+    public func admits(_ token: String, from phone: Fingerprint, isUse: Bool) async -> Bool {
         load()
         guard allowed?.phone == phone, let open = session, now() < open.end,
               // Takes equally long for every wrong token.
               SHA256.hash(data: Array(token.utf8)) == SHA256.hash(data: open.token)
         else { return false }
         if isUse {
-            session?.end = now().addingTimeInterval(Self.patience)
+            session?.end = now().addingTimeInterval(purpose.patience)
             await hooks.openUntil(session?.end)
         }
         return true
@@ -201,7 +212,7 @@ public actor RemoteGate {
 
     private func status(after action: RemoteAction, extra: [String: Any] = [:]) async -> LinkReply {
         let status = await hooks.act(action)
-        var body: [String: Any] = ["state": "open", "seconds": Int(Self.patience), "awake": status.isAwake]
+        var body: [String: Any] = ["state": "open", "seconds": Int(purpose.patience), "awake": status.isAwake]
         if let volume = status.volume { body["volume"] = min(max(volume, 0), 100) }
         return reply(body.merging(extra) { $1 })
     }
@@ -210,7 +221,7 @@ public actor RemoteGate {
     private func idle(_ phone: Fingerprint) -> LinkReply {
         guard allowed?.phone == phone else { return reply(["state": "off"]) }
         let new = Self.random()
-        nonce = (new, now().addingTimeInterval(Self.patience))
+        nonce = (new, now().addingTimeInterval(purpose.patience))
         return reply(["state": "ready", "nonce": new])
     }
 
@@ -221,8 +232,8 @@ public actor RemoteGate {
     }
 
     /// Names this Mac, so that another one cannot pass the answer on.
-    static func proof(mac: Fingerprint, nonce: String) -> Data {
-        Data("bringback remote 1\n\(mac)\n\(nonce)".utf8)
+    static func proof(_ purpose: RemotePurpose = .remote, mac: Fingerprint, nonce: String) -> Data {
+        Data("bringback \(purpose.rawValue) 1\n\(mac)\n\(nonce)".utf8)
     }
 
     private static func random() -> String {

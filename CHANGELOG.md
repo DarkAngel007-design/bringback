@@ -14,6 +14,8 @@ Versions follow [semantic versioning](https://semver.org).
 - Slide a photo up on the phone, and it comes out of the notch on the Mac, which turns liquid for it
 - Unpairing on one device unpairs the other at the same moment, if both are on
 - Files dropped on the notch for the phone are pulled into it
+- See and control the Mac from the phone, with a trackpad and a keyboard, after a fingerprint
+- Use the phone as one more display of the Mac
 - Unpairing on one device reaches the other one also if it was away at that moment
 - Show the phone's screen in a window on the Mac, after a yes on the phone each time
 - Reach the Mac from anywhere. Pairing asks for it, and a switch in the menu bar panel turns it on or off later

@@ -34,13 +34,23 @@ public class DisplayLine(identity: PhoneIdentity, mac: Fingerprint) {
     @Volatile
     private var call: Call? = null
 
-    /** Connects, and hands every part to [take] until it is over. It blocks until then. */
-    public fun hold(address: MacAddress, screen: Screen, take: (Kind, ByteArray) -> Unit): End {
+    /**
+     * Connects, and hands every part to [take] until it is over. It blocks until then. With the token of an
+     * open [control], it shows the Mac's main display. Otherwise, this phone becomes one more display.
+     */
+    public fun hold(
+        address: MacAddress,
+        screen: Screen,
+        control: String? = null,
+        take: (Kind, ByteArray) -> Unit
+    ): End {
         val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port).addPathSegments("v1/display")
         val body = OpenBody(screen.width, screen.height, if (screen.isLow) "low" else "high")
         val message = json.encodeToString(OpenMessage(1, "display.open", "msg_${UUID.randomUUID()}", body))
         return try {
-            val call = client.newCall(Request.Builder().url(url.build()).post(message.toRequestBody(jsonType)).build())
+            val request = Request.Builder().url(url.build()).post(message.toRequestBody(jsonType))
+            control?.let { request.header("Control-Token", it) }
+            val call = client.newCall(request.build())
             this.call = call
             call.execute().use { response ->
                 if (response.isSuccessful) read(response.body.source(), take)

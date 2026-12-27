@@ -10,6 +10,7 @@ struct NotchModels {
     let jobs: JobModel
     let clip: ClipModel
     let remote: RemoteModel
+    let control: RemoteModel
 }
 
 /// What grows out of the notch. It is empty unless there is something to show.
@@ -33,6 +34,7 @@ struct NotchView: View {
         case paired(String)
         case left(String)
         case askRemote(String)
+        case askControl(String)
         case remoteOpen
         case sending(SendModel.Headline)
         case receiving(ReceiveModel.Headline)
@@ -52,6 +54,7 @@ struct NotchView: View {
         if let justPaired { return .paired(justPaired) }
         if let left = pairing.lastLeft { return .left(left) }
         if let phone = models.remote.asking { return .askRemote(phone) }
+        if let phone = models.control.asking { return .askControl(phone) }
         if shape.swallows > 0 { return nil }
         if sending.isDragging { return .drop }
         if models.jobs.screen != .idle { return .job }
@@ -113,6 +116,8 @@ struct NotchView: View {
                     .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
             case .askRemote(let phone):
                 AskRemote(phone: phone, remote: models.remote)
+            case .askControl(let phone):
+                AskRemote(phone: phone, remote: models.control)
             case .remoteOpen:
                 Label("Remote opened on your phone", systemImage: "av.remote")
                     .font(.callout.weight(.medium)).lineLimit(1)
@@ -156,14 +161,31 @@ private struct AskRemote: View {
     let phone: String
     let remote: RemoteModel
 
+    private var title: String {
+        switch remote.purpose {
+        case .remote: "Let “\(phone)” control this Mac?"
+        case .control: "Let “\(phone)” see your screen, move the pointer and type?"
+        }
+    }
+
+    private var detail: String {
+        switch remote.purpose {
+        case .remote:
+            "It can lock the screen, keep the Mac awake and set the volume, each time after a "
+                + "fingerprint or PIN on the phone."
+        case .control:
+            "Each time after a fingerprint on the phone, and never with its PIN. macOS asks you about "
+                + "Accessibility and Screen Recording next."
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "av.remote").font(.title3).foregroundStyle(.secondary).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Let “\(phone)” control this Mac?").font(.callout.weight(.medium))
-                    Text("It can lock the screen, keep the Mac awake and set the volume, each time after a "
-                        + "fingerprint or PIN on the phone.")
+                    Text(title).font(.callout.weight(.medium))
+                    Text(detail)
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)

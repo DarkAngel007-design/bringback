@@ -32,6 +32,7 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `screen.ask` | Mac to phone | My person wants to see your screen, or does not any more. Ask yours |
 | `display.ask` | Mac to phone | My person wants to use you as a display, or does not any more |
 | `display.open` | Phone to Mac | This is how large my screen is. Sent with `POST /v1/display`, and the answer is the picture |
+| `control.input` | Phone to Mac | Move the pointer, click, scroll or type this |
 | `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. Said on the open line, and with `POST /v1/unpair` in either direction if there is none |
 
 ## The phone's screen
@@ -50,6 +51,12 @@ Everything H.264 is in the form of Annex B, as Android's encoder makes it.
 ## The phone as a display
 
 The same parts go the other way when the phone is a display for the Mac. After `display.ask`, the phone sends `display.open` with `POST /v1/display`, and the Mac's answer is the row of parts. The Mac answers 409 if its person has not asked for it. Whoever ends it hangs up.
+
+## Seeing and controlling the Mac
+
+This has a lock of its own. The phone uses `remote.hello`, `remote.enroll`, `remote.open` and `remote.command` with `POST /v1/control` in place of `/v1/remote`, and signs `bringback control 1` in place of `bringback remote 1`, with another key that only a finger can use, and not the PIN. The only commands there are `status` and `close`.
+
+With the token from that, `control.input` goes over the open line. `POST /v1/display` with the header `Control-Token` answers with the picture of the Mac's main display, without anybody having to ask for it at the Mac.
 
 ## Pairing
 

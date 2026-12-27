@@ -68,6 +68,14 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
+        <!-- The Mac's screen, with a trackpad and a keyboard. -->
+        <activity
+            android:name=".ControlActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- One more display for the Mac. A phone lies on its side for that. -->
         <activity
             android:name=".DisplayActivity"

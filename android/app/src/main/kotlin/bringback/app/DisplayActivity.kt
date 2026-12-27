@@ -77,7 +77,7 @@ class DisplayActivity :
             val line = DisplayLine(KeystoreIdentity.load(), mac.key)
             this.line = line
             MacPicture(holder.surface, width, height).use { picture ->
-                line.hold(address, DisplayLine.Screen(width, height, address.isFar), picture::take)
+                line.hold(address, DisplayLine.Screen(width, height, address.isFar), take = picture::take)
             }
         }
     } catch (error: IOException) {

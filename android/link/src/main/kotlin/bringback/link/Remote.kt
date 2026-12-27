@@ -42,10 +42,20 @@ public enum class RemoteAction(internal val word: String) {
     CLOSE("close")
 }
 
+/** What the Mac may be opened for. Each has a key of its own on this phone. */
+public enum class RemotePurpose(internal val word: String) {
+    /** Lock, volume, sleep, and the agent's plans. */
+    REMOTE("remote"),
+
+    /** See the screen, move the pointer and type. */
+    CONTROL("control")
+}
+
 /** Speaks with the paired Mac about being its remote. It holds the key to the open remote, and nothing else. */
 public class Remote(
     identity: PhoneIdentity,
     private val mac: Fingerprint,
+    private val purpose: RemotePurpose = RemotePurpose.REMOTE,
     private val locate: suspend () -> MacAddress?
 ) {
     private val client = LinkTls.client(identity, mac).newBuilder()
@@ -56,7 +66,10 @@ public class Remote(
     /** The person at the Mac gets a minute to answer. */
     private val patient = client.newBuilder().readTimeout(75, TimeUnit.SECONDS).build()
 
-    private var token: String? = null
+    /** Goes along with everything while it is open. */
+    @Volatile
+    public var token: String? = null
+        private set
 
     public suspend fun hello(): RemoteState = ask("remote.hello", Nothing())
 
@@ -64,7 +77,7 @@ public class Remote(
     public suspend fun enroll(key: ByteArray): RemoteState = ask("remote.enroll", Enroll(encode(key)), isPatient = true)
 
     /** What has to be signed for this [nonce], to show that the person has unlocked the remote. */
-    public fun proof(nonce: String): ByteArray = "bringback remote 1\n$mac\n$nonce".encodeToByteArray()
+    public fun proof(nonce: String): ByteArray = "bringback ${purpose.word} 1\n$mac\n$nonce".encodeToByteArray()
 
     public suspend fun open(nonce: String, signature: ByteArray): RemoteState =
         ask("remote.open", Open(nonce, encode(signature)))
@@ -101,7 +114,8 @@ public class Remote(
 
     private suspend inline fun <reified T> ask(type: String, body: T, isPatient: Boolean = false): RemoteState {
         val address = locate() ?: return RemoteState.Away
-        val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port).addPathSegments("v1/remote")
+        val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port)
+            .addPathSegments("v1/${purpose.word}")
         val message = json.encodeToString(Message(1, type, "msg_${UUID.randomUUID()}", body))
         val request = Request.Builder().url(url.build()).post(message.toRequestBody(jsonType)).build()
         val answer = try {
