@@ -20,7 +20,7 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-testpaths = ["agent", "protocol/tests", "scripts/tests"]
+testpaths = ["agent", "evals", "protocol/tests", "scripts/tests"]
 pythonpath = ["."]
 markers = ["mac: needs a Mac, because it runs the Swift code"]
 addopts = "--strict-markers --strict-config"

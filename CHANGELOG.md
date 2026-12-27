@@ -6,6 +6,8 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Added
 
+- Ask the agent for something on the Mac and the phone in your own words, and see its plan. It does not carry it out yet
+- 40 test requests that count how often the plans are right, for Qwen on the Mac or for Claude through your own Claude Code
 - When a file arrives, the Mac shows a preview at the notch, with Ask the Agent, Open and Show in Finder
 - The phone app has a look of its own, made for the dark first: violet and pink light, a big wavy button, previews of the files, and a clear sign when everything has arrived. It also works with the phone on its side
 - Send photos, files, or what you copied, straight from the phone app

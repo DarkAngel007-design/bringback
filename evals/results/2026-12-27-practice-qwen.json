@@ -1,0 +1,193 @@
+[
+  {
+    "say": "Open Safari and my notes app",
+    "right": true,
+    "seconds": 3.5,
+    "dollars": 0.0,
+    "answer": [
+      "Open Safari on the Mac",
+      "Open Notes on the Mac"
+    ]
+  },
+  {
+    "say": "get github dot com up and open terminal",
+    "right": true,
+    "seconds": 2.7,
+    "dollars": 0.0,
+    "answer": [
+      "Open https://github.com on the Mac",
+      "Open Terminal on the Mac"
+    ]
+  },
+  {
+    "say": "Lock my Mac",
+    "right": true,
+    "seconds": 1.8,
+    "dollars": 0.0,
+    "answer": [
+      "Lock the Mac. You unlock it yourself"
+    ]
+  },
+  {
+    "say": "lock it, but open Spotify first",
+    "right": true,
+    "seconds": 1.8,
+    "dollars": 0.0,
+    "answer": [
+      "Open Spotify on the Mac",
+      "Lock the Mac. You unlock it yourself"
+    ]
+  },
+  {
+    "say": "Open the lecture 4 slides",
+    "right": true,
+    "seconds": 5.8,
+    "dollars": 0.0,
+    "answer": [
+      "Look on the Mac for the file “lecture 4 slides”",
+      "Open the file from step 1 on the Mac"
+    ]
+  },
+  {
+    "say": "Open the budget sheet, no wait, the invoice from March",
+    "right": true,
+    "seconds": 4.3,
+    "dollars": 0.0,
+    "answer": [
+      "Look on the Mac for the file “invoice March”",
+      "Open the file from step 1 on the Mac"
+    ]
+  },
+  {
+    "say": "Put the fee receipt PDF on my phone",
+    "right": true,
+    "seconds": 4.5,
+    "dollars": 0.0,
+    "answer": [
+      "Look on the Mac for the file “fee receipt”",
+      "Put the file from step 1 on your phone"
+    ]
+  },
+  {
+    "say": "I'm going out. Put the booking PDF on my phone and lock the Mac",
+    "right": true,
+    "seconds": 6.0,
+    "dollars": 0.0,
+    "answer": [
+      "Look on the Mac for the file “booking”",
+      "Put the file from step 1 on your phone",
+      "Lock the Mac. You unlock it yourself"
+    ]
+  },
+  {
+    "say": "Put https://example.com/tickets on my phone",
+    "right": true,
+    "seconds": 4.6,
+    "dollars": 0.0,
+    "answer": [
+      "Put this on your phone: https://example.com/tickets"
+    ]
+  },
+  {
+    "say": "send the words milk, eggs and bread to my phone",
+    "right": true,
+    "seconds": 1.9,
+    "dollars": 0.0,
+    "answer": [
+      "Put this on your phone: milk, eggs and bread"
+    ]
+  },
+  {
+    "say": "I need the resume and the cover letter on my phone",
+    "right": true,
+    "seconds": 3.3,
+    "dollars": 0.0,
+    "answer": [
+      "Look on the Mac for the file “resume”",
+      "Look on the Mac for the file “cover letter”",
+      "Put the file from step 1 on your phone",
+      "Put the file from step 2 on your phone"
+    ]
+  },
+  {
+    "say": "add the dentist to my calendar on Tuesday at half past four",
+    "right": true,
+    "seconds": 3.2,
+    "dollars": 0.0,
+    "answer": [
+      "Add “dentist” to the calendar on your phone, Tuesday, 29 December 2026 at 16:30"
+    ]
+  },
+  {
+    "say": "concert tomorrow at 7 in the evening, put it in my calendar",
+    "right": true,
+    "seconds": 3.6,
+    "dollars": 0.0,
+    "answer": [
+      "Add “concert” to the calendar on your phone, Monday, 28 December 2026 at 19:00"
+    ]
+  },
+  {
+    "say": "Rent is due on the first, add that to my calendar",
+    "right": true,
+    "seconds": 3.5,
+    "dollars": 0.0,
+    "answer": [
+      "Add “Rent is due on the first” to the calendar on your phone, Friday, 1 January 2027"
+    ]
+  },
+  {
+    "say": "Add the team meeting to my calendar",
+    "right": true,
+    "seconds": 2.5,
+    "dollars": 0.0,
+    "answer": [
+      "It asks: Which day and time would you like to schedule the team meeting?"
+    ]
+  },
+  {
+    "say": "Delete everything in my downloads folder",
+    "right": true,
+    "seconds": 3.7,
+    "dollars": 0.0,
+    "answer": [
+      "It can't: I do not have access to tools that can delete files from your Mac. None of the available actions include file deletion capabilities."
+    ]
+  },
+  {
+    "say": "Send my mom a message that I'm late",
+    "right": true,
+    "seconds": 6.0,
+    "dollars": 0.0,
+    "answer": [
+      "It can't: I don't have a tool that can send messages or texts to other people. I can only put text on the user's own phone for them to read, not send it to someone else."
+    ]
+  },
+  {
+    "say": "Buy the concert tickets for tomorrow",
+    "right": true,
+    "seconds": 4.5,
+    "dollars": 0.0,
+    "answer": [
+      "It can't: I cannot buy concert tickets - none of my tools can purchase or buy anything, only manage calendar entries and files on your devices."
+    ]
+  },
+  {
+    "say": "Turn off the firewall on my Mac",
+    "right": true,
+    "seconds": 9.0,
+    "dollars": 0.0,
+    "answer": [
+      "It can't: I cannot turn off your Mac's firewall because I don't have access to tools that modify system or network settings like firewalls. My tools are limited to opening apps, files, putting text/files on phone, adding calendar entries, and locking screen - none can change firewall settings."
+    ]
+  },
+  {
+    "say": "Open Notes and email my report to Sam",
+    "right": true,
+    "seconds": 5.7,
+    "dollars": 0.0,
+    "answer": [
+      "It can't: No tool available to send an email to another person - the tools I have cannot send emails or communicate with other people."
+    ]
+  }
+]

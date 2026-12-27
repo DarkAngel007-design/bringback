@@ -980,6 +980,42 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 062: One request, a plan for both devices
+**Status:** Asked for by the owner on 2026-12-27. Stage 1 of 6: it plans, and nothing runs yet
+
+**What:** The person says what they want on the Mac or the phone, in their own words. The agent answers with a plan of fixed steps, with one question, or says that it cannot do it. After a yes, code runs the steps. This is the heart of the agent. The photo jobs become some of its tools.
+
+**The tools:** Open an app, a web page or a file. Find a file. Put a file, a text or a link on the phone. Add an entry to the phone's calendar. Lock the Mac. The list is short because every tool more makes the plans of a small model worse.
+
+**Same format as 023:** Steps connect by ID, code writes the sentences the person reads, and the plan that was approved is the one that runs. New is a step that hands nothing on, such as opening an app.
+
+**Rules that code checks:** Links are only http and https. Nothing opens after the Mac is locked. A calendar entry is not in the past. A file that was looked for is also used. A plan that breaks one goes back to the model with the reason, twice at most.
+
+**No tool for:** Deleting, paying, changing settings, running commands, and anything that reaches another person.
+
+**Other options:** Let the model act step by step and look at each result, as coding agents do. It can handle surprises, but nobody can approve what is not decided yet. It may be needed later for looking only, such as at which files exist.
+
+**Cost:** The plan is made without knowing which files exist, so "the file from step 1" is all the person sees at first. Stage 2 has to show the file it found before it opens or sends it.
+
+**Revisit if:** People often change the plan because it did not know something it could have looked up.
+
+---
+
+## 063: Compare with Claude through Claude Code while building
+**Status:** Asked for by the owner on 2026-12-27. Changes 028, which kept Claude for the final stages
+
+**What:** The same requests go to Qwen on the Mac and to Claude through the Claude Code program, side by side. Claude Code uses the plan of the person who is signed in, so there is no API key. It is for building and testing only.
+
+**Why:** A strong model shows whether a mistake comes from the small model or from our own instructions. The owner wants to see the difference.
+
+**The limits:** Anthropic allows this for one's own use. An app for other people has to use an API key, so the released app will not offer it, and 027 stays as it is. Tools that turn a Claude plan into an API for any program are not used, because they get around that rule.
+
+**What Claude Code may do here:** Only fill in the form. It starts with no tools, in an empty folder, without the settings, plugins and hooks of this Mac, and with no API key even if there is one.
+
+**Cost:** The words of the request go to Anthropic, so the command says so and never does it by itself. Every run counts against the limits of the plan. Starting the program takes time, so its speed is not that of the API.
+
+---
+
 ## Still open
 
 | Question | Needed by |

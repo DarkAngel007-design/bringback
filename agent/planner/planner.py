@@ -57,7 +57,7 @@ def _steps_for(tools: Collection[str]) -> tuple[type[Any], ...]:
     return tuple(step for step in get_args(get_args(Step)[0]) if _tool_of(step) in tools)
 
 
-def _plan_type(tools: Collection[str]) -> type[Strict]:
+def plan_type(tools: Collection[str]) -> type[Strict]:
     """The plan format with only these tools in it, so the model never hears of any other."""
     steps = _steps_for(tools)
     step: Any = steps[0]
@@ -104,7 +104,7 @@ async def make_plan(
 
     planner = Agent(
         model,
-        output_type=[_plan_type(tools), CannotDo],
+        output_type=[plan_type(tools), CannotDo],
         deps_type=Request,
         instructions=INSTRUCTIONS,
         # Thinking matters here. Without it, Qwen left out steps and followed a file name.

@@ -66,7 +66,7 @@ Do not use newer system features without a fallback. Test on the oldest supporte
 - The user chooses local or cloud before the first job, and can switch at any time. There is no default
 - Both kinds sit behind one interface, so the rest of the agent never knows which is running
 - Cloud uses the user's own API key, stored in the Keychain
-- Build and test with `qwen3.5:9b` for now. Claude Opus 5.6 joins in the final stages (028). Nothing before that may need a cloud API key
+- Build and test with `qwen3.5:9b`, and compare with Claude through the owner's own Claude Code (063). Nothing before the final stages may need a cloud API key
 - Once both are set up, every agent test runs against both, and results are reported separately
 - Macs with little memory get a smaller local model, or a clear suggestion to use the cloud
 
@@ -104,6 +104,7 @@ One job: intake, plan, validate, approve, run, check, deliver.
 - A replan after a failed check needs a new approval if its steps differ from the approved ones
 - Pin the exact Pydantic AI version, because it releases often. Set `PYDANTIC_AI_NO_VERSION_CHECK=1` and `PYDANTIC_AI_NO_BANNER=1` so offline mode makes no outside calls
 - First tools: `ocr_image` (the model looks at the photo, with Apple Vision as the second reader), `copy_page` (a page as it looks, with typed words in their places), `write_notes` (a model call with no tools), `make_pdf`, `make_word`, `extract_fields`, `append_csv`, `make_excel`, `convert_file`, `find_files`
+- Tools for the two devices (062): `open_app`, `open_link`, `find_file`, `open_file`, `file_to_phone`, `text_to_phone`, `calendar_on_phone`, `lock_mac`. For now they are only planned, not run
 
 ### Safety rules
 

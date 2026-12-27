@@ -59,6 +59,22 @@ You can also do this in the Mac app: drag photos to the top of the screen, drop 
 
 It shows its plan and waits for your yes. Then it writes `notes.pdf` in the current folder. Your photos are never changed. "Make notes" gives short, tidy notes. "Copy the page as it is" gives a page that looks like yours, with typed words in their places and your drawings kept. Either way the photos follow after the text, because drawings cannot be typed and reading makes mistakes. So far it can read photos, write notes and make PDFs, and says so if you ask for anything else.
 
+### Ask for something on both devices
+
+This is the beginning of the agent for the Mac and the phone. It shows its plan, and does nothing yet.
+
+```bash
+uv run python -m agent ask "put the fee receipt on my phone and lock the Mac"
+```
+
+Add `--claude` before the request to ask Claude instead, or `--both` to compare. That needs [Claude Code](https://claude.com/claude-code), signed in to your own plan, and sends your words to Anthropic.
+
+To see how often the plans are right, run the test requests in [`evals/`](evals/requests.py):
+
+```bash
+uv run python -m evals practice qwen
+```
+
 ## Where things are
 
 | Folder | What it holds |

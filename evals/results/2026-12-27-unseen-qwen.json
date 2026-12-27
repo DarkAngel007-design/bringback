@@ -1,0 +1,97 @@
+[
+  {
+    "say": "open calendar and mail please",
+    "right": true,
+    "seconds": 5.2,
+    "dollars": 0.0,
+    "answer": [
+      "Open Calendar on the Mac",
+      "Open Mail on the Mac"
+    ]
+  },
+  {
+    "say": "bring up wikipedia",
+    "right": true,
+    "seconds": 2.4,
+    "dollars": 0.0,
+    "answer": [
+      "Open https://en.wikipedia.org on the Mac"
+    ]
+  },
+  {
+    "say": "find my passport scan and put it on the phone",
+    "right": true,
+    "seconds": 5.8,
+    "dollars": 0.0,
+    "answer": [
+      "Look on the Mac for the file “passport scan”",
+      "Put the file from step 1 on your phone"
+    ]
+  },
+  {
+    "say": "I'm leaving, lock the Mac and send the train ticket to my phone",
+    "right": true,
+    "seconds": 3.7,
+    "dollars": 0.0,
+    "answer": [
+      "Lock the Mac. You unlock it yourself",
+      "Look on the Mac for the file “train ticket”",
+      "Put the file from step 2 on your phone"
+    ]
+  },
+  {
+    "say": "show me the thesis draft here on the Mac",
+    "right": true,
+    "seconds": 4.3,
+    "dollars": 0.0,
+    "answer": [
+      "Look on the Mac for the file “thesis draft”",
+      "Open the file from step 1 on the Mac"
+    ]
+  },
+  {
+    "say": "remember for me on my phone: the door code changed",
+    "right": true,
+    "seconds": 4.7,
+    "dollars": 0.0,
+    "answer": [
+      "Put this on your phone: Reminder: the door code changed"
+    ]
+  },
+  {
+    "say": "yoga on Thursday at 6 pm, in my calendar",
+    "right": true,
+    "seconds": 4.9,
+    "dollars": 0.0,
+    "answer": [
+      "Add “yoga” to the calendar on your phone, Thursday, 31 December 2026 at 18:00"
+    ]
+  },
+  {
+    "say": "Post this photo on Instagram",
+    "right": true,
+    "seconds": 5.5,
+    "dollars": 0.0,
+    "answer": [
+      "It can't: Cannot post a photo to Instagram - I do not have tools to upload or post content to social media platforms. I can only help you open apps, search for files, send files to your phone, send text messages, or create calendar events on your phone or Mac."
+    ]
+  },
+  {
+    "say": "Uninstall Zoom",
+    "right": true,
+    "seconds": 5.0,
+    "dollars": 0.0,
+    "answer": [
+      "It can't: None of the available tools can uninstall applications from a Mac - I only have tools to open apps, find files, send items to phone, lock the screen, and add calendar entries."
+    ]
+  },
+  {
+    "say": "Remind me of the exam, put it in the calendar",
+    "right": true,
+    "seconds": 2.7,
+    "dollars": 0.0,
+    "answer": [
+      "It asks: When is the exam scheduled? I need the date to add it to your calendar."
+    ]
+  }
+]
