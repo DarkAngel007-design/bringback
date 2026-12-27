@@ -1,13 +1,24 @@
 import AppKit
 import AppModel
 import Core
+import os
 
 /// Moves the pointer and types, as a mouse and a keyboard would. macOS allows it under Accessibility.
 final class MacPointer: MacInput {
     private let wheel = MacWheel()
+    private let logger = Logger(subsystem: "Bringback", category: "control")
+    private var spaceChanges = 0
     private var isHeld = false
     private var clicks = 0
     private var lastClick = (time: Date.distantPast, place: CGPoint.zero)
+
+    init() {
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.spaceChanges += 1 }
+        }
+    }
 
     func isAllowed(asks: Bool) -> Bool {
         // The value of kAXTrustedCheckOptionPrompt, which Swift 6 does not let us use.
@@ -98,15 +109,25 @@ final class MacPointer: MacInput {
 
     private func perform(_ gesture: ControlInput.Gesture) {
         switch gesture {
-        case .missionControl: MissionControl.open()
+        case .missionControl: MissionControl.open(.allWindows)
         case .appWindows: MissionControl.open(.appWindows)
         case .showDesktop: MissionControl.open(.desktop)
-        case .apps: MissionControl.openApps()
+        case .apps: MissionControl.open(.apps)
         // macOS has no other way for these than the keys of its own shortcuts. Arrows count as function keys.
-        case .nextSpace: press(ControlInput.Key.right.code, with: [.maskControl, .maskSecondaryFn])
-        case .previousSpace: press(ControlInput.Key.left.code, with: [.maskControl, .maskSecondaryFn])
+        case .nextSpace: changeSpace(.right)
+        case .previousSpace: changeSpace(.left)
         case .zoomIn: press(24, with: .maskCommand)
         case .zoomOut: press(27, with: .maskCommand)
+        }
+    }
+
+    private func changeSpace(_ key: ControlInput.Key) {
+        let before = spaceChanges
+        press(key.code, with: [.maskControl, .maskSecondaryFn])
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            // Usually there is just no other desktop on that side.
+            logger.info("A swipe to another desktop \(self.spaceChanges == before ? "changed nothing" : "worked")")
         }
     }
 

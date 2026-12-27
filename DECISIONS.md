@@ -885,7 +885,7 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **The lock:** Whoever gets in here has the whole Mac, so this has a lock apart from the remote in 052, with its own question at the Mac and its own key on the phone. That key works only with a finger, never with the PIN, and it stops working when somebody adds a finger to the phone. Being in the remote does not open it. 053 asked for a second finger on top of an open remote. This is one finger instead, for a key that is as strict, so nobody has to unlock twice to move a pointer.
 
-**Gestures:** Three and four fingers do what they do on a Mac's own trackpad, once for each swipe and not following the fingers. macOS has no way for apps to send its real gestures. So Mission Control is opened as the app that it is, and the desktops change with ⌃← and ⌃→, which the person can turn off in the settings of the Mac.
+**Gestures:** Three and four fingers do what they do on a Mac's own trackpad, once for each swipe and not following the fingers. macOS has no way for apps to send its real gestures. So the Dock gets the messages that macOS itself uses for Mission Control, which Apple does not document, and the desktops change with ⌃← and ⌃→, which the person can turn off in the settings of the Mac. Starting the program inside of the Mission Control app does not work: macOS stops it at once.
 
 **What stays impossible:** The agent has nothing to do with it, and there is still no way to run a command. The phone sends only what a mouse and a keyboard could do.
 
