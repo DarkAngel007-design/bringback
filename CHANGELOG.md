@@ -6,6 +6,7 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Added
 
+- Say "Hey Bringback" to the Mac and then what you want, and see the plan at the notch. A switch in the menu bar panel turns it on. It needs macOS 26
 - Ask the agent for something on the Mac and the phone in your own words, and see its plan. It does not carry it out yet
 - 50 test requests that count how often the plans are right, for Qwen on the Mac or for Claude through your own Claude Code
 - When a file arrives, the Mac shows a preview at the notch, with Ask the Agent, Open and Show in Finder

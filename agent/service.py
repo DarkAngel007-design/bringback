@@ -10,6 +10,7 @@ It ends when the app closes its standard input, so it never outlives the app.
 """
 
 import asyncio
+import datetime as dt
 import os
 import sys
 from collections.abc import AsyncIterator, Callable
@@ -21,6 +22,7 @@ from pydantic_ai.models import Model
 
 from agent.files import JobFile, collect
 from agent.model import local_model
+from agent.planner.ask import Question, plan_request
 from agent.planner.describe import describe, unused
 from agent.planner.plan import CannotDo, Plan, check_plan
 from agent.planner.planner import check_photos, make_plan
@@ -45,6 +47,13 @@ class PlanRequest(Message):
     files: tuple[Path, ...]
 
 
+class AskRequest(Message):
+    """What the person said, without any files. It is only planned, and nothing runs yet."""
+
+    type: Literal["ask"]
+    words: str
+
+
 class RunRequest(Message):
     """`files` must be the same as when the plan was made. New files go into `folder`."""
 
@@ -59,7 +68,7 @@ class CancelRequest(Message):
 
 
 type Request = Annotated[
-    PlanRequest | RunRequest | CancelRequest,
+    PlanRequest | AskRequest | RunRequest | CancelRequest,
     Field(discriminator="type"),
 ]
 
@@ -81,6 +90,13 @@ class Declined(Message):
     reason: str
 
 
+class Asked(Message):
+    """The plan needs an answer first. The app then asks again, with everything that was said."""
+
+    type: Literal["question"] = "question"
+    question: str
+
+
 class Started(Message):
     """The step with this number has started, counted from 0."""
 
@@ -99,9 +115,9 @@ class Failed(Message):
     message: str
 
 
-type Answer = Planned | Declined | Started | Done | Failed
+type Answer = Planned | Declined | Asked | Started | Done | Failed
 
-REQUEST: TypeAdapter[PlanRequest | RunRequest | CancelRequest] = TypeAdapter(Request)
+REQUEST: TypeAdapter[PlanRequest | AskRequest | RunRequest | CancelRequest] = TypeAdapter(Request)
 ANSWER: TypeAdapter[Answer] = TypeAdapter(Annotated[Answer, Field(discriminator="type")])
 
 
@@ -126,9 +142,12 @@ class Service:
         for job in self._jobs.values():
             job.cancel()
 
-    async def _answer(self, request: PlanRequest | RunRequest) -> None:
+    async def _answer(self, request: PlanRequest | AskRequest | RunRequest) -> None:
         job_id = request.job_id
         try:
+            if isinstance(request, AskRequest):
+                self._send(await self._ask(request))
+                return
             files = collect([str(path) for path in request.files])
             if isinstance(request, PlanRequest):
                 self._send(await self._plan(request, files))
@@ -152,6 +171,16 @@ class Service:
             plan=plan,
             sentences=tuple(describe(plan, files)),
             unused=tuple(unused(plan, files)),
+        )
+
+    async def _ask(self, request: AskRequest) -> Answer:
+        plan = await plan_request(request.words, self._model, dt.datetime.now())
+        if isinstance(plan, CannotDo):
+            return Declined(job_id=request.job_id, reason=plan.cannot_do)
+        if isinstance(plan, Question):
+            return Asked(job_id=request.job_id, question=plan.question)
+        return Planned(
+            job_id=request.job_id, plan=plan, sentences=tuple(describe(plan, [])), unused=()
         )
 
     async def _run(self, request: RunRequest, files: list[JobFile]) -> Answer:

@@ -23,7 +23,7 @@ struct BringbackApp: App {
                 presence: delegate.presence, network: delegate.network, clip: delegate.clip,
                 remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen,
                 display: delegate.display, control: delegate.control, savedPhones: delegate.savedPhones,
-                guarding: delegate.guarding
+                guarding: delegate.guarding, voice: delegate.voice
             )
         } label: {
             Image("MenuBar")
@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let control: ControlModel
     let savedPhones: SavedPhones
     let guarding: GuardModel
+    let voice: VoiceModel
     private let turns: PhoneTurns
     private let macDesk = MacDesk()
     private let unlocking = UnlockModel(screen: RealMacLock())
@@ -57,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notch: NotchController?
     private var slide: SlideWindow?
     private var shortcut: SendShortcut?
+    private var lockWatch: LockWatch?
 
     private nonisolated static let logger = Logger(subsystem: AppInfo.name, category: "agent")
 
@@ -102,7 +104,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         control = Self.makeControl(live: live, pairing: pairing, secrets: secrets, unlocking: unlocking)
         Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking)
         guarding = Self.makeGuard(live: live, pairing: pairing, remote: remote, control: control)
-        let jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
+        let agent = AgentService(program: Self.agent, log: { Self.logger.info("\($0)") })
+        voice = VoiceModel(ears: MacEars(), agent: agent)
+        let jobs = JobModel(agent: agent)
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
         receiving.jobs = desk
@@ -182,12 +186,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         let models = NotchModels(
             pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs, clip: clip,
-            remote: remote, control: control.remote
+            remote: remote, control: control.remote, voice: voice
         )
         let slide = SlideWindow(presence: presence)
         self.slide = slide
         notch = NotchController(models: models) { await slide.swallow($0, on: $1) }
         shortcut = SendShortcut { [clip] in Task { await clip.send() } }
+        lockWatch = LockWatch { [voice] in voice.lockChanged(isLocked: $0) }
         followPhone()
         // The notch must know at once whether a phone is paired, before the panel is ever opened.
         Task { await pairing.load() }

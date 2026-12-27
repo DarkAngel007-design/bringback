@@ -168,7 +168,8 @@ public final class JobModel {
             planID = approval.id
             self.sentences = sentences
             screen = .review(sentences: sentences, unused: unused)
-        case .cannotDo(let reason):
+        // It asks only about spoken words, and never about files.
+        case .cannotDo(let reason), .question(let reason):
             screen = .cannotDo(reason)
         case .step(let number):
             guard sentences.indices.contains(number) else { return }

@@ -17,6 +17,7 @@ struct PanelView: View {
     let control: ControlModel
     let savedPhones: SavedPhones
     let guarding: GuardModel
+    let voice: VoiceModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -36,7 +37,8 @@ struct PanelView: View {
                 anywhereRow
                 GuardRow(guarding: guarding)
             }
-            if let problem = display.problem ?? control.problem ?? guarding.problem { permission(problem) }
+            VoiceRow(voice: voice)
+            if let problem { permission(problem) }
             SendingView(sending: sending)
             ReceivedView(files: receiving.recent)
             if network.isBlocked { blocked }
@@ -46,6 +48,8 @@ struct PanelView: View {
         // Tries again if the Keychain could not be read when the app opened.
         .task { await pairing.load() }
     }
+
+    private var problem: Notice? { display.problem ?? control.problem ?? guarding.problem ?? voice.problem }
 
     private var remoteRow: some View {
         HStack {
@@ -167,6 +171,7 @@ struct PanelView: View {
                 let page: URL = switch problem {
                 case .mayNotPoint: .accessibilitySettings
                 case .mayNotPhotograph: .cameraSettings
+                case .mayNotListen, .cannotListen: .microphoneSettings
                 default: .screenRecordingSettings
                 }
                 NSWorkspace.shared.open(page)

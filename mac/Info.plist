@@ -14,5 +14,7 @@
 	<string>Bringback finds your phone on this network, so files can go straight to it.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>To show you who is at your Mac while it is locked. Photos go to your own phone only.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To hear when you call Bringback by its name. Your voice is understood on this Mac, and no sound is saved or sent.</string>
 </dict>
 </plist>

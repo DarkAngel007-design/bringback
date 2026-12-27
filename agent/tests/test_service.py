@@ -134,6 +134,31 @@ def test_cancelled_job_says_nothing_more(photo: Path, monkeypatch: pytest.Monkey
     assert talk(Script(), plan_request(photo), cancel) == []
 
 
+OPEN = {"steps": [{"id": "s1", "tool": "open_app", "inputs": [], "args": {"name": "Spotify"}}]}
+
+
+@pytest.mark.parametrize(
+    ("answer", "kind", "field", "text"),
+    [
+        (OPEN, "planned", "sentences", ["Open Spotify on the Mac"]),
+        ({"question": "Which day?"}, "question", "question", "Which day?"),
+        ({"cannot_do": "I can't buy things."}, "cannot_do", "reason", "I can't buy things."),
+    ],
+)
+def test_spoken_words_get_an_answer(
+    answer: dict[str, Any], kind: str, field: str, text: object
+) -> None:
+    script = Script(answer)
+    (said,) = talk(script, {"type": "ask", "job_id": "job_1", "words": "open Spotify"})
+    assert (said["type"], said[field]) == (kind, text)
+    assert script.question == "open Spotify"
+
+
+def test_a_spoken_plan_cannot_run_yet(photo: Path) -> None:
+    (answer,) = talk(Script(), run_request(photo, OPEN))
+    assert answer["type"] == "failed"
+
+
 def test_nonsense_does_not_stop_the_service(photo: Path) -> None:
     answers = talk(Script(PLAN), "nonsense", '{"type":"delete"}', plan_request(photo))
     assert [answer["type"] for answer in answers] == ["planned"]

@@ -49,6 +49,11 @@
     {
       "job_id": "job_01",
       "type": "cancel"
+    },
+    {
+      "job_id": "job_01",
+      "type": "ask",
+      "words": "open Spotify"
     }
   ],
   "from_agent": [
@@ -116,6 +121,11 @@
       "job_id": "job_01",
       "type": "failed",
       "message": "The model did not answer. Check that Ollama is open."
+    },
+    {
+      "job_id": "job_01",
+      "type": "question",
+      "question": "Which day is it on?"
     }
   ]
 }

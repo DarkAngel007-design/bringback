@@ -11,6 +11,7 @@ struct NotchModels {
     let clip: ClipModel
     let remote: RemoteModel
     let control: RemoteModel
+    let voice: VoiceModel
 }
 
 /// What grows out of the notch. It is empty unless there is something to show.
@@ -40,6 +41,7 @@ struct NotchView: View {
         case receiving(ReceiveModel.Headline)
         case drop
         case job
+        case voice
         case clip(ClipModel.Headline)
     }
 
@@ -57,6 +59,8 @@ struct NotchView: View {
         if let phone = models.control.asking { return .askControl(phone) }
         if shape.swallows > 0 { return nil }
         if sending.isDragging { return .drop }
+        // The person is speaking right now. A job that waits comes back afterwards.
+        if models.voice.screen != .idle { return .voice }
         if models.jobs.screen != .idle { return .job }
         if showsRemote { return .remoteOpen }
         if let clip = models.clip.headline { return .clip(clip) }
@@ -131,6 +135,8 @@ struct NotchView: View {
                 DropTargets(phone: pairing.pair?.phone.name, isBusy: models.jobs.isBusy, target: shape.target)
             case .job:
                 JobView(jobs: models.jobs)
+            case .voice:
+                VoiceView(voice: models.voice)
             case .clip(let headline):
                 NotchClip(headline: headline) { models.clip.dismiss() }
             }
@@ -331,6 +337,7 @@ struct NotchMessage: View {
     let title: String
     let detail: String
     var button: String?
+    var titleLines = 1
     /// For a message that can also be closed without doing anything.
     var close: (() -> Void)?
     var action: () -> Void = {}
@@ -339,7 +346,7 @@ struct NotchMessage: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol).font(.title3).foregroundStyle(.secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                Text(title).font(.callout.weight(.medium)).lineLimit(titleLines).truncationMode(.middle)
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(4)
                 if let button {
                     HStack {
@@ -359,6 +366,7 @@ extension URL {
     static let screenRecordingSettings = privacySettings("ScreenCapture")
     static let accessibilitySettings = privacySettings("Accessibility")
     static let cameraSettings = privacySettings("Camera")
+    static let microphoneSettings = privacySettings("Microphone")
 
     private static func privacySettings(_ page: String) -> URL {
         let privacy = "x-apple.systempreferences:com.apple.preference.security"

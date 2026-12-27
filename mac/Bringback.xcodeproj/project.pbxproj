@@ -147,6 +147,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = B0B000000000000000000006 /* Signing.xcconfig */;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Bringback.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -165,6 +166,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = B0B000000000000000000006 /* Signing.xcconfig */;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Bringback.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;

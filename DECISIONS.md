@@ -1017,7 +1017,7 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 ---
 
 ## 064: Speak to the agent on the Mac too
-**Status:** Asked for by the owner on 2026-12-27, with a name to call as with Siri. The name itself, and whether a spoken yes counts, are open
+**Status:** Asked for by the owner on 2026-12-27, with a name to call as with Siri. He chose "Hey Bringback" the same day. Whether a spoken yes counts is open
 
 **What:** Speaking is the main way to ask, on the Mac as well as on the phone. Typing always works too. The words appear on the screen while the person speaks, and then the plan.
 
@@ -1025,7 +1025,13 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **Calling it:** The person says its name and goes on talking, because holding a key is a hassle. Apple's own speech recognition listens for the name on the Mac, and no sound is kept. It is a switch that starts off, since the microphone is then on all the time and macOS shows its orange dot. It does not listen while the Mac is locked.
 
-**What a test showed:** With four computer voices, Apple's recognition wrote "Hey Bringback" as "Hey, bring back" or "Okay, bring back" every time, also with the name given as a hint. So the app has to look for those words, and only at the start of what somebody says. It needed less than 0.1 seconds for 3 seconds of speech. This API needs macOS 26. Older versions need `SFSpeechRecognizer`, which is not tested yet.
+**What a test showed:** With four computer voices, Apple's recognition wrote "Hey Bringback" as "Hey, bring back" or "Okay, bring back" every time, also with the name given as a hint. So the app has to look for those words, and only at the start of what somebody says. It needed less than 0.1 seconds for 3 seconds of speech. This API needs macOS 26.
+
+**How it is built:** The app takes the Mac's own microphone, because the one in Bluetooth headphones makes music sound bad while it is on. Apple's `SpeechDetector` lets only speech through. Without it, macOS wrote "Yeah" in a silent room. Words without the name go nowhere, and none are written to the log. A pause of about two seconds ends the request. A question from the agent is answered without the name. "Never mind" closes the panel. So far the plan is only shown, and nothing runs.
+
+**What the second test showed:** Computer voices were played from files into the same code as the microphone's, with the real Qwen behind it. An ordinary sentence with "bring back" in it did nothing. Two requests, one with a pause after the name, gave the right plans, after 5 seconds and after 15 when the model had to load first. The app itself used about 2% of one processor core. What Apple's speech service uses on top is not measured, and neither is a real voice or a noisy room.
+
+**Older macOS:** The switch says that it needs macOS 26. `SFSpeechRecognizer` would work on older versions, but has a limit of about a minute at a time. It has to be added and tested before the release, or the owner decides that voice needs macOS 26.
 
 **Other ways to hear a name:** LiveKit WakeWord is made for this and says it needs under 2% of one processor core. It wants an account and a training run for each name, so a new app name means training again. It is the next choice if Apple's uses too much battery or wakes by mistake too often. Porcupine needs an access key, and its free plan is reported to have ended. sherpa-onnx needs no training, but its pages show no way to do this from Swift.
 

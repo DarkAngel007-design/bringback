@@ -11,6 +11,8 @@ public enum AgentEvent: Equatable, Sendable {
     /// `sentences` has one for each step. `unused` names files that no step reads.
     case planned(AgentPlan, sentences: [String], unused: [String])
     case cannotDo(String)
+    /// It needs an answer before it can plan. Only for words that were spoken.
+    case question(String)
     /// The step with this number has started, counted from 0.
     case step(Int)
     case done([URL], remarks: [String])
@@ -21,6 +23,7 @@ public enum AgentEvent: Equatable, Sendable {
 
 enum AgentRequest {
     case plan(job: String, instruction: String, files: [URL])
+    case ask(job: String, words: String)
     case run(job: String, plan: AgentPlan, files: [URL], folder: URL)
     case cancel(job: String)
 
@@ -30,6 +33,8 @@ enum AgentRequest {
         switch self {
         case .plan(let job, let instruction, let files):
             values = ["type": "plan", "job_id": job, "instruction": instruction, "files": files.map(\.path)]
+        case .ask(let job, let words):
+            values = ["type": "ask", "job_id": job, "words": words]
         case .run(let job, let plan, let files, let folder):
             values = [
                 "type": "run", "job_id": job, "files": files.map(\.path), "folder": folder.path,
@@ -64,6 +69,9 @@ extension AgentEvent {
         case "cannot_do":
             guard let reason = values["reason"] as? String else { return nil }
             self = .cannotDo(reason)
+        case "question":
+            guard let question = values["question"] as? String else { return nil }
+            self = .question(question)
         case "step":
             guard let number = values["number"] as? Int else { return nil }
             self = .step(number)
