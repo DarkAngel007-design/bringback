@@ -1,0 +1,22 @@
+Bringback beta: first start
+
+1. Drag Bringback onto the Applications folder next to it.
+2. Open Bringback from Applications. macOS says that it can't check the app.
+   That is because this beta has no paid Apple certificate yet. Click Done.
+3. Open System Settings, then Privacy & Security. Scroll down to
+   "Bringback was blocked" and click Open Anyway. This is only needed once.
+4. A boomerang appears in the menu bar. Click it, then Show QR Code.
+5. Put the APK on your Android phone and open it there. Android asks whether
+   you want to install apps from this source, and may warn that it doesn't
+   know the app. Then open Bringback and tap Scan the Code.
+6. If both show the same six digits, click They Match on the Mac.
+
+You need a Mac with Apple Silicon and macOS 14.5 or later, and a phone with
+Android 12 or later.
+
+This is a beta. Nobody with experience in security has reviewed it yet, so
+please don't use it on a Mac with work or other sensitive data, and don't
+save your Mac's password on the phone.
+
+Tell us what works and what doesn't:
+https://github.com/DarkAngel007-design/bringback/issues/new?template=beta.yml

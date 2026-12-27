@@ -2,13 +2,13 @@
 
 <img src="docs/readme/banner.svg" alt="Bringback. Your Mac and your Android phone, as one. A boomerang carries a file from the Mac to the phone, and a photo back." width="100%">
 
-**[What it does](#what-it-does)** · **[Try it](#try-it)** · **[Test the beta](#test-the-beta)** · **[The agent](#the-agent)** · **[How it works](#how-it-works)**
+**[Download](#try-it)** · **[What it does](#what-it-does)** · **[Test the beta](#test-the-beta)** · **[The agent](#the-agent)** · **[How it works](#how-it-works)**
 
 </div>
 
 You send it, it brings back the result. Bringback makes a Mac and an Android phone act as one device: files, photos, text and links go across in a moment, and the phone can see and control the Mac. An agent on the Mac is on its way, which does work on whatever you send.
 
-**Status:** beta, for testers. There is nothing to download yet, but both apps can be built from here. Sharing and controlling the Mac are ready to try. The agent is at an early stage.
+**Status:** beta, for testers. Sharing and controlling the Mac are ready to try. The agent is at an early stage, and so far it only runs if you build the Mac app yourself.
 
 > [!WARNING]
 > Nobody with experience in security has reviewed the pairing, the encryption or the unlocking yet. If you allow it, a paired phone can see, control and unlock your Mac. Please don't use Bringback on a Mac with work or other sensitive data, and don't save your Mac's password on the phone until that review is done.
@@ -46,13 +46,36 @@ The Mac asks before it allows any of the remote features.
 
 ## Try it
 
-**What do you have?** Click it.
+### [⬇️ Download the beta](https://github.com/DarkAngel007-design/bringback/releases)
 
-<details>
-<summary>💻 📱 <b>A Mac and an Android phone</b></summary>
+Take the `.dmg` on the Mac and the `.apk` on the phone. You need a Mac with Apple Silicon and macOS 14.5 or later, and a phone with Android 12 or later.
+
+<details open>
+<summary>💻 📱 <b>How to install it</b></summary>
 <br>
 
-You need a Mac with Apple Silicon, macOS 14.5 or later and [Xcode](https://apps.apple.com/app/xcode/id497799835) 26 or later, and a phone with Android 12 or later with [Android Studio](https://developer.android.com/studio) to put the app on it.
+**On the Mac**
+
+1. Open the `.dmg` and drag Bringback onto **Applications**
+2. Open Bringback. macOS says that it can't check the app, because this beta has no paid Apple certificate yet. Click **Done**
+3. Open **System Settings**, **Privacy & Security**, scroll down to Bringback and click **Open Anyway**. This is only needed once
+4. Click the boomerang in the menu bar, then **Show QR Code**
+
+**On the phone**
+
+1. Open the `.apk`. Android asks whether you want to install apps from this source, and may warn that it doesn't know the app
+2. Open Bringback and tap **Scan the Code**
+3. If both show the same six digits, click **They Match** on the Mac
+
+Now go to [Test the beta](#test-the-beta).
+
+</details>
+
+<details>
+<summary>🛠️ <b>I'd rather build it myself</b></summary>
+<br>
+
+You need [Xcode](https://apps.apple.com/app/xcode/id497799835) 26 or later, and [Android Studio](https://developer.android.com/studio) to put the app on the phone.
 
 **1. Get the code and open the Mac app**
 
@@ -76,12 +99,10 @@ A boomerang appears in the menu bar. The first time takes a few minutes.
 2. On the phone, tap **Scan the Code**
 3. If both show the same six digits, click **They Match** on the Mac
 
-Now go to [Test the beta](#test-the-beta).
-
 </details>
 
 <details>
-<summary>💻 <b>Only a Mac</b></summary>
+<summary>💻 <b>I only have a Mac</b></summary>
 <br>
 
 You need Xcode, Android Studio and [uv](https://docs.astral.sh/uv/). This opens a virtual phone and pairs it with a pretend Mac:
@@ -121,6 +142,8 @@ This checks every example message in [`protocol/`](protocol/README.md) against i
 | `scripts/` | The pretend phone and other helpers |
 | `evals/` | Test jobs and results |
 | `docs/` | Pictures for this page |
+
+`./scripts/make_beta.sh 0.1.0-beta.1` makes the two files for testers.
 
 [`DECISIONS.md`](DECISIONS.md) explains why each choice was made.
 

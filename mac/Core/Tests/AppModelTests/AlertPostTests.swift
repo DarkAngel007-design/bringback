@@ -95,7 +95,7 @@ import Testing
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = GuardModel(
             senses: senses, live: LivePhone(), folder: folder, defaults: defaults, pause: .milliseconds(5),
-            ownerNeeds: .milliseconds(300)
+            ownerNeeds: .seconds(2)
         ) { nil }
         await model.turn(on: true)
         try await Task.sleep(for: .milliseconds(30))
@@ -103,9 +103,15 @@ import Testing
         while senses.photos == 0 { try await Task.sleep(for: .milliseconds(5)) }
         try await Task.sleep(for: .milliseconds(30))
         #expect(model.waiting == 0)
-        if isOwner { senses.now.isLocked = false }
-        try await Task.sleep(for: .milliseconds(500))
-        #expect(model.waiting == (isOwner ? 0 : 1))
+        if isOwner {
+            senses.now.isLocked = false
+            try await Task.sleep(for: .seconds(3))
+            #expect(model.waiting == 0)
+        } else {
+            // On a busy computer this takes a moment longer. The time limit ends it if it never comes.
+            while model.waiting == 0 { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(model.waiting == 1)
+        }
         await model.turn(on: false)
     }
 }

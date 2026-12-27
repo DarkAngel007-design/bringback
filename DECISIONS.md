@@ -1143,6 +1143,21 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **Cost:** The review of pairing, encryption and unlocking (016) has not happened yet, and everyone can read that code now. The README and `SECURITY.md` say so, and ask testers to keep sensitive Macs out of it. What was public once cannot be taken back.
 
+## 071: Ready files for beta testers
+**Status:** Accepted by the owner on 2026-12-28
+
+**What:** `scripts/make_beta.sh` makes a disk image for the Mac and an APK for the phone. They go on the releases page of GitHub, marked as a pre-release. This is not the release in chunk 6.
+
+**Why:** Testers should not need Xcode and Android Studio to try it.
+
+**How it is signed:** The Mac app has only an ad hoc signature, so macOS blocks it until the person allows it once in System Settings. The free certificate on the owner's Mac would name his Apple account to everyone, and helps nobody else. Without a certificate there is also no hardened runtime, because that would refuse the app's own library. The APK has the test key of the owner's computer.
+
+**Other options:** The Apple Developer Program costs 99 dollars a year and takes the warning away. Google Play has test groups, but asks for an account and more for a new developer.
+
+**Cost:** macOS sees every new beta as another app and may ask for its permissions again. The APK has to stay on this one key, or testers must uninstall first and pair again. The Mac app has no agent yet, because Python is not packed into it. "Hey Bringback" only does what needs no model.
+
+**Before the release:** a certificate and notarization, a key of its own for the APK, and the licenses of the Android libraries inside the app.
+
 ---
 
 ## Still open

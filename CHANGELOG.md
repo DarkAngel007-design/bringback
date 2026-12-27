@@ -4,8 +4,13 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
+## 0.1.0-beta.1, 2026-12-28
+
+The first version to download, for a few testers.
+
 ### Added
 
+- A disk image for the Mac and an APK for the phone, so that testers need neither Xcode nor Android Studio
 - A livelier README with a guide for beta testers, and a checklist on GitHub to tick what works
 - Use the phone as the Mac's microphone, its speaker, or both, while you see and control the Mac. The microphone needs a small driver, which the Mac app installs
 - "Hey Bringback" reacts within a third of a second, understands its name more often, and leaves you alone if you did not mean it
