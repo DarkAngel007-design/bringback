@@ -71,7 +71,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.mac == 'true'
     runs-on: macos-26
-    timeout-minutes: 12
+    timeout-minutes: 25 # the first build of a branch takes four minutes and more
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,7 +83,9 @@ jobs:
             mac/build
           key: mac-${{ runner.os }}-${{ hashFiles('mac/Core/Package.resolved') }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: swift test
+      - run: swift build --build-tests
+        working-directory: mac/Core
+      - run: swift test --skip-build
         working-directory: mac/Core
         timeout-minutes: 5 # a test that hangs should not use up the rest
       - run: uv sync --locked
