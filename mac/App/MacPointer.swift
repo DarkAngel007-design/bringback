@@ -9,7 +9,8 @@ final class MacPointer: MacInput {
     private var lastClick = (time: Date.distantPast, place: CGPoint.zero)
 
     func isAllowed(asks: Bool) -> Bool {
-        AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): asks] as CFDictionary)
+        // The value of kAXTrustedCheckOptionPrompt, which Swift 6 does not let us use.
+        AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": asks] as CFDictionary)
     }
 
     func perform(_ input: ControlInput) {
