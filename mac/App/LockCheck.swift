@@ -28,54 +28,58 @@ final class LockCheck {
             write("did not lock")
             return tell("The Mac did not lock", "Nothing was typed.")
         }
-        let typed = await round("screen on")
         let screenOff = Process()
         screenOff.executableURL = URL(filePath: "/usr/bin/pmset")
         screenOff.arguments = ["displaysleepnow"]
         try? screenOff.run()
-        await wait(8)
-        let typedInTheDark = await round("screen dark")
+        await wait(6)
+        let hasPhoto = await photo()
+        let hasTyped = await typing()
         NSSound(named: "Glass")?.play()
         write("waiting for the person to unlock")
         while LockScreen.isLocked { await wait(1) }
         write("unlocked, wrong passwords: \(count)")
         tell("The test is done", """
-        Typing at the lock screen: \(typed ? "works" : "not proven")
-        The same with a dark screen: \(typedInTheDark ? "works" : "not proven")
-        Photo while locked: \(hasPhoto ? "works" : "failed")
+        Photo while locked, with a dark screen: \(hasPhoto ? "works" : "not proven")
+        Typing while locked, with a dark screen: \(hasTyped ? "works" : "not proven")
         """)
     }
 
-    /// One wrong password and one photo. True if macOS has counted the password.
-    private func round(_ name: String) async -> Bool {
+    /// Counts only if the Mac was locked before and after it.
+    private func photo() async -> Bool {
+        let wasLocked = LockScreen.isLocked
+        do {
+            let photo = try await camera.photo()
+            try photo.write(to: folder.appending(path: "locked.jpg"))
+            write("photo of \(photo.count / 1024) KB, locked before \(wasLocked), after \(LockScreen.isLocked)")
+            return wasLocked && LockScreen.isLocked
+        } catch {
+            write("no photo, \(error), locked before \(wasLocked)")
+            return false
+        }
+    }
+
+    /// One wrong password. True if macOS has counted it.
+    private func typing() async -> Bool {
         let before = LockScreen.wrongPasswords
-        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nothing"
         let isTyped = await LockScreen.type("not my password")
         await wait(4)
         let after = LockScreen.wrongPasswords
-        write("\(name): in front \(front), typed \(isTyped), counted \(before ?? -1) to \(after ?? -1)")
-        do {
-            let photo = try await camera.photo()
-            try photo.write(to: folder.appending(path: "\(name).jpg"))
-            write("\(name): photo of \(photo.count / 1024) KB, still locked \(LockScreen.isLocked)")
-        } catch { write("\(name): no photo, \(error)") }
+        write("typed \(isTyped), counted \(before ?? -1) to \(after ?? -1), still locked \(LockScreen.isLocked)")
         guard let before, let after else { return false }
         return after > before
     }
 
     private var count: String { LockScreen.wrongPasswords.map(String.init) ?? "unknown" }
 
-    private var hasPhoto: Bool {
-        FileManager.default.fileExists(atPath: folder.appending(path: "screen on.jpg").path)
-    }
-
     private func ask() -> Bool {
         let alert = NSAlert()
         alert.messageText = "Test the lock screen?"
         alert.informativeText = """
-        Your Mac locks for about 30 seconds. Please touch nothing until you hear a sound, then unlock it as always.
+        Your Mac locks and its screen goes dark for about 20 seconds. Please touch nothing, not even the fingerprint \
+        key, until you hear a sound. Then unlock it as always.
 
-        Bringback types a wrong password twice, on purpose, and takes two photos with the camera. They stay on this Mac.
+        Bringback types a wrong password once, on purpose, and takes one photo with the camera. It stays on this Mac.
         """
         alert.addButton(withTitle: "Start")
         alert.addButton(withTitle: "Cancel")
