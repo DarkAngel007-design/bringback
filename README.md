@@ -200,9 +200,10 @@ uv run python -m evals practice qwen
 ## How it works
 
 ```mermaid
-flowchart LR
-    phone["📱 Android app<br/>Kotlin"] <-->|"encrypted, each knows<br/>the other's key"| core
+flowchart TB
+    phone["📱 Android app<br/>Kotlin"] <-->|"encrypted, and each knows the other's key"| core
     subgraph mac ["💻 Your Mac"]
+        direction TB
         core["Mac app<br/>Swift"] <--> agent["Agent<br/>Python"]
         agent <--> model["Model<br/>Qwen on the Mac, or Claude"]
     end
