@@ -25,7 +25,20 @@ public protocol Ears {
     func listen() -> AsyncThrowingStream<Heard, any Error>
 }
 
-/// Waits for its name, takes down what the person says next, and shows the agent's plan for it.
+/// Does on this Mac what the person has asked for. A test can stand in for it.
+@MainActor
+public protocol Hands {
+    /// The names of the apps on this Mac.
+    var apps: [String] { get }
+    /// One of `apps`.
+    func open(app: String) async throws
+    func open(link: URL) throws
+    /// Says by itself whether it arrived.
+    func sendToPhone(_ text: String) async -> Bool
+    func lock()
+}
+
+/// Waits for its name, takes down what the person says next, and does it or shows the agent's plan for it.
 ///
 /// Nothing that was heard is kept or written to the log. Words without the name in front go nowhere.
 @MainActor @Observable
@@ -35,6 +48,8 @@ public final class VoiceModel {
         /// The name was heard. These are the words since then.
         case hearing(String)
         case planning(String)
+        /// It happens right now, such as "Opening Spotify".
+        case doing(String)
         case plan([String])
         /// The next thing that is said is the answer, without the name.
         case question(String)
@@ -46,10 +61,16 @@ public final class VoiceModel {
     public struct Pauses: Sendable {
         /// After a finished piece of speech, for more.
         var more = Duration.milliseconds(1300)
+        /// The same, when it is already clear what to do.
+        var clear = Duration.milliseconds(150)
+        /// The same, in the middle of a piece. New words come about once a second, so by then there are none.
+        var settled = Duration.milliseconds(1200)
         /// In the middle of a piece, in case its end never comes.
         var stuck = Duration.seconds(5)
         /// For the first word after the name.
         var first = Duration.seconds(7)
+        /// To read what is being done.
+        var doing = Duration.seconds(2)
         /// For the answer to a question.
         var answer = Duration.seconds(20)
         /// Before listening again, after the microphone went away.
@@ -66,6 +87,7 @@ public final class VoiceModel {
 
     private static let key = "listensForItsName"
     private let ears: any Ears
+    private let hands: any Hands
     private let agent: AgentService
     private let defaults: UserDefaults
     private let pauses: Pauses
@@ -76,6 +98,8 @@ public final class VoiceModel {
     private var asking: Task<Void, Never>?
     private var job = ""
 
+    /// Looked up once for each request, because that takes a moment.
+    private var apps: [String] = []
     /// Finished pieces since the name.
     private var said = ""
     /// The words of the piece that is being said now, and whether the name is in it.
@@ -88,8 +112,12 @@ public final class VoiceModel {
     /// What was asked before, when these words are the answer to a question.
     private var before = ""
 
-    public init(ears: any Ears, agent: AgentService, defaults: UserDefaults = .standard, pauses: Pauses = Pauses()) {
+    public init(
+        ears: any Ears, hands: any Hands, agent: AgentService, defaults: UserDefaults = .standard,
+        pauses: Pauses = Pauses()
+    ) {
         self.ears = ears
+        self.hands = hands
         self.agent = agent
         self.defaults = defaults
         self.pauses = pauses
@@ -181,6 +209,7 @@ public final class VoiceModel {
             // Whoever says the name again starts again.
             if !hasName {
                 reset()
+                apps = hands.apps
                 logger.info("Heard the name")
             }
             hasName = true
@@ -197,7 +226,9 @@ public final class VoiceModel {
         let words = join(said, piece)
         screen = .hearing(words)
         if heard.isFinal { (said, piece, hasName) = (words, "", false) }
-        wait(words.isEmpty ? pauses.first : heard.isFinal ? pauses.more : pauses.stuck) { $0.finish(words) }
+        let isClear = quickActions(for: words) != nil
+        let pause = heard.isFinal ? (isClear ? pauses.clear : pauses.more) : isClear ? pauses.settled : pauses.stuck
+        wait(words.isEmpty ? pauses.first : pause) { $0.finish(words) }
     }
 
     private func join(_ first: String, _ second: String) -> String {
@@ -215,6 +246,7 @@ public final class VoiceModel {
 
     private func finish(_ words: String) {
         guard !words.isEmpty, !WakeName.isGoodbye(words) else { return dismiss() }
+        if let actions = quickActions(for: words) { return act(actions) }
         let request = join(before, words)
         skipsPiece = isInPiece
         (said, piece, hasName, before) = ("", "", false, request)
@@ -237,16 +269,69 @@ public final class VoiceModel {
         }
     }
 
+    /// Only for a sentence of its own. The answer to a question needs the model.
+    private func quickActions(for words: String) -> [QuickAction]? {
+        before.isEmpty ? QuickWords.actions(for: words, apps: apps) : nil
+    }
+
+    /// Does these one after the other, and stops at the first that fails.
+    private func act(_ actions: [QuickAction]) {
+        // The panel stays open in between, or it would flicker.
+        let shown = screen
+        reset()
+        (screen, skipsPiece) = (shown, isInPiece)
+        asking = Task {
+            for action in actions {
+                guard !Task.isCancelled else { return }
+                guard await act(action) else { return }
+            }
+            wait(pauses.doing) { $0.reset() }
+        }
+    }
+
+    private func act(_ action: QuickAction) async -> Bool {
+        switch action {
+        case .openApp(let said):
+            guard let app = AppFinder.find(said, in: hands.apps) else {
+                screen = .failed(.noApp(said))
+                return false
+            }
+            screen = .doing("Opening \(app)")
+            do { try await hands.open(app: app) } catch {
+                logger.error("Could not open an app: \(type(of: error))")
+                screen = .failed(.didNotOpen(app))
+                return false
+            }
+        case .openLink(let link):
+            let name = link.host()?.replacing(/^www\./, with: "") ?? ""
+            screen = .doing("Opening \(name)")
+            do { try hands.open(link: link) } catch {
+                logger.error("Could not open a link: \(type(of: error))")
+                screen = .failed(.didNotOpen(name))
+                return false
+            }
+        case .textToPhone(let text):
+            // The notch already shows how a text goes to the phone, also when it does not arrive.
+            screen = .idle
+            return await hands.sendToPhone(text)
+        case .lockMac:
+            screen = .doing("Locking the Mac")
+            hands.lock()
+        }
+        return true
+    }
+
     private func show(_ event: AgentEvent) {
         switch event {
-        case .planned(_, let sentences, _): screen = .plan(sentences)
+        case .planned(let plan, let sentences, _):
+            if let actions = plan.quickActions { act(actions) } else { screen = .plan(sentences) }
         case .question(let question):
             screen = .question(question)
             wait(pauses.answer) { $0.dismiss() }
         case .cannotDo(let reason): screen = .cannotDo(reason)
         case .failed(let message): screen = .failed(Notice(title: "That didn't work", nextStep: message))
         case .crashed: screen = .failed(.noPlan)
-        // Spoken requests are only planned for now, so nothing runs.
+        // The app does the steps of a spoken request itself, and not the agent.
         case .step, .done: break
         }
     }
@@ -261,5 +346,11 @@ extension Notice {
         title: "\(AppInfo.name) can't hear anything",
         nextStep: "Check that this Mac has a microphone and is online once, to get Apple's speech model."
     )
+    static func noApp(_ name: String) -> Notice {
+        Notice(title: "I can't find “\(name)”", nextStep: "Say the app's name as this Mac shows it.")
+    }
+    static func didNotOpen(_ name: String) -> Notice {
+        Notice(title: "\(name) didn't open", nextStep: "Try to open it yourself, to see what macOS says.")
+    }
     static let noPlan = Notice(title: "The agent stopped", nextStep: "Nothing was done. Say it again to retry.")
 }

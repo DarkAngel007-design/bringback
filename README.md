@@ -67,7 +67,7 @@ This is the beginning of the agent for the Mac and the phone. It shows its plan,
 uv run python -m agent ask "put the fee receipt on my phone and lock the Mac"
 ```
 
-You can also say it. In the Mac app, click the boomerang and turn on **“Hey Bringback”**. Then say "Hey Bringback, open Spotify". Your words and the plan appear at the top of the screen. The microphone stays on while the switch is on and the Mac is unlocked. Your voice is understood on the Mac, and no sound is saved. This needs macOS 26 and Ollama.
+You can also say it. In the Mac app, click the boomerang and turn on **“Hey Bringback”**. Then say "Hey Bringback, open Spotify", and it opens. Web pages, a text for your phone and locking the Mac work the same way. For anything else you see the plan at the top of the screen, and nothing happens yet. The microphone stays on while the switch is on and the Mac is unlocked. Your voice is understood on the Mac, and no sound is saved. This needs macOS 26 and Ollama.
 
 Add `--claude` before the request to ask Claude instead, or `--both` to compare. That needs [Claude Code](https://claude.com/claude-code), signed in to your own plan, and sends your words to Anthropic.
 

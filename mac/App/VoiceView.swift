@@ -22,12 +22,14 @@ struct VoiceView: View {
                     Button("Cancel") { voice.dismiss() }.controlSize(.small)
                 }
             }
+        case .doing(let text):
+            row("arrow.up.forward.app", text, isQuiet: false, isMoving: false)
         case .plan(let sentences):
             VStack(alignment: .leading, spacing: 10) {
                 Text("This is the plan").font(.callout.weight(.medium))
                 PlanSteps(sentences: sentences)
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Nothing was done. I can only plan this so far.")
+                    Text("Nothing was done. I can't do all of this yet.")
                         .font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button("OK") { voice.dismiss() }.controlSize(.small)

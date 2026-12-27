@@ -1043,6 +1043,25 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 065: Do harmless things right away, and ask only when it matters
+**Status:** Decided by the owner on 2026-12-27, after his first try: "if I want to open something, you just open it right away"
+
+**What:** A spoken request runs without a yes if every step is one of these: open an app, open a web page, put a text on the person's own phone, lock the Mac. Everything else shows its plan and waits: a file that leaves the Mac, a calendar entry, and any plan with more than five steps. One such step holds back the whole plan.
+
+**Who decides:** Code does, from a fixed list in `QuickAction.swift`. The model still only proposes. It cannot mark a step as harmless, so a mistake or a trick in some text cannot skip the question. A new tool asks first until somebody adds it to the list.
+
+**No model for the simplest requests:** "Open Spotify", "lock the Mac" and "open WhatsApp and lock the Mac" are understood by plain code that knows the names of the apps. With computer voices, that took about one second after the last word, and about nine with the model on the first real try. Everything that is not completely clear goes to the model.
+
+**Who does it:** The Mac app, and not the agent. Only the app has the permissions and talks to the phone (rule 2), and it checks each step again, so only web pages can be opened as links.
+
+**Other options:** Ask every time, which was built first and felt slow and silly. Let the model decide what needs a yes, which would let it be talked out of asking.
+
+**Cost:** Anyone near the Mac, or a video, can say the name and open an app or a web page, or lock the Mac. None of that changes or sends away anything. There is no Undo for these, because there is nothing to take back.
+
+**Revisit if:** Something on the list turns out to do harm, or he is asked too often.
+
+---
+
 ## Still open
 
 | Question | Needed by |
