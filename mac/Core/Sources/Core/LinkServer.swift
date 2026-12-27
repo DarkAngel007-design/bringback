@@ -34,6 +34,8 @@ public actor LinkServer {
     ///
     /// `takeScreen` shows the phone's screen until it is over, and returns false if nobody has asked for it.
     ///
+    /// `giveDisplay` makes a display for the phone, and returns nil if nobody has asked for it.
+    ///
     /// `log` receives short messages about refused connections. They never hold keys or content.
     public init(
         identity: DeviceIdentity,
@@ -43,11 +45,22 @@ public actor LinkServer {
         remote: RemoteGate? = nil,
         jobs: JobDesk? = nil,
         takeScreen: (@Sendable (ScreenFeed) async -> Bool)? = nil,
+        giveDisplay: (@Sendable (DisplayRequest) async -> (any ScreenSource)?)? = nil,
         log: @escaping @Sendable (String) -> Void = { _ in },
         isTrusted: @escaping TrustCheck
     ) {
         self.init(identity: identity, limits: Limits(), live: live, log: log, isTrusted: isTrusted) { request in
             if request.method == "GET", request.path == "/v1/hello" { return LinkReply(status: 200, json: ["v": 1]) }
+            if let live, request.method == "POST", request.path == "/v1/unpair" {
+                guard let json = await request.body.message(), LiveMessage(json: json) == .unpaired
+                else { return LinkReply(status: 400) }
+                // Unpairing hangs up on the phone, so it gets its answer first.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(200))
+                    live.leave()
+                }
+                return LinkReply(status: 200, json: ["v": 1])
+            }
             if let takeText, request.method == "POST", request.path == "/v1/text" {
                 guard let message = await request.body.message(upTo: SentText.longestMessage),
                       let sent = SentText(json: message)
@@ -58,6 +71,11 @@ public actor LinkServer {
             if let takeScreen, request.method == "POST", request.path == "/v1/screen" {
                 let wasWanted = await takeScreen(ScreenFeed { try await request.body.next() })
                 return LinkReply(status: wasWanted ? 200 : 409, json: ["v": 1])
+            }
+            if let giveDisplay, request.method == "POST", request.path == "/v1/display" {
+                guard let json = await request.body.message(), let wanted = DisplayRequest(json: json)
+                else { return LinkReply(status: 400) }
+                return await giveDisplay(wanted).map(LinkReply.init(showing:)) ?? LinkReply(status: 409)
             }
             if let remote, request.method == "POST", request.path == "/v1/remote" {
                 return await remote.answer(request.body.message(), from: request.device, mac: identity.fingerprint)

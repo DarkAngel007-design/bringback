@@ -18,7 +18,7 @@ class ScreenActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        bringback.screenQuestions++
+        bringback.openings++
         getSystemService(NotificationManager::class.java).cancel(ConnectionService.SCREEN)
         if (savedInstanceState != null) return
         val manager = getSystemService(MediaProjectionManager::class.java)

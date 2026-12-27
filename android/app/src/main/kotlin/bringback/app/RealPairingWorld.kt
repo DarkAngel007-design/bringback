@@ -17,15 +17,13 @@ class RealPairingWorld(private val context: Context) : PairingWorld {
     override suspend fun load(): PairedMac? = withContext(Dispatchers.IO) { store.load() }
 
     override suspend fun save(mac: PairedMac) = withContext(Dispatchers.IO) {
+        // Otherwise an old goodbye would end the new pairing.
+        if (context.bringback.goodbyes.load()?.key == mac.key) context.bringback.goodbyes.forget()
         store.save(mac)
         ConnectionService.start(context)
     }
 
-    override suspend fun forget() = withContext(Dispatchers.IO) {
-        // While the line is still open. If the Mac is away, it has to be unpaired there as well.
-        context.bringback.line?.sayUnpaired()
-        context.bringback.forgetMac()
-    }
+    override suspend fun forget() = context.bringback.leaveMac()
 
     override suspend fun start(offer: PairingOffer): PairingWorld.Attempt {
         val client = withContext(Dispatchers.IO) { PairingClient(KeystoreIdentity.load(), deviceName()) }

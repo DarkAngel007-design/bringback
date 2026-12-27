@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/display.open.schema.json",
+  "title": "The phone opens its display",
+  "description": "Phone to Mac, as the body of POST /v1/display. It gives the size of the phone's screen in pixels. With low quality, the picture is made smaller for a slow way over the internet. The answer goes on for as long as the display is used, and holds the same kind of parts as POST /v1/screen.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "display.open"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 320,
+          "maximum": 8192
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 320,
+          "maximum": 8192
+        },
+        "quality": {
+          "enum": [
+            "high",
+            "low"
+          ]
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "quality"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

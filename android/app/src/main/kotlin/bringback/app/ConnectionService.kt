@@ -158,7 +158,9 @@ class ConnectionService : Service() {
                         ?: if (isOnWifi && isThorough) finder.find(mac.key, host) else null
                 }
 
-                override suspend fun hold(address: MacAddress, opened: () -> Unit) = line.hold(address, port, ::hear) {
+                override suspend fun hold(address: MacAddress, opened: () -> Unit) = line.hold(address, port, {
+                    hear(it, mac.key)
+                }) {
                     if (!address.isFar) {
                         bringback.pairedMac.moved(mac.key, address.host)
                         scope.launch { bringback.anywhere.close() }
@@ -237,35 +239,47 @@ class ConnectionService : Service() {
         notifications.notify(LINK, notification)
     }
 
-    private fun hear(news: LiveNews) {
+    private fun hear(news: LiveNews, mac: Fingerprint) {
         when (news) {
             is LiveNews.Anywhere -> scope.launch(Dispatchers.IO) { bringback.anywhere.mac = news.id }
+            LiveNews.Unpaired -> scope.launch(Dispatchers.IO) { bringback.macLeft(mac) }
             is LiveNews.Job -> bringback.jobState.value = news.state
+            is LiveNews.Display -> scope.launch {
+                bringback.isDisplayWanted.value = news.isWanted
+                if (news.isWanted) {
+                    offer(DisplayActivity::class.java, DISPLAY, R.string.display_wanted, R.string.display_wanted_text)
+                } else {
+                    notifications.cancel(DISPLAY)
+                }
+            }
             is LiveNews.Screen -> scope.launch { if (news.isWanted) askForScreen() else stopScreen() }
         }
     }
 
-    /** Android's own question comes up right away in front of this app. Elsewhere, it needs a tap first. */
-    private suspend fun askForScreen() {
-        val ask = Intent(this, ScreenActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    /** Opens the page right away in front of this app. Elsewhere, it needs a tap first. */
+    private suspend fun offer(page: Class<*>, id: Int, title: Int, text: Int) {
+        val open = Intent(this, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (bringback.watchers > 0) {
-            val asked = bringback.screenQuestions
-            startActivity(ask)
+            val before = bringback.openings
+            startActivity(open)
             // Just after the person has left the app, Android blocks this and tells nobody.
             delay(700)
-            if (bringback.screenQuestions != asked) return
+            if (bringback.openings != before) return
         }
         val notification = NotificationCompat.Builder(this, ARRIVED)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.screen_wanted))
-            .setContentText(getString(R.string.screen_wanted_text))
-            .setContentIntent(PendingIntent.getActivity(this, SCREEN, ask, PendingIntent.FLAG_IMMUTABLE))
+            .setContentTitle(getString(title))
+            .setContentText(getString(text))
+            .setContentIntent(PendingIntent.getActivity(this, id, open, PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
             // As long as the Mac waits.
             .setTimeoutAfter(60_000)
             .build()
-        notifications.notify(SCREEN, notification)
+        notifications.notify(id, notification)
     }
+
+    private suspend fun askForScreen() =
+        offer(ScreenActivity::class.java, SCREEN, R.string.screen_wanted, R.string.screen_wanted_text)
 
     private fun stopScreen() {
         notifications.cancel(SCREEN)
@@ -408,6 +422,9 @@ class ConnectionService : Service() {
 
         /** "Show your screen on your Mac?" */
         const val SCREEN = 8
+
+        /** "Use this phone as a display?" */
+        const val DISPLAY = 9
         private const val PICTURE = 640
 
         /** The phone may sleep again if nothing at all arrived for this long. */

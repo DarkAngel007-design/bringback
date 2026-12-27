@@ -16,6 +16,12 @@ public sealed interface LiveNews {
     /** The agent's job is at this point. It does not say what the job is. */
     public data class Job(val state: JobState) : LiveNews
 
+    /** The person has unpaired on the Mac. */
+    public data object Unpaired : LiveNews
+
+    /** The person at the Mac wants to use this phone as a display, or does not any more. */
+    public data class Display(val isWanted: Boolean) : LiveNews
+
     /** The person at the Mac wants to see this screen, or does not any more. */
     public data class Screen(val isWanted: Boolean) : LiveNews
 
@@ -29,6 +35,8 @@ public sealed interface LiveNews {
                     if (state == "on") id?.takeIf(key::matches)?.let(::Anywhere) else Anywhere(null)
                 }
                 "job.status" -> Job(strictJson.decodeFromJsonElement<StatusBody>(body).state)
+                "pair.end" -> Unpaired.takeIf { LiveMessage.isUnpaired(text) }
+                "display.ask" -> Display(strictJson.decodeFromJsonElement<ScreenBody>(body).wanted)
                 "screen.ask" -> Screen(strictJson.decodeFromJsonElement<ScreenBody>(body).wanted)
                 else -> null
             }

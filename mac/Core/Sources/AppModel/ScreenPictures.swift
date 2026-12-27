@@ -37,6 +37,38 @@ public struct ScreenPictures {
     /// Call when drawing has failed, to start again with the next whole picture.
     public mutating func startAgain() { needsKey = true }
 
+    /// What the phone has to know before the first picture that macOS has made.
+    public static func setup(from format: CMFormatDescription) -> ScreenPart? {
+        var data = Data()
+        for index in 0..<2 {
+            var start: UnsafePointer<UInt8>?
+            var count = 0
+            let result = CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
+                format, parameterSetIndex: index, parameterSetPointerOut: &start, parameterSetSizeOut: &count,
+                parameterSetCountOut: nil, nalUnitHeaderLengthOut: nil
+            )
+            guard result == noErr, let start else { return nil }
+            data += Data([0, 0, 0, 1])
+            data.append(start, count: count)
+        }
+        return ScreenPart(kind: .setup, data: data)
+    }
+
+    /// A picture that macOS has made, in the form that Android wants.
+    public static func part(from sample: CMSampleBuffer) -> ScreenPart? {
+        guard var data = try? sample.dataBuffer?.dataBytes() else { return nil }
+        // Both the length and the start code take four bytes, so one can replace the other in place.
+        var start = 0
+        while start + 4 <= data.count {
+            let length = data[start..<start + 4].reduce(0) { $0 << 8 | Int($1) }
+            guard length > 0, start + 4 + length <= data.count else { return nil }
+            data.replaceSubrange(start..<start + 4, with: [0, 0, 0, 1])
+            start += 4 + length
+        }
+        let isKey = sample.sampleAttachments.first?[.notSync] as? Bool != true
+        return data.isEmpty ? nil : ScreenPart(kind: isKey ? .key : .picture, data: data)
+    }
+
     static func units(in data: Data) -> [Data] {
         let code = Data([0, 0, 1])
         var units: [Data] = []

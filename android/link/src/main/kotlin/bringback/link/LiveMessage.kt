@@ -74,7 +74,7 @@ private data class EndBody(@SerialName("drag_id") val dragId: String, val droppe
 
 private const val UNPAIRED = "pair.end"
 
-private val json = Json(strictJson) { explicitNulls = false }
+internal val json = Json(strictJson) { explicitNulls = false }
 
 internal fun LiveMessage.encode(): String = when (this) {
     is LiveMessage.Ready -> wrap("phone.ready", ReadyBody(port))

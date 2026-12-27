@@ -68,6 +68,16 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
+        <!-- One more display for the Mac. A phone lies on its side for that. -->
+        <activity
+            android:name=".DisplayActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:taskAffinity=""
+            tools:ignore="DiscouragedApi" />
+
         <!-- Invisible. It only lets Android ask whether the Mac may see the screen. -->
         <activity
             android:name=".ScreenActivity"

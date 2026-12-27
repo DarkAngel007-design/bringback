@@ -74,6 +74,10 @@
     <string name="job_reject">No</string>
     <string name="job_result">The result is on your Mac, in Downloads, in the folder %1$s.</string>
     <string name="channel_screen">Showing your screen</string>
+    <string name="display_title">Display of your Mac</string>
+    <string name="display_wanted">Use this phone as a display?</string>
+    <string name="display_wanted_text">Your Mac wants to put windows here. Tap to open it.</string>
+    <string name="display_lost">Your Mac could not show anything here</string>
     <string name="screen_wanted">Show your screen on your Mac?</string>
     <string name="screen_wanted_text">Tap to decide. Your Mac only sees it, and cannot control it.</string>
     <string name="screen_on">Your Mac sees your screen</string>

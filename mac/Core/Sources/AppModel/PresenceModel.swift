@@ -31,6 +31,7 @@ public final class PresenceModel {
     private let pair: @MainActor () -> (mac: DeviceIdentity, phone: PairedPhone)?
     private let pauses: [Duration]
     private let linger: Duration
+    private let goodbyePauses: [Duration]
     /// Called when the person has unpaired on the phone.
     private let phoneLeft: @MainActor () -> Void
     private var known: (mac: DeviceIdentity, phone: PairedPhone)?
@@ -41,17 +42,20 @@ public final class PresenceModel {
 
     /// `pauses` are the waits before each call to a phone that is gone. The last one repeats.
     /// `linger` is how long a dropped thing stays, so it can be seen going into the notch.
+    /// `goodbyePauses` are the waits before each try to tell a phone that it was unpaired here.
     public init(
         live: LivePhone,
         pair: @escaping @MainActor () -> (mac: DeviceIdentity, phone: PairedPhone)?,
         pauses: [Duration] = [.seconds(5), .seconds(15), .seconds(30), .seconds(60)],
         linger: Duration = .seconds(1),
+        goodbyePauses: [Duration] = [.zero, .seconds(3), .seconds(10)] + Array(repeating: .seconds(30), count: 40),
         phoneLeft: @escaping @MainActor () -> Void = {}
     ) {
         self.live = live
         self.pair = pair
         self.pauses = pauses
         self.linger = linger
+        self.goodbyePauses = goodbyePauses
         self.phoneLeft = phoneLeft
         // Listens from now on, and not only once the task gets its turn.
         let events = live.events()
@@ -69,15 +73,26 @@ public final class PresenceModel {
         // Whoever was paired until now should know at once, and not find out by failing.
         if let old = known, old.phone.fingerprint != now?.phone.fingerprint, !leftByItself,
            let place = live.address ?? live.lastAddress {
-            Task {
-                // If the phone is away, it cannot hear this. The person then unpairs there too.
-                try? await LinkClient(identity: old.mac).unpair(at: place, expecting: old.phone.fingerprint)
-            }
+            // The open line is quickest. The request makes sure of it, also if the line was broken.
+            live.sayUnpaired()
+            sayGoodbye(to: old.phone.fingerprint, at: place, as: old.mac)
         }
         known = now
         leftByItself = false
         calling?.cancel()
         live.forget()
+    }
+
+    /// Keeps trying for a while, because the phone may be away just now.
+    private func sayGoodbye(to phone: Fingerprint, at place: PhoneAddress, as mac: DeviceIdentity) {
+        Task { [weak self, goodbyePauses] in
+            for pause in goodbyePauses {
+                try? await Task.sleep(for: pause)
+                // Paired again meanwhile.
+                guard let self, self.known?.phone.fingerprint != phone else { return }
+                if (try? await LinkClient(identity: mac).unpair(at: place, expecting: phone)) != nil { return }
+            }
+        }
     }
 
     private func take(_ event: LivePhone.Event) {

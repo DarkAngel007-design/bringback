@@ -24,6 +24,13 @@ if pgrep -xq Bringback; then
     fi
 fi
 
+# macOS ties its permissions to the signature. Without a certificate every build looks like a new app,
+# and macOS asks again each time. Xcode makes one for free, for anyone who is signed in there.
+certificate=$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ {print $2; exit}')
+if [ -n "$certificate" ]; then
+    codesign --force --sign "$certificate" "$app"
+fi
+
 # Only what this repository's own builds have left behind.
 rm -rf mac/build/Build/Products/Release/Bringback.app mac/build/xcode
 

@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import bringback.link.FileSender
 import bringback.link.FileSource
 import bringback.link.Fingerprint
+import bringback.link.Goodbye
 import bringback.link.Job
 import bringback.link.JobState
 import bringback.link.LiveLine
@@ -29,9 +30,13 @@ import bringback.link.TransferException
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.UUID
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job as Task
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -60,8 +65,11 @@ class BringbackApp : Application() {
     /** What the agent on the Mac is doing, without what it is about. */
     val jobState = MutableStateFlow<JobState?>(null)
 
-    /** How often Android was made to ask about the screen, to see whether it really did. */
-    var screenQuestions = 0
+    /** Whether the person at the Mac wants to use this phone as a display. */
+    val isDisplayWanted = MutableStateFlow(false)
+
+    /** How often one of the pages that the Mac opens has opened, because Android may block that. */
+    var openings = 0
 
     /** Set when a notification about a job was tapped, so that the app opens the remote. */
     var wantsRemote by mutableStateOf(false)
@@ -71,6 +79,12 @@ class BringbackApp : Application() {
 
     @Volatile
     var line: LiveLine? = null
+
+    /** The Mac that the person has left, until it knows. */
+    val goodbyes by lazy { PairedMacStore(leftFile) }
+    private val leftFile by lazy { noBackupFilesDir.resolve("left-mac") }
+    private var leaving: Task? = null
+    private val goodbyePauses = listOf(0.seconds, 3.seconds, 10.seconds) + List(30) { 30.seconds }
 
     private val mutablePartings = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -92,6 +106,7 @@ class BringbackApp : Application() {
     override fun onCreate() {
         super.onCreate()
         scope.launch(Dispatchers.IO) { history.load() }
+        sayGoodbye()
     }
 
     /** The person has seen how these are going. */
@@ -152,6 +167,42 @@ class BringbackApp : Application() {
         if (current != null && current != mac) return
         forgetMac()
         mutablePartings.tryEmit(Unit)
+    }
+
+    /** The person has unpaired here. If the Mac cannot hear it now, it does later. */
+    suspend fun leaveMac() = withContext(Dispatchers.IO) {
+        val mac = try {
+            pairedMac.load()
+        } catch (_: IOException) {
+            null
+        }
+        val address = connection?.address
+        val isHeard = line?.sayUnpaired() == true ||
+            (mac != null && address != null && Goodbye(KeystoreIdentity.load(), mac.key).say(address))
+        if (!isHeard && mac != null) goodbyes.save(mac)
+        forgetMac()
+        sayGoodbye()
+    }
+
+    /** Tells the Mac that was left while it was away. It tries for a while, and again when the app opens. */
+    fun sayGoodbye() {
+        if (leaving?.isActive == true) return
+        leaving = scope.launch(Dispatchers.IO) {
+            // A Mac that was not there for so long has most likely forgotten this phone too, or is gone.
+            if (System.currentTimeMillis() - leftFile.lastModified() > 7.days.inWholeMilliseconds) goodbyes.forget()
+            for (pause in goodbyePauses) {
+                delay(pause)
+                try {
+                    val mac = goodbyes.load() ?: return@launch
+                    val address = MacFinder(this@BringbackApp).find(mac.key, mac.host) ?: continue
+                    // The person may have paired the two again while we were looking.
+                    if (goodbyes.load() == null) return@launch
+                    if (Goodbye(KeystoreIdentity.load(), mac.key).say(address)) return@launch goodbyes.forget()
+                } catch (error: IOException) {
+                    Log.w("Goodbye", "Could not tell the Mac", error)
+                }
+            }
+        }
     }
 
     fun forgetMac() {

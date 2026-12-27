@@ -13,6 +13,7 @@ struct PanelView: View {
     let remote: RemoteModel
     let anywhere: AnywhereModel
     let screen: ScreenModel
+    let display: DisplayModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -23,10 +24,12 @@ struct PanelView: View {
                 VStack(spacing: 8) {
                     sendClipboard
                     showScreen
+                    useAsDisplay
                 }
             }
             if remote.isAllowed { remoteRow }
             if pairing.pair != nil { anywhereRow }
+            if let problem = display.problem { displayProblem(problem) }
             SendingView(sending: sending)
             ReceivedView(files: receiving.recent)
             if network.isBlocked { blocked }
@@ -111,6 +114,35 @@ struct PanelView: View {
         .controlSize(.large)
         .disabled(!presence.isHere && screen.state == .off)
         .help("Shows your phone's screen in a window. Your phone asks you each time, and nothing is recorded.")
+    }
+
+    private var useAsDisplay: some View {
+        Button {
+            if display.state == .off { display.ask() } else { display.close() }
+        } label: {
+            HStack {
+                switch display.state {
+                case .off: Label("Use Phone as Display", systemImage: "display")
+                case .asking: Label("Open It on Your Phone…", systemImage: "hourglass")
+                case .showing: Label("Stop Using Phone as Display", systemImage: "stop.circle")
+                }
+                Spacer()
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .controlSize(.large)
+        .disabled(!presence.isHere && display.state == .off)
+        .help("Adds your phone as one more display. Arrange it in System Settings, under Displays.")
+    }
+
+    private func displayProblem(_ problem: Notice) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Divider()
+            Text(problem.title).font(.callout.weight(.medium))
+            Text(problem.nextStep)
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button("Open Settings") { NSWorkspace.shared.open(.screenRecordingSettings) }.controlSize(.small)
+        }
     }
 
     private var blocked: some View {

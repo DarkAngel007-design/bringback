@@ -116,6 +116,35 @@ import Testing
         try await server.stop()
     }
 
+    /// The phone was out of reach when the person unpaired here, and comes back a moment later.
+    @Test func thePhoneHearsOfItWhenItIsBack() async throws {
+        let told = Locked(0)
+        let server = LinkServer(
+            identity: phone, limits: LinkServer.Limits(), log: { _ in }, isTrusted: { [mac] in $0 == mac.fingerprint },
+            handler: { request in
+                if request.path == "/v1/unpair" { told.with { $0 += 1 } }
+                return LinkReply(status: 200)
+            }
+        )
+        let port = try await server.start()
+        try await server.stop()
+        var paired: PairedPhone? = PairedPhone(fingerprint: phone.fingerprint, name: "Pixel 8")
+        let model = PresenceModel(
+            live: live, pair: { [mac] in paired.map { (mac, $0) } },
+            goodbyePauses: Array(repeating: .milliseconds(50), count: 100)
+        )
+        model.phoneChanged()
+        let line = live.opened {}
+        _ = live.received(.ready(port: port), on: line, from: "127.0.0.1")
+        live.closed(line)
+        paired = nil
+        model.phoneChanged()
+        try await Task.sleep(for: .milliseconds(200))
+        _ = try await server.start(port: port)
+        try await wait { told.with { $0 } == 1 }
+        try await server.stop()
+    }
+
     @Test func theOpenLineIsFoundWithoutSearching() async throws {
         struct Nobody: PhoneFinder {
             func look(for phone: Fingerprint) -> AsyncStream<PhoneSighting> { AsyncStream { $0.yield(.lost) } }

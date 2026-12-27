@@ -1,6 +1,7 @@
 import Anywhere
 import AppModel
 import Core
+import SecondScreen
 import os
 import SwiftUI
 
@@ -20,7 +21,7 @@ struct BringbackApp: App {
             PanelView(
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
                 presence: delegate.presence, network: delegate.network, clip: delegate.clip,
-                remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen
+                remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen, display: delegate.display
             )
         } label: {
             Image("MenuBar")
@@ -43,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let remote: RemoteModel
     let anywhere: AnywhereModel
     let screen: ScreenModel
+    let display: DisplayModel
     private let screenWindow: ScreenWindow
     private var notch: NotchController?
     private var slide: SlideWindow?
@@ -82,6 +84,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.screen = screen
         receiving.screen = screen
         screenWindow = ScreenWindow(screen: screen) { pairing.phone?.name }
+        let display = DisplayModel(live: live, hooks: DisplayModel.Hooks(
+            mayRecord: { CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() },
+            make: { try await PhoneScreen.open($0, name: pairing.phone?.name ?? "Phone") }
+        ))
+        self.display = display
+        receiving.display = display
         let jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }

@@ -8,7 +8,8 @@ let package = Package(
     products: [
         .library(name: "Core", targets: ["Core"]),
         .library(name: "AppModel", targets: ["AppModel"]),
-        .library(name: "Anywhere", targets: ["Anywhere"])
+        .library(name: "Anywhere", targets: ["Anywhere"]),
+        .library(name: "SecondScreen", targets: ["SecondScreen"])
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.106.1"),
@@ -41,6 +42,9 @@ let package = Package(
             name: "Anywhere",
             dependencies: ["AppModel", "Core", .product(name: "IrohLib", package: "iroh-ffi")]
         ),
+        // The phone as a display. The only part that uses what Apple does not document. See decision 055.
+        .target(name: "VirtualDisplay"),
+        .target(name: "SecondScreen", dependencies: ["AppModel", "Core", "VirtualDisplay"]),
         // Reads the text in photos, for the agent. It runs as a program of its own.
         .target(name: "TextReader"),
         .executableTarget(name: "read-text", dependencies: ["TextReader"]),
@@ -50,7 +54,7 @@ let package = Package(
         .target(name: "DocumentWriter", swiftSettings: [.unsafeFlags(["-O"])]),
         .executableTarget(name: "write-pdf", dependencies: ["DocumentWriter"]),
         // A development tool that lets the Python fake phone talk to Core. It is not shipped.
-        .executableTarget(name: "link-check", dependencies: ["Core", "AppModel", "Anywhere"]),
+        .executableTarget(name: "link-check", dependencies: ["Core", "AppModel", "Anywhere", "SecondScreen"]),
         .testTarget(name: "CoreTests", dependencies: ["Core"]),
         .testTarget(name: "DocumentWriterTests", dependencies: ["DocumentWriter"]),
         .testTarget(name: "TextReaderTests", dependencies: ["TextReader"]),

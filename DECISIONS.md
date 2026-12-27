@@ -859,9 +859,22 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **Cost:** One picture that gets lost or late holds up the ones after it, which shows on a bad mobile network. Apps that protect their screen, such as banks, stay black. There is no sound yet.
 
-**Next, in the owner's order:** The phone as a second display for the Mac, which sends the same kind of video the other way. Then a list of saved phones, as in Bluetooth settings: one is connected at a time, and a click switches to another without pairing again.
-
 **Revisit if:** It stutters on mobile data in daily use.
+
+---
+
+## 055: The phone as a second display of the Mac
+**Status:** Asked for by the owner on 2026-12-27, who was told that it rests on something Apple does not document
+
+**What:** The person starts it in the menu bar panel. The phone turns on its side and becomes one more display, with its real size in pixels, at the place where the person last put it. Going back on the phone, or stopping it on the Mac, takes the display away.
+
+**How:** `CGVirtualDisplay` adds a display that only exists in software. ScreenCaptureKit records that display and nothing else, the Mac's video chip makes H.264, and the phone draws it. The bytes travel as in 054, the other way round, as the answer to `POST /v1/display`. While the network is slow, pictures are skipped before they are encoded, so none has to be thrown away afterwards.
+
+**The risk:** `CGVirtualDisplay` has no documentation, and a new macOS may change or drop it. BetterDisplay and DeskPad use it as well. We look the classes up by name, so the app still opens without them, and says that the display could not be added. An app that uses it cannot be in the Mac App Store, where we do not plan to be.
+
+**The permission:** macOS asks for Screen Recording. It ties that to the signature of the app, and builds without a certificate have a new one each time, so `scripts/open_mac.sh` signs with the owner's Apple certificate if there is one.
+
+**Other options:** A dummy plug, which is hardware. Mirroring only, which gives no more room.
 
 ---
 

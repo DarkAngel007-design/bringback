@@ -333,9 +333,13 @@ struct NotchMessage: View {
 }
 
 extension URL {
-    static let localNetworkSettings: URL = {
+    static let localNetworkSettings = privacySettings("LocalNetwork")
+    static let screenRecordingSettings = privacySettings("ScreenCapture")
+    static let accessibilitySettings = privacySettings("Accessibility")
+
+    private static func privacySettings(_ page: String) -> URL {
         let privacy = "x-apple.systempreferences:com.apple.preference.security"
         let settings = URL(filePath: "/System/Applications/System Settings.app")
-        return URL(string: "\(privacy)?Privacy_LocalNetwork") ?? settings
-    }()
+        return URL(string: "\(privacy)?Privacy_\(page)") ?? settings
+    }
 }

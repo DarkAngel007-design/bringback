@@ -30,7 +30,9 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `anywhere.hello` | Phone to Mac | This is how you find me from anywhere |
 | `anywhere.reply` | Mac to phone | You may come from anywhere, and find me like this. Or not |
 | `screen.ask` | Mac to phone | My person wants to see your screen, or does not any more. Ask yours |
-| `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. The Mac sends it with `POST /v1/unpair` |
+| `display.ask` | Mac to phone | My person wants to use you as a display, or does not any more |
+| `display.open` | Phone to Mac | This is how large my screen is. Sent with `POST /v1/display`, and the answer is the picture |
+| `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. Said on the open line, and with `POST /v1/unpair` in either direction if there is none |
 
 ## The phone's screen
 
@@ -44,6 +46,10 @@ After a yes on the phone, it sends its screen as the body of one `POST /v1/scree
 | 3 | A picture that builds on the one before |
 
 Everything H.264 is in the form of Annex B, as Android's encoder makes it.
+
+## The phone as a display
+
+The same parts go the other way when the phone is a display for the Mac. After `display.ask`, the phone sends `display.open` with `POST /v1/display`, and the Mac's answer is the row of parts. The Mac answers 409 if its person has not asked for it. Whoever ends it hangs up.
 
 ## Pairing
 

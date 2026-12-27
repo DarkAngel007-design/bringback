@@ -52,6 +52,8 @@ public final class ReceiveModel {
     public var jobs: JobDesk?
     /// Shows the phone's screen.
     public var screen: ScreenModel?
+    /// Makes the phone a display of this Mac.
+    public var display: DisplayModel?
     /// Told at which port this Mac listens, and nil when it stops.
     public var onPort: (@MainActor (Int?) -> Void)?
     /// Gets text that the phone sends to the clipboard.
@@ -129,6 +131,7 @@ public final class ReceiveModel {
                 takeText: { [weak self] text in await self?.take(text) },
                 remote: remote, jobs: jobs,
                 takeScreen: { [screen] feed in await screen?.show(feed) ?? false },
+                giveDisplay: { [display] request in await display?.open(request) },
                 log: log, isTrusted: trust
             )
             let port = try await server.start(host: bindTo)

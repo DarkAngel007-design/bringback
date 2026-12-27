@@ -94,10 +94,23 @@ public final class LivePhone: Sendable {
         say("anywhere.reply", id.map { ["state": "on", "id": $0] } ?? ["state": "off"])
     }
 
+    /// The person has unpaired on this Mac. Returns false if the phone is not here to hear it.
+    @discardableResult
+    public func sayUnpaired() -> Bool { say("pair.end", [:]) }
+
+    /// The phone has said it with a request of its own, because it had no open line.
+    func leave() { state.with { $0.tell(.unpaired) } }
+
     /// Asks for the phone's screen, or says that nobody wants it any more. Returns false if the phone is not here.
     @discardableResult
     public func askForScreen(_ isWanted: Bool) -> Bool {
         say("screen.ask", ["wanted": isWanted])
+    }
+
+    /// Asks the phone to be a display, or says that it is over. Returns false if the phone is not here.
+    @discardableResult
+    public func askForDisplay(_ isWanted: Bool) -> Bool {
+        say("display.ask", ["wanted": isWanted])
     }
 
     // MARK: Called by the server
@@ -154,13 +167,13 @@ public final class LivePhone: Sendable {
 }
 
 /// A value that only one thread at a time can touch.
-final class Locked<Value: Sendable>: @unchecked Sendable {
+package final class Locked<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var value: Value
 
-    init(_ value: Value) { self.value = value }
+    package init(_ value: Value) { self.value = value }
 
-    func with<Result>(_ use: (inout Value) throws -> Result) rethrows -> Result {
+    package func with<Result>(_ use: (inout Value) throws -> Result) rethrows -> Result {
         try lock.withLock { try use(&value) }
     }
 }

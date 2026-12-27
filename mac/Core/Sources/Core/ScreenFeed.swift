@@ -21,6 +21,15 @@ public struct ScreenPart: Equatable, Sendable {
         self.kind = kind
         self.data = data
     }
+
+    /// As it travels.
+    var bytes: ByteBuffer {
+        var bytes = ByteBuffer()
+        bytes.writeInteger(kind.rawValue)
+        bytes.writeInteger(UInt32(data.count))
+        bytes.writeBytes(data)
+        return bytes
+    }
 }
 
 /// Finds the parts in the stream of bytes. Refuses anything that no phone of ours would send.

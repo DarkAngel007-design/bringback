@@ -98,6 +98,34 @@ try report([
 ])
 
 let screens = Screens()
+let displays = Displays()
+
+/// The phone's screen on this Mac, and the other way round.
+@MainActor func runPictures(_ words: [String]) async throws -> [String: Any] {
+    switch words.first {
+    case "screen":
+        // Asks for the phone's screen, "off" stops it, and without a word it says what has arrived.
+        guard words.count > 1 else { return await screens.seen }
+        let isWanted = words[1] == "on"
+        try await screens.want(isWanted, file: words.count > 2 ? words[2] : nil)
+        return ["ok": live.askForScreen(isWanted)]
+    case "display":
+        // "fake" sends a few bytes, "real" adds a display to this Mac, and "off" ends it.
+        guard words.count > 1 else { return await displays.seen }
+        await displays.want(words[1])
+        return ["ok": live.askForDisplay(words[1] != "off")]
+    default:
+        return ["error": "unknown command"]
+    }
+}
+
+@MainActor func makeServer() -> LinkServer {
+    LinkServer(
+        identity: identity, receiver: receiver, live: live, takeText: { texts.yield($0) }, remote: gate, jobs: desk,
+        takeScreen: { await screens.take($0) },
+        giveDisplay: { await displays.give($0) }, log: log, isTrusted: { phones.contains($0) }
+    )
+}
 
 @MainActor func run(_ words: [String]) async throws -> [String: Any] {
     let device = words.last.flatMap(Fingerprint.init(hex:))
@@ -109,11 +137,7 @@ let screens = Screens()
     case ("phone", _):
         return ["key": phones.current?.fingerprint.description ?? "", "name": phones.current?.name ?? ""]
     case ("serve", _):
-        let server = LinkServer(
-            identity: identity, receiver: receiver, live: live, takeText: { texts.yield($0) }, remote: gate, jobs: desk,
-            takeScreen: { await screens.take($0) }, log: log, isTrusted: { phones.contains($0) }
-        )
-        serverPort = try await server.start()
+        serverPort = try await makeServer().start()
         return ["port": serverPort]
     case ("receive", _):
         let folder = URL(filePath: words[2...].joined(separator: " "), directoryHint: .isDirectory)
@@ -208,12 +232,8 @@ let screens = Screens()
         let id = try tunnel.id(secret: tunnelSecret)
         live.sayAnywhere(id: id)
         return ["id": id]
-    case "screen":
-        // Asks for the phone's screen, "off" stops it, and without a word it says what has arrived.
-        guard words.count > 1 else { return await screens.seen }
-        let isWanted = words[1] == "on"
-        try await screens.want(isWanted, file: words.count > 2 ? words[2] : nil)
-        return ["ok": live.askForScreen(isWanted)]
+    case "screen", "display":
+        return try await runPictures(words)
     case "job":
         // job <state> [step]: the agent's job is at this point now. "job none" puts it away.
         let state = JobNews.State(rawValue: words[1])
@@ -253,7 +273,14 @@ let screens = Screens()
     return ["ok": true]
 }
 
-while let line = readLine() {
+/// Waits elsewhere, because macOS needs the main thread to add a display.
+func nextLine() async -> String? {
+    await withCheckedContinuation { waiting in
+        DispatchQueue.global().async { waiting.resume(returning: readLine()) }
+    }
+}
+
+while let line = await nextLine() {
     do {
         try report(try await run(line.split(separator: " ").map(String.init)))
     } catch {

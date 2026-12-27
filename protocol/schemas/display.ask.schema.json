@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/display.ask.schema.json",
+  "title": "The Mac wants to use the phone as a display",
+  "description": "Mac to phone, on the open line. With wanted, the phone opens its display with display.open. Without it, the person at the Mac has ended it, and the phone closes the display.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "display.ask"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "wanted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "wanted"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

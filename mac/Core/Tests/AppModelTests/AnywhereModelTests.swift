@@ -94,7 +94,7 @@ private final class FakeTunnel: Tunnel {
         let line = live.opened {}
         _ = live.received(.ready(port: 1), on: line, from: "10.0.0.2")
         _ = live.received(.anywhere(id), on: line, from: "10.0.0.2")
-        try await wait { (try? store.read("anywhere")) != nil }
+        try await wait { store.read("anywhere") != nil }
         live.closed(line)
 
         model.turn(on: true)
