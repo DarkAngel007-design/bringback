@@ -28,6 +28,33 @@ EXPECTED_FAILURES = {
     "plan.decision": ("$.body", "required"),  # does not say which plan is approved
     "job.result": ("$", "required"),  # does not say which job finished
     "error": ("$.body", "required"),  # does not say what to do next
+    "phone.ready": ("$.body.port", "minimum"),  # a port that nothing can listen on
+    "drag.start": ("$.body.count", "minimum"),  # slides nothing at all
+    "drag.move": ("$.body.out", "maximum"),  # further away than there is
+    "drag.end": ("$.body", "required"),  # does not say whether it was dropped
+    "text.send": ("$.body.text", "pattern"),  # would open something that is not a web page
+    "anywhere.hello": ("$.body.id", "pattern"),  # is not a key
+    "anywhere.reply": ("$.body", "required"),  # says on, but not where
+    "remote.hello": ("$.body", "additionalProperties"),  # tries to talk its way in
+    "remote.enroll": ("$.body.key", "pattern"),  # is not a key
+    "remote.open": ("$.body", "required"),  # has no signature
+    "remote.command": ("$.body.action", "enum"),  # wants more than there is
+    "remote.reply": ("$.body", "required"),  # says ready, but not what to sign
+    "screen.ask": ("$.body.wanted", "type"),  # asks for more than this one time
+    "display.ask": ("$.body", "required"),  # does not say what it wants
+    "display.open": ("$.body.height", "minimum"),  # is as flat as a line
+    "sound.open": ("$.body.quality", "enum"),  # wants it louder
+    "control.input": ("$.body.key", "enum"),  # wants a key that nobody offers
+    "touch.input": ("$.body.y", "maximum"),  # a finger next to the phone
+    "phone.turn": ("$.body.state", "enum"),  # neither in use nor waiting
+    "phone.take": ("$.body", "additionalProperties"),  # tries to speak for another phone
+    "desk.ask": ("$.body.want", "enum"),  # wants to look around
+    "desk.do": ("$.body.app", "minimum"),  # an app that cannot be
+    "desk.state": ("$.body.menus[0]", "required"),  # does not say how to choose it
+    "unlock.ask": ("$.body.password", "pattern"),  # presses return in the middle
+    "guard.alert": ("$.body.what", "enum"),  # nothing that a Mac notices
+    "unlock.reply": ("$.body.result", "enum"),  # does not say what happened
+    "pair.end": ("$.body", "additionalProperties"),  # tries to unpair somebody else
 }
 ENVELOPE_TYPES = sorted(EXPECTED_FAILURES)
 

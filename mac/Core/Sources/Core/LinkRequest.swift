@@ -15,9 +15,18 @@ struct LinkRequest: Sendable {
 struct LinkReply: Sendable {
     let status: Int
     let body: Data
+    /// If this is there, the reply goes on for as long as it does, and `body` stays unused.
+    let source: (any ScreenSource)?
+
+    init(showing source: any ScreenSource) {
+        status = 200
+        body = Data()
+        self.source = source
+    }
 
     /// Every reply is JSON, even an empty one.
     init(status: Int, json: [String: Any] = [:]) {
+        source = nil
         do {
             body = try JSONSerialization.data(withJSONObject: json, options: .sortedKeys)
             self.status = status

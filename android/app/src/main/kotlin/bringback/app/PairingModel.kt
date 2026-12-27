@@ -6,6 +6,7 @@ import bringback.link.PairingException
 import bringback.link.PairingOffer
 import java.io.IOException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +14,9 @@ import kotlinx.coroutines.launch
 
 /** What pairing needs from the rest of the app. A test can stand in for all of it. */
 interface PairingWorld {
+    /** Each time the person has unpaired on the Mac. */
+    val partings: Flow<Unit>
+
     suspend fun load(): PairedMac?
 
     suspend fun save(mac: PairedMac)
@@ -36,6 +40,9 @@ class PairingModel(private val world: PairingWorld) : ViewModel() {
         data object Loading : Screen
 
         data object Welcome : Screen
+
+        /** Like [Welcome], after the person has unpaired on the Mac. */
+        data object Left : Screen
 
         /** [sawOtherCode] is true after a code that is not ours. */
         data class Scan(val sawOtherCode: Boolean = false) : Screen
@@ -77,6 +84,13 @@ class PairingModel(private val world: PairingWorld) : ViewModel() {
             } catch (_: IOException) {
                 Screen.Failed(Problem.NotSaved)
             }
+        }
+    }
+
+    init {
+        viewModelScope.launch {
+            // A new pairing that is under way goes on.
+            world.partings.collect { mutableScreen.compareAndSet(Screen.Paired, Screen.Left) }
         }
     }
 

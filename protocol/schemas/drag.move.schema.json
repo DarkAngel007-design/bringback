@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/drag.move.schema.json",
+  "title": "The finger moved",
+  "description": "Many times a second, so it is as short as it can be. A lost one does not matter.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "drag.move"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "drag_id": {
+          "$ref": "common.schema.json#/$defs/drag_id"
+        },
+        "across": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "From the left edge of the phone (0) to the right edge (1)."
+        },
+        "out": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How far it has left the phone: 0 is still on it, and 1 is far enough to drop."
+        }
+      },
+      "required": [
+        "drag_id",
+        "across",
+        "out"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

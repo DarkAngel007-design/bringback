@@ -62,6 +62,12 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 045 | The Mac check runs once, when a pull request is ready | Accepted | Chunk 2 |
 | 046 | The phone asks the Mac's last address first | Accepted | Chunk 2 |
 | 047 | How the phone app looks | Accepted | Chunk 2 |
+| 048 | How the two stay connected, and how the Mac's files reach the phone | Proposed | Chunk 2 |
+| 049 | Sliding a photo to the Mac | Proposed | Chunk 2 |
+| 050 | Copy and links between the two clipboards | Proposed | Chunk 2 |
+| 051 | A real window for the Mac app | Accepted | Chunk 2 |
+| 052 | The phone as a locked remote | Accepted | Chunk 2 |
+| 053 | Reach the Mac from anywhere with iroh | Accepted for now, revisit before release | Chunk 2 |
 
 ---
 
@@ -730,6 +736,412 @@ The phone asks the Mac's last address, and then looks for its announcement on th
 **The icon:** a boomerang in white pencil on black paper, on the phone and on the Mac. The owner did not want the colours of the app to be repeated on the outside, and chose it after seeing four rounds of drawings. `scripts/draw_icon.py` draws it in every size. The menu bar and Android's notifications use the same shape in plain lines.
 
 **Cost:** The fonts make the app a little under 1 MB larger. The big button and Files open the same list for now.
+
+## 048: How the two stay connected, and how the Mac's files reach the phone
+**Status:** Proposed. Adds to 007, 034 and 046
+
+**What:** While they are paired, the phone keeps one line open to the Mac (a WebSocket). On it, the phone says at which port it takes files. The Mac then uploads files to the phone, in the same way as the phone does to the Mac (033). They land in the phone's Downloads, in a folder of our own.
+
+If the line breaks, the phone looks for the Mac again: at once, and then less and less often, up to every five minutes. The Mac also calls the phone where it was last. So if the Mac got a new address, the phone learns it from that call.
+
+If the Mac is there and still does not let the phone in, the phone says why: the Mac has an older version, has forgotten this phone, or lets nothing through. On the first real try, an older copy of the Mac app was open, and "Your Mac is away" did not help anyone.
+
+**Unpairing counts for both.** Whoever unpairs says so to the other device (`pair.end`), which then forgets the pairing too. The phone says it on the open line, and the Mac calls the phone. Only the paired device can say it, because its key is checked first. If the other device is away at that moment, it cannot hear it, and the person unpairs there as well.
+
+**Why:**
+- On the owner's Wi-Fi, a search over the whole network gets no answer (046). The Mac could not find the phone that way. The phone knows where the Mac was, so it makes the first step
+- Whoever sends still uploads to the other device, as decided in 007. The line only carries short messages, and later also those about jobs
+- Android lets a service of the type `connectedDevice` run all the time, if it shows a notification. Ours is silent
+
+**Our own small server on the phone:** It takes one request for each connection, only from the paired Mac, and reads nothing before TLS has checked the key. We wrote it ourselves, about 200 lines, because the well-known servers for Kotlin either do not support this kind of check or are far larger than the rest of the app. It has to be part of the review in 016.
+
+**Other options:** Let the phone fetch files over its own connection, which needs no server on the phone but goes against 007. A server library, as above. Google's push messages, which need an account and the internet.
+
+**Checked:** On a virtual phone with the real Mac code: photos and documents with the app open and closed, two files with the same name, 157 MB with the connection cut in the middle, a Mac that disappears, and unpairing.
+
+**Cost:** A silent notification is always there while the two are paired. How much battery it takes has not been measured yet. Some phones, Samsung's among them, stop apps in the background to save battery, and may need to be told not to.
+
+## 049: Sliding a photo to the Mac
+**Status:** Proposed
+
+**What:** After picking photos or files in the app, the person holds them and slides them up. On the Mac, they come out from under the notch and follow the finger. Letting go far enough up sends them, and otherwise they go back. A button sends them without sliding.
+
+**Why:** The owner saw this in Slightdrop, which does it from Android to Windows, and wanted it here. Our notch is a natural place for something to come out of.
+
+**How:** The phone sends a small picture once, and then where the finger is, up to 80 times a second, over the line from 048. The file itself is sent only after letting go, like any other. Without a line to the Mac, sliding still sends, and only the picture on the Mac is missing.
+
+**The feel:** Also after Slightdrop, but drawn by us. The photo grows and tilts in the hand, a liquid drop reaches down for it on the phone, and on the Mac the notch itself turns liquid and holds on to the photo until it snaps. Bubbles burst when it is far enough to let go. With animations turned off in the system settings, none of that moves. A file that is dropped on the notch for the phone goes in the same way, and the notch panel steps aside for that second. On the phone, it falls out of the same liquid drop, but only while the app is open. Android does not let an app draw over others without a permission that we do not want to ask for, so otherwise there is a notification.
+
+**Other options:** Slide photos from any app, which needs the permission to draw over other apps. Show the latest photos right in the app, which needs access to all photos.
+
+**Cost:** One more step in the app, where picking used to send at once. The preview and the name can be seen on the Mac before the person lets go. Sharing from other apps works as before.
+
+---
+
+## 050: Copy and links between the two clipboards
+**Status:** Proposed. Asked for by the owner on 2026-12-27. Goes with 014, which still holds: nothing is sent without a tap
+
+**What:** Text goes to the other device's clipboard. The Mac also keeps it in its history, for the conversation in 051, but never what looks like a code. The phone keeps no text. A link that is shared from the phone opens in the Mac's browser. A link from the Mac opens on the phone if our app is in front. Otherwise a notification offers it, because Android does not let an app open another one from the background. On the phone there is a button for the quick settings, and on the Mac a button and a shortcut, Control-Option-C.
+
+**Safety:** Only the paired device can send text. Only http and https links open, because other kinds could start other apps. What looks like a code to sign in with is marked as secret, and the Mac clears it after 60 seconds unless something else was copied by then. Text is never logged.
+
+**Why not read login codes by ourselves:** Since Android 15, most apps cannot see codes in notifications, and Android 17 holds back text messages with codes for three hours. In some countries, Google Play Protect blocks apps from outside the Play Store that ask to read messages or notifications, so asking could stop people from installing the whole app. Copying the code and tapping "Send copied" takes two taps and no permission.
+
+**Other options:** Send text as a file, as before, which nobody can paste. Sync every copy by itself, see 014.
+
+**Cost:** The phone cannot clear a code from its own clipboard later, because Android does not let it look whether it is still there.
+
+---
+
+## 051: A real window for the Mac app
+**Status:** Accepted by the owner on 2026-12-27
+
+**What:** Next to the notch and the menu bar there is a window. Narrow, it is one column with the files or the conversation. Wider, it shows the list and a preview, and then the sidebar as well. The person chooses between five layouts with Command and a number: Columns, Filmstrip, Gallery, List and Side by Side. The space bar opens Quick Look. While the window is open, the app has a Dock icon and a menu bar.
+
+**The look:** The colours of the phone app do not belong here. The owner found them "third party ish" on a Mac. So: standard controls, system greys, and the person's own accent colour, only for what is selected and for one main button.
+
+**History:** Names, times, links and text in an SQLite database in Application Support that only this person can read. It uses the SQLite that comes with macOS, so there is no new dependency. The files stay where they are, and only their place is saved. Clearing the history also overwrites what was in it.
+
+**Other options:** Only a list, only a conversation, or only a small window. The owner tried them as a working sample and wanted all of them in one.
+
+**Cost:** More views to keep working. Text that is sent is now stored on the Mac, where it was not before.
+
+---
+
+## 052: The phone as a locked remote
+**Status:** Accepted by the owner on 2026-12-27. The encryption is part of the review in 016
+
+**What:** A tab on the phone that can lock the Mac, keep it awake and set its volume. Approving the agent's plans comes next. There are only these fixed commands. Nothing can run a program, type, move the mouse or unlock the Mac. Later, 056 and 060 added some of that behind a stricter lock.
+
+**The lock:** Being paired is not enough. The first time, the person at the Mac has to allow it. The phone then makes a second key in the Android Keystore, which signs only once for each finger or PIN. To open the remote, the phone signs a new random number from the Mac, together with the Mac's own fingerprint. The Mac checks that, and then takes commands for two minutes after the last one. It closes by itself, so this does not depend on the phone app behaving. The app also closes it as soon as it is no longer in front.
+
+**Face unlock:** Android lets only its strongest class of sensors use such a key. On the owner's Samsung the finger counts, and the face does not. The PIN always works.
+
+**Locking the screen** uses a function of macOS that is not documented, because there is no public one. If it goes away, the display is turned off instead.
+
+**Other options:** Only an unlock screen in the app, which a changed app could skip. A signature for each command, which would ask for the finger each time. Full mouse and keyboard, which would give whoever holds the unlocked phone the whole Mac.
+
+**Cost:** It works on the same Wi-Fi only, and only while the Mac is awake.
+
+---
+
+## 053: Reach the Mac from anywhere with iroh
+**Status:** Accepted by the owner on 2026-12-27, for the time until a release. Before a release, decide again between a relay of our own, a paid plan of iroh, and Tailscale
+
+**What:** Outside the home Wi-Fi, the two devices find each other with iroh, a library that connects devices by their keys. It tries a direct connection first. If that fails, a relay passes the traffic on. Our own TLS with the saved keys runs inside of it, unchanged, so neither iroh nor a relay is trusted with anything. Pairing asks at the Mac whether the phone may do this, with yes already chosen, and a switch in the menu bar panel changes it later. The owner first had it off until it was turned on, but then one finds out when it is too late, away from the Mac.
+
+**What it changes:** Version 1 was to have no relay. A relay cannot read anything, but it sees that the two talk, when, how much, and from which addresses. There are still no accounts.
+
+**The remote grows** in this order: progress and approval of jobs, the live screen, buttons from the Shortcuts app that the person allows, and at last mouse and keyboard. Taking control asks for a second finger, and the PIN is not enough for it.
+
+**Why iroh:** No account and no second app for the person. It is open source under MIT or Apache 2.0, with official packages for Swift and Kotlin.
+
+**Other options:** Tailscale is proven, but everyone needs its app and an account. A server of our own costs money each month.
+
+**Checked:** On 2026-12-27 with version 2.0.0, outside of the project. Two of our programs found each other by a key alone in about 2.5 seconds, and our TLS ran inside unchanged. A program with another key was refused, and 60 MB arrived intact. A virtual phone with Android 17 found the Mac as well, over a relay first and then directly. Both were on the same network, so a phone on mobile data is still to be tried.
+
+**Built:** Each connection between our two apps becomes one stream in iroh, in both directions, so files, text and the remote all work from anywhere. The phone looks at home first, and only then takes the long way. The Mac answers no iroh key except the one that the paired phone has told it at home. While the person has not unlocked the remote, the phone only hears that a job waits, and never what it is.
+
+**To know when building:** On Android, `IrohAndroid.installAndroidContext` has to run first. Android also blocks the network for an app in the background, so this depends on our connection service. The Swift package needs macOS 14.5, where we said 14.
+
+**Cost:** The free relays are meant for development and hobby use, are limited in speed, and come without any promise. It adds about 13 MB to the phone app. Version 2.0.0 was six days old when we tried it, so the version is pinned.
+
+---
+
+## 054: Show the phone's screen on the Mac
+**Status:** Asked for by the owner on 2026-12-27, view only and with a yes on the phone each time. Version 1 was to have no mirroring
+
+**What:** The person asks for it in the menu bar panel. The phone then shows Android's own question, or a notification that leads to it if the app is not open. After a yes, the screen shows in a normal window on the Mac. Closing the window, the stop button on the phone, or locking a newer phone ends it. Nothing is recorded. Decision 057 added the mouse and the keyboard.
+
+**How:** The phone's video chip makes H.264, and the phone sends it as the body of one long request to the Mac, `POST /v1/screen`. That uses the TLS and the saved keys that we have, and works from anywhere without anything new. At home it is up to 1920 pixels and 60 pictures a second, and over the internet 1280 and 30. On a slow network the phone skips pictures, because it makes the next one only once the last one is on its way. The Mac refuses a screen that it has not asked for.
+
+**Other options:** scrcpy is excellent, but it needs developer options and a debugging permission on the phone, which the owner does not want. WebRTC adapts better to a bad network, but it is a very large library for each app, and brings its own encryption next to ours.
+
+**Cost:** One picture that gets lost or late holds up the ones after it, which shows on a bad mobile network. Apps that protect their screen, such as banks, stay black. There is no sound yet.
+
+**Revisit if:** It stutters on mobile data in daily use.
+
+---
+
+## 055: The phone as a second display of the Mac
+**Status:** Asked for by the owner on 2026-12-27, who was told that it rests on something Apple does not document
+
+**What:** The person starts it in the menu bar panel. The phone turns on its side and becomes one more display, with its real size in pixels, at the place where the person last put it. Going back on the phone, or stopping it on the Mac, takes the display away.
+
+**How:** `CGVirtualDisplay` adds a display that only exists in software. ScreenCaptureKit records that display and nothing else, the Mac's video chip makes H.264, and the phone draws it. The bytes travel as in 054, the other way round, as the answer to `POST /v1/display`. While the network is slow, pictures are skipped before they are encoded, so none has to be thrown away afterwards.
+
+**The risk:** `CGVirtualDisplay` has no documentation, and a new macOS may change or drop it. BetterDisplay and DeskPad use it as well. We look the classes up by name, so the app still opens without them, and says that the display could not be added. An app that uses it cannot be in the Mac App Store, where we do not plan to be.
+
+**The permission:** macOS asks for Screen Recording. It ties that to the signature of the app, and builds without a certificate have a new one each time, so `scripts/open_mac.sh` signs with the owner's Apple certificate if there is one.
+
+**Other options:** A dummy plug, which is hardware. Mirroring only, which gives no more room.
+
+---
+
+## 056: See and control the Mac from the phone
+**Status:** Asked for by the owner on 2026-12-27. The lock is part of the review in 016
+
+**What:** The phone shows the Mac's main display. One finger moves the pointer as on a trackpad, two scroll or zoom, and there is a keyboard. Without the picture, the same page is only a trackpad, for when the person sits at the Mac.
+
+**The lock:** Whoever gets in here has the whole Mac, so this has a lock apart from the remote in 052, with its own question at the Mac and its own key on the phone. That key works only with a finger, never with the PIN, and it stops working when somebody adds a finger to the phone. Being in the remote does not open it. 053 asked for a second finger on top of an open remote. This is one finger instead, for a key that is as strict, so nobody has to unlock twice to move a pointer.
+
+**Gestures:** Three and four fingers do what they do on a Mac's own trackpad, once for each swipe and not following the fingers. macOS has no way for apps to send its real gestures. So the Dock gets the messages that macOS itself uses for Mission Control, which Apple does not document, and the desktops change with ⌃← and ⌃→, which the person can turn off in the settings of the Mac. Starting the program inside of the Mission Control app does not work: macOS stops it at once.
+
+**What stays impossible:** The agent has nothing to do with it, and there is still no way to run a command. The phone sends only what a mouse and a keyboard could do.
+
+**It locks** when the person leaves the page, turns the phone off or presses close, and by itself after five minutes in which nothing is shown or touched. The page does not appear in screenshots or in the list of recent apps.
+
+**The permissions:** macOS wants Accessibility for the pointer and Screen Recording for the picture. Both are asked for right after the person at the Mac has allowed the phone, because nobody can answer them from away.
+
+**Cost:** With several displays, the picture shows only the main one, and the trackpad reaches all of them. The login screen of a locked Mac cannot be used from the phone. Changed by 060, except after a restart.
+
+**Testing:** A virtual phone may have no finger. A build with `-PforVirtualPhone` takes its PIN instead, and must not be put on a real phone.
+
+---
+
+## 057: Mouse and keyboard on the mirrored phone
+**Status:** Asked for by the owner on 2026-12-27. It changes 054, which was view only
+
+**What:** Over the mirrored phone, the mouse is a finger: click, long press and drag. Two fingers on the trackpad scroll, a right click or Escape goes back, and what the person types goes into the active text field. ⌘C, ⌘V, ⌘X and ⌘A work with the phone's own clipboard.
+
+**How:** Android gives an app only one way to touch other apps without developer options, and that is an accessibility service. The person turns it on once in the settings of Android, after a page of ours that explains it.
+
+**What keeps it small:** The service gets no events and may not read the window content, so it cannot see what is on the screen. The app passes something on to it only while the phone shows its screen on the Mac, which needs a yes in Android's own question each time. It does nothing while the phone is locked, so nobody can unlock it from the Mac. Only the paired Mac can say anything at all.
+
+**Other options:** scrcpy with USB debugging, which the owner does not want. A Bluetooth keyboard and mouse, which the Mac cannot pretend to be. A keyboard app of our own, which would only type.
+
+**Cost:** The permission is a powerful one, and Android says so in strong words. Typing needs Android 13 or later. For an app from outside of the Play Store, Android may first want "Allow restricted settings" on the app's own page, and a phone with Advanced Protection refuses it. Google Play has strict rules for such services, so a release there would need its approval.
+
+---
+
+## 058: Several saved phones, one in use
+**Status:** Asked for by the owner on 2026-12-27, like the devices in the Bluetooth settings. Version 1 was to have one phone per Mac
+
+**What:** Pairing adds a phone and does not replace the one before. The menu bar panel lists all of them, and a click puts another one in use. The person can also switch on the phone, with a button or by just sending something. Unpairing is about one phone, and the others stay.
+
+**How:** Every saved phone may connect, but the Mac has one that is in use. The others keep a quiet line open, which shows that they are in reach and makes switching quick. In one place, before anything else is looked at, the server refuses everything from a phone that waits, except for unpairing. On its line, such a phone can only take its turn, unpair, and say how to find it from anywhere. When the turn changes, the Mac hangs up on everyone, and each phone hears on its new line whether it is in use. So nothing that was open for one phone goes on for another.
+
+**Each phone has its own:** key for the remote, key for control, and permission to come from anywhere. The person allows them once for each phone, and switching does not lose them.
+
+**Why the phone may switch by itself:** It is paired, and its person has it in the hand. Asking at the Mac each time would make it useless for the moment when somebody is not at the Mac.
+
+**Other options:** Several phones in use at once, which would need a choice for every file and every question. Refusing the others altogether, which would leave them searching for a Mac that is there.
+
+**Cost:** Whoever has a saved phone in the hand and can unlock it can put it in use. That was so with one phone as well, and unpairing it on the Mac ends it.
+
+---
+
+## 059: Large buttons in place of tiny targets
+**Status:** The owner said on 2026-12-27 that a whole Mac on a phone is too small to hit anything, and left the way to Claude. How it feels on a real phone is still to be seen
+
+**The problem:** A button on the Mac is about 20 points high. On a phone held upright, that is less than two millimetres. Buttons for keys alone do not solve that, so there is less to aim at in the first place.
+
+**What:** The phone shows the open apps of the Mac as large pictures, and the menus of the app in front as a list with rows for a thumb. Next to that are one tap for what people do all the time, ⌘ ⌥ ⌃ ⇧ that stay on for the next tap or letter, and all keys around the letters. For what still needs aiming, the picture starts twice as large when the phone is upright, follows the pointer, and shows a ring around it.
+
+**How:** macOS shows the menus of other apps to whoever may move the pointer, so it needs no new permission. The phone asks with `POST /v1/desk` and the token of the open control. The Mac chooses something in a menu only if what the person has seen is still at that place. The Apple menu is left out, because it can shut down the Mac.
+
+**Other options:** Making a click jump to the nearest button, which would sometimes press what nobody meant. A page of numbers over everything that can be clicked, which has to be learned.
+
+**Cost:** Some apps, mostly those made with web technology, fill a menu only when it is opened, so a few items may be missing.
+
+---
+
+## 060: Unlock the Mac from the phone
+**Status:** The owner chose on 2026-12-27 to keep the password on the phone. Tested on his Mac with macOS 27: typing at the lock screen works, also while the display is dark. It is part of the review in 016
+
+**The problem:** 052 and 056 left the lock screen out on purpose. So a Mac that is locked, as it should be when nobody is there, cannot be used from away.
+
+**What:** The person types the Mac's password on the phone once. The phone keeps it encrypted with a key that needs a finger each time, never the PIN, and that stops working when somebody adds a finger. To unlock, the phone sends it over the paired connection, together with the token of an open control (056), and the Mac types it. That is one finger to open control and one for the password, because Android gives each use of such a key its own finger. The Mac never saves it, so a stolen Mac does not hold it.
+
+**The limits:** The Mac types only while the lock screen is there, and looks again before each letter, so that the password cannot end up in another window. It tries once and does not repeat a wrong password, and the phone forgets a saved one that was wrong. After three wrong ones, somebody has to unlock it at the Mac. It locks again when the phone leaves, or after five quiet minutes, but only if the phone had unlocked it. The password is never in a log.
+
+**Other options:** Typing it on the phone each time is safer still, and slower. Saving it on the Mac, as similar apps do, would leave it on the device that may be stolen. Apple's Screen Sharing would need another app and open a second way in.
+
+**Cost:** Whoever has the unlocked phone and the finger has the Mac. The Mac must be awake and somebody must have logged in since it was started, because Bringback does not run before that.
+
+---
+
+## 061: The Mac watches itself while it is locked
+**Status:** Asked for by the owner on 2026-12-27. He agreed to photos instead of a video that runs all day
+
+**The problem:** Whoever wants to reach the Mac from away has to leave it awake, and cannot see who is near it.
+
+**What:** A switch, on the Mac and in the phone's Remote. While the Mac is locked, it takes one photo when somebody touches it, types a wrong password, pulls the charger, moves the lid or unlocks it there. The photo goes to the phone in use, over the paired connection, and a notification shows it. While the phone cannot be reached, alerts wait on the Mac.
+
+**The limits:** The camera has to be allowed at the Mac once. Until then, the phone cannot turn this on. The green light of the camera is on for every photo, which macOS does not let apps change. There is no sound and no video. The first ten seconds after locking do not count, one visit is one alert a minute, and 30 alerts are the most until the Mac is unlocked. What the phone itself does while it controls the Mac is no alert.
+
+**Where photos stay:** On the phone in a folder that only this app can read, for 30 days, and never in the gallery or a backup. They stay after unpairing, because a thief at an unlocked Mac could unpair. On the Mac, only until the phone has saved them.
+
+**Other options:** A video all day, which needs a lot of storage that nobody looks through. Google Drive, which needs an account and a sign-in, and helps only if the phone is lost or off. It can be added later.
+
+**Cost:** The Mac stays awake while it watches, also on battery. Closing the lid makes it sleep, so that alert may arrive only once it is awake again. People who live with the owner may be in a photo, so they should know.
+
+**The owner is no alert:** After his first days with it, the owner asked why he got a photo of himself each time he unlocked his own Mac. Now a finger on the sensor, or an Apple Watch, causes no alert. macOS does not tell apps how a Mac was unlocked. So the app looks at how many keys were pressed in the last minute, and never at which. A password takes at least four. Somebody who touches the Mac or opens the lid may be the owner on the way to the sensor, so that photo waits 20 seconds and is deleted if a finger follows. A typed password still causes an alert, because somebody else could know it. So does a wrong one, and pulling the charger, both at once.
+
+**Changed in 060:** Whoever closes See and Control after unlocking the Mac is asked whether it should lock. In every other case it still locks.
+
+---
+
+## 062: One request, a plan for both devices
+**Status:** Asked for by the owner on 2026-12-27. Stage 1 of 6: it plans, and nothing runs yet
+
+**What:** The person says what they want on the Mac or the phone, in their own words. The agent answers with a plan of fixed steps, with one question, or says that it cannot do it. After a yes, code runs the steps. This is the heart of the agent. The photo jobs become some of its tools.
+
+**The tools:** Open an app, a web page or a file. Find a file. Put a file, a text or a link on the phone. Add an entry to the phone's calendar. Lock the Mac. The list is short because every tool more makes the plans of a small model worse.
+
+**Same format as 023:** Steps connect by ID, code writes the sentences the person reads, and the plan that was approved is the one that runs. New is a step that hands nothing on, such as opening an app.
+
+**Rules that code checks:** Links are only http and https. Nothing opens after the Mac is locked. A calendar entry is not in the past. A file that was looked for is also used. A plan that breaks one goes back to the model with the reason, twice at most.
+
+**No tool for:** Deleting, paying, changing settings, running commands, and anything that reaches another person.
+
+**Other options:** Let the model act step by step and look at each result, as coding agents do. It can handle surprises, but nobody can approve what is not decided yet. It may be needed later for looking only, such as at which files exist.
+
+**Cost:** The plan is made without knowing which files exist, so "the file from step 1" is all the person sees at first. Stage 2 has to show the file it found before it opens or sends it.
+
+**Revisit if:** People often change the plan because it did not know something it could have looked up.
+
+---
+
+## 063: Compare with Claude through Claude Code while building
+**Status:** Asked for by the owner on 2026-12-27. Changes 028, which kept Claude for the final stages
+
+**What:** The same requests go to Qwen on the Mac and to Claude through the Claude Code program, side by side. Claude Code uses the plan of the person who is signed in, so there is no API key. It is for building and testing only.
+
+**Why:** A strong model shows whether a mistake comes from the small model or from our own instructions. The owner wants to see the difference.
+
+**The limits:** Anthropic allows this for one's own use. An app for other people has to use an API key, so the released app will not offer it, and 027 stays as it is. Tools that turn a Claude plan into an API for any program are not used, because they get around that rule.
+
+**What Claude Code may do here:** Only fill in the form. It starts with no tools, in an empty folder, without the settings, plugins and hooks of this Mac, and with no API key even if there is one.
+
+**Cost:** The words of the request go to Anthropic, so the command says so and never does it by itself. Every run counts against the limits of the plan. Starting the program takes time, so its speed is not that of the API.
+
+---
+
+## 064: Speak to the agent on the Mac too
+**Status:** Asked for by the owner on 2026-12-27, with a name to call as with Siri. He chose "Hey Bringback" the same day. Whether a spoken yes counts is open
+
+**What:** Speaking is the main way to ask, on the Mac as well as on the phone. Typing always works too. The words appear on the screen while the person speaks, and then the plan.
+
+**How:** Speech becomes text first, and the text goes to the planner as if it had been typed. macOS does this for English without the internet, so the voice stays on the Mac. Hindi is not available that way on the Mac where this was checked.
+
+**Calling it:** The person says its name and goes on talking, because holding a key is a hassle. Apple's own speech recognition listens for the name on the Mac, and no sound is kept. It is a switch that starts off, since the microphone is then on all the time and macOS shows its orange dot. It does not listen while the Mac is locked.
+
+**What a test showed:** With four computer voices, Apple's recognition wrote "Hey Bringback" as "Hey, bring back" or "Okay, bring back" every time, also with the name given as a hint. So the app has to look for those words, and only at the start of what somebody says. It needed less than 0.1 seconds for 3 seconds of speech. This API needs macOS 26.
+
+**How it is built:** The app takes the Mac's own microphone, because the one in Bluetooth headphones makes music sound bad while it is on. Apple's `SpeechDetector` lets only speech through. Without it, macOS wrote "Yeah" in a silent room. Words without the name go nowhere, and none are written to the log. A pause of about two seconds ends the request. A question from the agent is answered without the name. "Never mind" closes the panel. So far the plan is only shown, and nothing runs.
+
+**What the second test showed:** Computer voices were played from files into the same code as the microphone's, with the real Qwen behind it. An ordinary sentence with "bring back" in it did nothing. Two requests, one with a pause after the name, gave the right plans, after 5 seconds and after 15 when the model had to load first. The app itself used about 2% of one processor core. What Apple's speech service uses on top is not measured, and neither is a real voice or a noisy room.
+
+**Older macOS:** The switch says that it needs macOS 26. `SFSpeechRecognizer` would work on older versions, but has a limit of about a minute at a time. It has to be added and tested before the release, or the owner decides that voice needs macOS 26.
+
+**Other ways to hear a name:** LiveKit WakeWord is made for this and says it needs under 2% of one processor core. It wants an account and a training run for each name, so a new app name means training again. It is the next choice if Apple's uses too much battery or wakes by mistake too often. Porcupine needs an access key, and its free plan is reported to have ended. sherpa-onnx needs no training, but its pages show no way to do this from Swift.
+
+**Other options for the speech:** A model that listens by itself. It hears tone and corrects names better, but needs the cloud, and the person could not see what it understood before the plan.
+
+**Cost:** Listening all day uses some battery, which is not measured yet. "Bring back" are ordinary words, so it will sometimes wake by mistake. That shows a panel and does nothing. The microphone needs a permission. Names of apps and files are often misheard, so the recogniser should get the list of installed apps.
+
+**Revisit if:** Plans are often wrong because words were misheard.
+
+---
+
+## 065: Do harmless things right away, and ask only when it matters
+**Status:** Decided by the owner on 2026-12-27, after his first try: "if I want to open something, you just open it right away"
+
+**What:** A spoken request runs without a yes if every step is one of these: open an app, open a web page or a file, put a text on the person's own phone, lock the Mac. Everything else shows its plan and waits: a file that leaves the Mac, a calendar entry, and any plan with more than five steps. One such step holds back the whole plan.
+
+**Who decides:** Code does, from a fixed list in `QuickAction.swift`. The model still only proposes. It cannot mark a step as harmless, so a mistake or a trick in some text cannot skip the question. A new tool asks first until somebody adds it to the list.
+
+**No model for the simplest requests:** "Open Spotify", "lock the Mac" and "open WhatsApp and lock the Mac" are understood by plain code that knows the names of the apps. With computer voices, that took about one second after the last word, and about nine with the model on the first real try. Everything that is not completely clear goes to the model.
+
+**For later:** "Lock the Mac at 11 tonight" once gave a plan to lock it now. So a plan from the model always asks if the person named a time or a condition.
+
+**Made-up pages:** In one test, Qwen opened a web address that nobody had said. So a page from the model opens at once only if its name was in the person's words, and otherwise asks.
+
+**Who does it:** The Mac app, and not the agent. Only the app has the permissions and talks to the phone (rule 2), and it checks each step again, so only web pages can be opened as links.
+
+**Other options:** Ask every time, which was built first and felt slow and silly. Let the model decide what needs a yes, which would let it be talked out of asking.
+
+**Cost:** Anyone near the Mac, or a video, can say the name and open an app or a web page, or lock the Mac. None of that changes or sends away anything. There is no Undo for these, because there is nothing to take back.
+
+**Revisit if:** Something on the list turns out to do harm, or he is asked too often.
+
+---
+
+## 066: Find files by voice, and answer faster
+**Status:** Asked for by the owner on 2026-12-27
+
+**Finding:** The app looks in Desktop, Documents and Downloads, and macOS asks once for each. Spotlight searches all of it, and the app looks into the top folders by itself, because Spotlight needed minutes to notice new files. Every word has to be in the name. If there is no such name, it looks for the words in the text of the files, and then always asks. The search took about 0.1 seconds.
+
+**Before a file is used:** The person sees its real name, folder and date, and chooses if several fit. Only documents, pictures, sound, video and archives count. Programs, scripts and web pages do not, because opening one can run something. The app checks the file again right before it is used, after following links. Opening the only file that fits happens at once. Putting a file on the phone always needs a yes, as the safety rules say.
+
+**Faster:** Three things. "Put the fee receipt on my phone" is understood by code, if there is such a file. Qwen first answers without thinking, and that counts only for simple steps. For calendar entries, texts, questions, refusals and changes of mind it thinks, because it made its mistakes there. And the model starts when the person pauses, and not once the pause is over. The answer waits for the end of the pause.
+
+**Other options:** A smaller model, which would need its own tests. No thinking at all: 17 of 20 practice requests were right, with wrong days in the calendar.
+
+**Cost:** After a request, the model stays loaded for half an hour and takes about 8 GB of memory. Folders other than the three are not searched yet.
+
+**Revisit if:** He keeps files somewhere else, or 8 GB is too much for the Macs of other people.
+
+---
+
+## 067: The whole screen of the Mac, and nothing on top of it
+**Status:** Asked for by the owner on 2026-12-27, after using See and Control
+
+**Sharper:** The phone got at most 2400 pixels of a screen that has 3840, and 1280 from anywhere. In a test with a page of text, that lost far more than the video did: 26 dB, and 37 with every pixel. More data for the same pixels gained almost nothing. Now the phone asks for as many as it can draw sixty times a second, up to 3840. From anywhere it is 1920, with twice the data. If a phone promises too much, it goes back to 2400 by itself.
+
+**Rotate:** A button turns the page also while the phone's own rotation is locked, and it stays that way for the next time. The picture goes on while it turns.
+
+**Close:** It has a place of its own beside the picture. On the picture, it covered the Mac's Apple menu.
+
+**Cost:** On the same Wi-Fi up to about 25 megabits a second while much changes, and 14 thousandths of a second instead of 7 for each picture on the Mac where this was measured.
+
+---
+
+## 068: Hear the name at once, and notice what was not meant
+**Status:** Asked for by the owner on 2026-12-27, who found it slow and had to call it more than once
+
+**Why it was slow:** macOS hands over words about once a second, and works out the end of a sentence only a second or more after it. With six computer voices, a request began 1 to 1.6 seconds after the last word. macOS also wrote "Here, bring back" or "He'd bring back" now and then, which the app did not take for its name.
+
+**What:** The app notices silence by itself, and tells macOS after a quarter of a second that the sentence is over. Now 18 of 18 requests began 0.1 to 0.3 seconds after the last word. Only speech goes to the recogniser, with 0.4 seconds from before it, so the first letter is not lost and a silent room costs almost nothing. This takes the place of Apple's `SpeechDetector`. What macOS mishears counts as the name too, but only as the first thing somebody says.
+
+**What was not meant:** "Nothing", "sorry, not you" and the like close the panel at once, in code. For everything else, the model can answer that the words were not for it, and then the panel closes without a word. It was right about all 10 test sentences of that kind, and still about all 20 practice requests.
+
+**Going on:** After "open Spotify", the app takes "and lock the Mac" for two more seconds without its name.
+
+**Other options:** Apple's `DictationTranscriber`, which missed the name more often. LiveKit WakeWord stays the next choice, see 064.
+
+**Cost:** The model is now loaded whenever the name is heard, also for requests that do not need it. A pause in the middle of a sentence cuts it in two, and the app puts it together again.
+
+---
+
+## 069: The phone as microphone and speaker of the Mac
+**Status:** Asked for by the owner on 2026-12-27, as very important: from away, the Mac's own microphone hears the wrong room
+
+**What:** In See and Control, the person chooses Mac or phone for the microphone and for the speaker, each on its own. The choice is kept for the next time. It works only while that page is open, with the same lock as the pointer.
+
+**Speaker:** macOS records what apps play, with the permission that showing the screen has already. The Mac's own speaker is silent meanwhile and comes back afterwards, also after a crash. On the same Wi-Fi it is two channels without any loss, about 1.5 megabits a second, and from anywhere one channel with a quarter of that. Sound from programs without an app is not recorded.
+
+**Microphone:** macOS lets apps hear something else than a real microphone only through a driver. Ours is one C file with one device. The app plays the voice into it, and it becomes the Mac's microphone until the voice ends. Then the one from before is back. "Hey Bringback" listens to it as well.
+
+**The driver:** It runs in a process of its own that macOS guards, without files or network, and not in the kernel. A person installs it from the app with their password, which macOS asks for and the app never sees. `mac/Microphone/build.sh --check` asks it everything that macOS asks and sends sound through it, with checks for memory mistakes, before it is ever installed. To remove it: `sudo rm -r /Library/Audio/Plug-Ins/HAL/BringbackMicrophone.driver`, and restart the Mac.
+
+**Other options:** BlackHole does the same, but its license (GPL-3.0) does not fit into this app. Only "Hey Bringback" could hear the phone without a driver, but not the dictation in other apps, which is what the owner needs. Compressing the sound saves data, but adds delay and more that can break.
+
+**Cost:** One more thing to install, and to sign for the release. A person with a screen that cannot be silent hears the sound in both places.
+
+**Revisit if:** The voice from anywhere breaks up on a slow connection.
+
+## 070: Public before the release
+**Status:** Accepted by the owner on 2026-12-28
+
+**What:** The repository is public from now on, so that a few people can build the apps and say what they find. This is a beta, not the release in chunk 6.
+
+**Why:** Feedback from others matters more now than a finished app. In a public repository the checks of GitHub cost nothing either (045).
+
+**Other options:** Invite the testers to a private repository. On a personal account they could then change the code as well.
+
+**Cost:** The review of pairing, encryption and unlocking (016) has not happened yet, and everyone can read that code now. The README and `SECURITY.md` say so, and ask testers to keep sensitive Macs out of it. What was public once cannot be taken back.
 
 ---
 

@@ -32,11 +32,12 @@ class MacFinder(context: Context) {
      * Where the Mac is now, or null if it does not show up in time.
      *
      * Asks [lastHost] directly, and at the same time everyone. On some networks only the first works, and
-     * after the Mac got a new address only the second.
+     * after the Mac got a new address only the second. Without [isThorough], it only asks once.
      */
-    suspend fun find(mac: Fingerprint, lastHost: String): MacAddress? {
-        debugAddress?.let { return it }
+    suspend fun find(mac: Fingerprint, lastHost: String, isThorough: Boolean = true): MacAddress? {
+        debugAddress?.let { return it.takeIf { debugAddress != nowhere } }
         MacQuestion.ask(lastHost, mac)?.let { return it }
+        if (!isThorough) return null
         return withTimeoutOrNull(12.seconds) {
             merge(
                 announcements(mac.toString().take(HINT_LENGTH)),
@@ -134,5 +135,8 @@ class MacFinder(context: Context) {
 
         /** A virtual phone cannot see the Mac's announcements. Only a debug build ever sets this. */
         var debugAddress: MacAddress? = null
+
+        /** As if the Mac were not on this Wi-Fi. */
+        val nowhere = MacAddress("", 0)
     }
 }

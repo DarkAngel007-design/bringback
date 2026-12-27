@@ -8,6 +8,7 @@
     "job_id": { "$ref": "#/$defs/safe_id", "pattern": "^job_" },
     "file_id": { "$ref": "#/$defs/safe_id", "pattern": "^file_" },
     "plan_id": { "$ref": "#/$defs/safe_id", "pattern": "^plan_" },
+    "drag_id": { "$ref": "#/$defs/safe_id", "pattern": "^drag_" },
     "safe_id": {
       "description": "Letters, digits, _ and - only, so an ID is always safe to use in a path or URL.",
       "type": "string",

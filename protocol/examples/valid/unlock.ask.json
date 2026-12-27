@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "unlock.ask",
+  "id": "msg_01HZX9LOCK",
+  "body": {
+    "password": "an example, not a password"
+  }
+}

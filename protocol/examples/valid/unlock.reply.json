@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "unlock.reply",
+  "id": "msg_01HZX9LOCK",
+  "body": {
+    "result": "unlocked"
+  }
+}

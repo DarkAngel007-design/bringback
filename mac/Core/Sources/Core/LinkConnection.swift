@@ -12,11 +12,8 @@ struct LinkConnection: Sendable {
     let log: @Sendable (String) -> Void
     let handler: RequestHandler
 
-    func serve() async {
-        let connecting = Watchdog(channel: stream.channel, limit: limits.connect) { [log] in
-            log("Closed a connection that took too long to connect or ask")
-        }
-        connecting.arm()
+    /// `connecting` has been watching since the device connected.
+    func serve(connecting: Watchdog) async {
         do {
             try await stream.executeThenClose { inbound, outbound in
                 var parts = inbound.makeAsyncIterator()
@@ -35,7 +32,18 @@ struct LinkConnection: Sendable {
                 let request = LinkRequest(
                     method: head.method.rawValue, path: head.uri, headers: head.headers, device: device, body: body
                 )
-                try await write(await handler(request), to: outbound)
+                let reply = await handler(request)
+                if let source = reply.source {
+                    // Closed in any case, also when the phone is gone.
+                    do {
+                        try await show(source, to: outbound, silence: silence)
+                    } catch {
+                        log("The display ended: \(error)")
+                    }
+                    await source.close()
+                    return
+                }
+                try await write(reply, to: outbound)
                 if !body.isFinished { try await hangUpGently(body) }
             }
         } catch {
@@ -55,6 +63,23 @@ struct LinkConnection: Sendable {
         let head = HTTPResponseHead(version: .http1_1, status: .init(statusCode: reply.status), headers: headers)
         try await outbound.write(.head(head))
         try await outbound.write(.body(ByteBuffer(bytes: reply.body)))
+        try await outbound.write(.end(nil))
+    }
+
+    private func show(
+        _ source: any ScreenSource,
+        to outbound: NIOAsyncChannelOutboundWriter<HTTPPart<HTTPResponseHead, ByteBuffer>>, silence: Watchdog
+    ) async throws {
+        let headers = HTTPHeaders([
+            ("content-type", "application/octet-stream"), ("transfer-encoding", "chunked"), ("connection", "close")
+        ])
+        try await outbound.write(.head(HTTPResponseHead(version: .http1_1, status: .ok, headers: headers)))
+        while let part = await source.next() {
+            // If nothing gets through for so long, the phone is gone.
+            silence.arm()
+            try await outbound.write(.body(part.bytes))
+            silence.disarm()
+        }
         try await outbound.write(.end(nil))
     }
 

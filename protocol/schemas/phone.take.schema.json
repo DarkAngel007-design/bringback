@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/phone.take.schema.json",
+  "title": "The Mac should use this phone from now on",
+  "description": "Phone to Mac, on the open line, while it waits. Its person has chosen it, or sends something with it. The phone that was in use waits from then on.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "phone.take"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

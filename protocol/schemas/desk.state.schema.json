@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/desk.state.schema.json",
+  "title": "The open apps, or the menus of the one in front",
+  "description": "Mac to phone, as the answer to desk.ask. It has either apps or menus.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "desk.state"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string",
+          "description": "The name of the app in front"
+        },
+        "apps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/app"
+          }
+        },
+        "menus": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        }
+      },
+      "required": [
+        "app"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "app": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "front": {
+          "type": "boolean"
+        },
+        "icon": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "A small PNG"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "front"
+      ],
+      "additionalProperties": false
+    },
+    "item": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "minItems": 1,
+          "maxItems": 4
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "keys": {
+          "type": "string",
+          "description": "As the menu shows it, such as \u21e7\u2318S"
+        },
+        "checked": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "path",
+        "enabled"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

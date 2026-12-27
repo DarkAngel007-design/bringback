@@ -51,12 +51,13 @@ class SendQueueTest {
     }
 
     private val world = World()
+    private val there = mutableListOf<String>()
 
     private val scopes = mutableListOf<CoroutineScope>()
 
     private fun CoroutineScope.queue(): SendQueue {
         val scope = CoroutineScope(coroutineContext + SupervisorJob()).also { scopes += it }
-        return SendQueue(scope, world)
+        return SendQueue(scope, world) { there += it.name }
     }
 
     /** Everything on one thread, as in the app, where the queue lives on the main thread. */
@@ -85,6 +86,18 @@ class SendQueueTest {
         assertEquals(listOf("a", "b", "c"), files.map { it.name })
         assertEquals(listOf(1L, 2L, 3L), world.arrived)
         assertEquals(1, world.mostActive)
+    }
+
+    @Test
+    fun `says once for each file that it is there, and never for one that failed`() = test {
+        world.answers += listOf(
+            CompletableDeferred(Unit),
+            CompletableDeferred<Unit>().apply { completeExceptionally(TransferException.Unreachable()) }
+        )
+        val queue = queue()
+        queue.add(listOf(Memory("a"), Memory("b"), Memory("c")))
+        queue.until { list -> list.size == 3 && list.all { it.isOver } }
+        assertEquals(listOf("a", "c"), there)
     }
 
     @Test

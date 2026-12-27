@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "type": "control.input",
+  "id": "msg_01HZX5INPUT",
+  "body": {
+    "token": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "do": "key",
+    "key": "power"
+  }
+}

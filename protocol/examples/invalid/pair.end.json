@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "pair.end",
+  "id": "msg_01HZX",
+  "body": {
+    "device": "some other phone"
+  }
+}

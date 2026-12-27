@@ -6,9 +6,42 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Added
 
+- A guide for beta testers in the README, with what to try and how to report it
+- Use the phone as the Mac's microphone, its speaker, or both, while you see and control the Mac. The microphone needs a small driver, which the Mac app installs
+- "Hey Bringback" reacts within a third of a second, understands its name more often, and leaves you alone if you did not mean it
+- Say "Hey Bringback, open Spotify" to the Mac, and it opens right away. It also opens web pages, puts a text on your phone and locks the Mac. It finds your files too, opens them, and puts them on your phone after your yes. For calendar entries it only shows a plan so far. A switch in the menu bar panel turns it on. It needs macOS 26
+- Ask the agent for something on the Mac and the phone in your own words, and see its plan. It does not carry it out yet
+- 60 test requests that count how often the plans are right, for Qwen on the Mac or for Claude through your own Claude Code
 - When a file arrives, the Mac shows a preview at the notch, with Ask the Agent, Open and Show in Finder
 - The phone app has a look of its own, made for the dark first: violet and pink light, a big wavy button, previews of the files, and a clear sign when everything has arrived. It also works with the phone on its side
 - Send photos, files, or what you copied, straight from the phone app
+- The Mac sends files to the phone too. They land in Downloads, with a notification, and continue after a lost connection
+- The phone and the Mac stay connected, and both show whether the other one is there
+- Slide a photo up on the phone, and it comes out of the notch on the Mac, which turns liquid for it
+- Unpairing on one device unpairs the other at the same moment, if both are on
+- Files dropped on the notch for the phone are pulled into it
+- Watch the Mac while it is locked, and get a photo on the phone when somebody uses it. Unlocking it with your own finger causes no alert
+- Choose whether the Mac stays unlocked when leaving See and Control
+- Unlock a locked Mac from the phone, with the password kept on the phone behind a finger
+- See and Control shows the Mac's screen with up to every pixel, has a Rotate button, and keeps Close off the picture
+- See and Control has large buttons for the open apps, the menus, shortcuts and all Mac keys, and a closer look
+- Save several phones and switch between them with a click, without pairing again
+- Mouse and keyboard work on the phone while the Mac shows its screen, once that is allowed on the phone
+- The trackpad on the phone understands two, three and four fingers, for Mission Control, desktops, apps and zoom
+- The Mac keeps all its keys in one Keychain item, so macOS does not ask for the password again and again. The phone has to be paired once more after this update
+- See and control the Mac from the phone, with a trackpad and a keyboard, after a fingerprint
+- Use the phone as one more display of the Mac
+- Unpairing on one device reaches the other one also if it was away at that moment
+- Show the phone's screen in a window on the Mac, after a yes on the phone each time
+- Reach the Mac from anywhere. Pairing asks for it, and a switch in the menu bar panel turns it on or off later
+- See the agent's plan in the Remote tab, answer it, and follow the job
+- A Remote tab on the phone, behind a finger or the PIN: lock the Mac, keep it awake and set its volume
+- A window for the Mac app: everything that was shared, by day, with a preview, search, the conversation with the phone and five layouts
+- Copied text goes straight to the other device's clipboard, and shared links open on the Mac. "Send copied" in the phone's quick settings, and Control-Option-C on the Mac, do it from any app
+- A history on the phone, by day and with the time, of everything that was sent or received. The home screen only shows files that are new
+- Files from the Mac fall out of a liquid drop on the phone, while the app is open
+- The phone says what is wrong when the Mac is there but does not let it in, for example because it has an older version
+- Protocol: `phone.ready`, `drag.start`, `drag.move` and `drag.end`
 - An icon for both apps: a boomerang, drawn in pencil. It is also in the Mac's menu bar
 - The phone app moves: small things to poke float around the button, pairing ends with a little celebration, and to unpair you pull the phone and the Mac apart
 - Share any file from the phone to the Mac: one or many, of any type and size, continuing after a lost connection. It also works on Wi-Fi networks where devices cannot search for each other

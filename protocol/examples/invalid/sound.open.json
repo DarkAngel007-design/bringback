@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "sound.open",
+  "id": "msg_01",
+  "body": {
+    "quality": "loud"
+  }
+}

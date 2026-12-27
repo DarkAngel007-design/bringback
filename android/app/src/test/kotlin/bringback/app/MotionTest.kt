@@ -39,4 +39,18 @@ class MotionTest {
         drift.run(6f)
         assertTrue((drift.place(0) - home).getDistance() < 20f)
     }
+
+    @Test
+    fun `only far up or a quick flick up sends it`() {
+        assertEquals(0f, slidOut(-50f, 200f))
+        assertEquals(0.5f, slidOut(100f, 200f))
+        assertEquals(1f, slidOut(500f, 200f))
+        fun thrown(up: Float, speed: Float) = isThrown(up, speed, farEnough = 200f, flick = 1000f)
+        assertTrue(thrown(up = 210f, speed = 0f))
+        assertTrue(thrown(up = 60f, speed = 1500f))
+        assertTrue(!thrown(up = 150f, speed = 100f))
+        // Trembling fingers and flicks downwards do nothing.
+        assertTrue(!thrown(up = 5f, speed = 5000f))
+        assertTrue(!thrown(up = 100f, speed = -5000f))
+    }
 }

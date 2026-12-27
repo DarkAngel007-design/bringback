@@ -1,0 +1,303 @@
+package bringback.app
+
+import android.Manifest
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.content.res.Configuration
+import android.os.Bundle
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.edit
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import bringback.link.ControlInput
+import bringback.link.Desk
+import bringback.link.DisplayLine
+import bringback.link.LiveMessage
+import bringback.link.MacAddress
+import bringback.link.PhoneIdentity
+import bringback.link.Remote
+import bringback.link.RemoteAction
+import bringback.link.RemotePurpose
+import bringback.link.RemoteState
+import bringback.link.SoundLine
+import bringback.link.UnlockResult
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The Mac's screen on this phone, with a trackpad and a keyboard. It wants a finger each time. See decision 056. */
+class ControlActivity : ComponentActivity() {
+    sealed interface State {
+        /** Waiting for the Mac, or for its person if [isAsking]. */
+        data class Opening(val isAsking: Boolean = false) : State
+
+        /** It stayed locked, because of [text]. */
+        data class Locked(val text: Int) : State
+
+        /** Control is open, but the Mac shows its lock screen. [problem] says why it still does. */
+        data class MacLocked(val isSaved: Boolean, val problem: Int? = null, val isBusy: Boolean = false) : State
+
+        data class Open(val address: String, val port: Int, val token: String) : State
+    }
+
+    private var state by mutableStateOf<State>(State.Opening())
+    private val key by lazy { RemoteKey(this, RemotePurpose.CONTROL) }
+    private val password by lazy { MacPassword(this) }
+    private var remote: Remote? = null
+
+    /** Whether the Mac was locked until this page has unlocked it. */
+    private var hasUnlocked = false
+    private var staysUnlocked = false
+    private var isLeaving by mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // What is on the Mac does not belong into the list of recent apps, or into a screenshot by accident.
+        if (!BuildConfig.IS_FOR_VIRTUAL_PHONE) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        WindowCompat.getInsetsController(window, window.decorView).run {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+        // Before there is a picture, or it would have to connect twice.
+        turnAsLastTime()
+        val last = getPreferences(MODE_PRIVATE)
+        sound.speaker(last.getBoolean(SPEAKER, false))
+        sound.microphone(last.getBoolean(MICROPHONE, false) && mayRecord)
+        setContent {
+            BringbackTheme {
+                BackHandler { leave() }
+                val choice = SoundChoice(sound.isMicrophone, sound.isSpeaker, ::chooseMicrophone, ::chooseSpeaker)
+                ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, choice, ::turn, ::leave)
+                LaunchedEffect(state) {
+                    val open = state as? State.Open
+                    if (open == null) sound.stop() else sound.start(MacAddress(open.address, open.port), open.token)
+                }
+                if (isLeaving) {
+                    LeaveQuestion({ isLeaving = false }) {
+                        staysUnlocked = it
+                        finish()
+                    }
+                }
+            }
+        }
+        unlock()
+    }
+
+    private val sound = MacSound(lifecycleScope, ::soundLine) {
+        chooseMicrophone(false)
+        toast(R.string.sound_missing)
+    }
+
+    private val mayRecord get() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PERMISSION_GRANTED
+
+    /** Android's question lies on top of this page, and that is no reason to lock the Mac. */
+    private var isAsking = false
+    private val askToRecord = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isAllowed ->
+        isAsking = false
+        if (isAllowed) chooseMicrophone(true) else toast(R.string.sound_not_allowed)
+    }
+
+    private fun chooseMicrophone(isPhone: Boolean) {
+        if (isPhone && !mayRecord) {
+            isAsking = true
+            return askToRecord.launch(Manifest.permission.RECORD_AUDIO)
+        }
+        getPreferences(MODE_PRIVATE).edit { putBoolean(MICROPHONE, isPhone) }
+        sound.microphone(isPhone)
+    }
+
+    private fun chooseSpeaker(isPhone: Boolean) {
+        getPreferences(MODE_PRIVATE).edit { putBoolean(SPEAKER, isPhone) }
+        sound.speaker(isPhone)
+    }
+
+    private fun toast(text: Int) =
+        Toast.makeText(this, getString(text, getString(R.string.app_name)), Toast.LENGTH_LONG).show()
+
+    private fun soundLine(): SoundLine? = try {
+        bringback.pairedMac.load()?.let { SoundLine(KeystoreIdentity.load(), it.key) }
+    } catch (_: IOException) {
+        null
+    }
+
+    /** Works also while the phone itself does not turn its screen, and is kept for the next time. */
+    private fun turn() {
+        val isWide = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        getPreferences(MODE_PRIVATE).edit { putBoolean(IS_WIDE, isWide) }
+        turn(isWide)
+    }
+
+    private fun turnAsLastTime() {
+        val last = getPreferences(MODE_PRIVATE)
+        if (last.contains(IS_WIDE)) turn(last.getBoolean(IS_WIDE, false))
+    }
+
+    private fun turn(isWide: Boolean) {
+        requestedOrientation = if (isWide) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }
+    }
+
+    /** Whoever closes this decides about the Mac. In every other case, it locks, because nobody was asked. */
+    private fun leave() {
+        if (hasUnlocked && state is State.Open) isLeaving = true else finish()
+    }
+
+    private fun unlock() {
+        state = State.Opening()
+        lifecycleScope.launch {
+            val now = open()
+            state = now
+            // One finger more, and nothing to press.
+            if (now is State.MacLocked && now.isSaved) unlockMac(null)
+        }
+    }
+
+    /** With the saved password if there is none [typed]. A typed one is kept once the Mac has taken it. */
+    private fun unlockMac(typed: String?) {
+        if ((state as? State.MacLocked)?.isBusy != false) return
+        state = State.MacLocked(password.isSaved, isBusy = true)
+        lifecycleScope.launch { state = unlocked(typed) }
+    }
+
+    private suspend fun unlocked(typed: String?): State {
+        fun still(problem: Int) = State.MacLocked(password.isSaved, problem)
+        val mac = load()?.second?.key ?: return State.Locked(R.string.text_away)
+        val address = bringback.macAddress() ?: return still(R.string.text_away)
+        val word = typed ?: password.read(mac)
+            ?: return still(if (password.isSaved) R.string.control_not_unlocked else R.string.unlock_type_again)
+        return when (remote?.unlock(word)) {
+            UnlockResult.UNLOCKED -> {
+                hasUnlocked = true
+                if (typed != null && !password.keep(typed, mac)) {
+                    Toast.makeText(this, R.string.unlock_not_kept, Toast.LENGTH_LONG).show()
+                }
+                val token = remote?.token ?: return State.Locked(R.string.control_not_unlocked)
+                State.Open(address.host, address.port, token)
+            }
+            UnlockResult.WRONG -> {
+                // Sending it again would only make macOS wait longer.
+                if (typed == null) password.forget()
+                still(R.string.unlock_wrong)
+            }
+            UnlockResult.PAUSED -> still(R.string.unlock_paused)
+            UnlockResult.FAILED -> still(R.string.unlock_failed)
+            null -> still(R.string.text_away)
+        }
+    }
+
+    private suspend fun open(): State {
+        if (!key.hasScreenLock) return State.Locked(R.string.control_no_finger)
+        val (identity, mac) = load() ?: return State.Locked(R.string.text_away)
+        val address = bringback.macAddress() ?: return State.Locked(R.string.text_away)
+        val remote = Remote(identity, mac.key, RemotePurpose.CONTROL) { bringback.connection?.address }
+        this.remote = remote
+        var now = remote.hello()
+        if (now == RemoteState.Off) {
+            state = State.Opening(isAsking = true)
+            now = remote.enroll(withContext(Dispatchers.IO) { key.load() })
+        }
+        if (now is RemoteState.Ready) {
+            val nonce = now.nonce
+            now = key.sign(remote.proof(nonce))?.let { remote.open(nonce, it) } ?: now
+        }
+        val token = remote.token
+        return when (now) {
+            is RemoteState.Open if token != null && now.isLocked -> State.MacLocked(password.isSaved)
+            is RemoteState.Open if token != null -> State.Open(address.host, address.port, token)
+            RemoteState.Off, RemoteState.Refused -> State.Locked(R.string.remote_refused)
+            RemoteState.Away -> State.Locked(R.string.text_away)
+            RemoteState.OldMac -> State.Locked(R.string.line_old)
+            else -> State.Locked(R.string.control_not_unlocked)
+        }
+    }
+
+    private suspend fun load(): Pair<PhoneIdentity, PairedMac>? = withContext(Dispatchers.IO) {
+        try {
+            bringback.pairedMac.load()?.let { KeystoreIdentity.load() to it }
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    private fun line(): DisplayLine? = try {
+        bringback.pairedMac.load()?.let { DisplayLine(KeystoreIdentity.load(), it.key) }
+    } catch (_: IOException) {
+        null
+    }
+
+    private val tools = object : DeskTools {
+        override suspend fun apps() = ask { address, token -> apps(address, token)?.second }
+
+        override suspend fun menus() = ask { address, token -> menus(address, token) }
+
+        override fun open(app: Desk.App) = tellIfNot { address, token -> open(address, token, app) }
+
+        override fun choose(item: Desk.Item) = tellIfNot { address, token -> choose(address, token, item) }
+
+        private suspend fun <T> ask(question: suspend Desk.(MacAddress, String) -> T?): T? {
+            val open = state as? State.Open ?: return null
+            val (identity, mac) = load() ?: return null
+            return Desk(identity, mac.key).question(MacAddress(open.address, open.port), open.token)
+        }
+
+        private fun tellIfNot(action: suspend Desk.(MacAddress, String) -> Boolean) {
+            lifecycleScope.launch {
+                if (ask(action) != true) {
+                    Toast.makeText(this@ControlActivity, R.string.desk_changed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun say(input: ControlInput) {
+        val open = state as? State.Open ?: return
+        bringback.line?.say(LiveMessage.Input(open.token, input))
+    }
+
+    /** Locked at the first sign of leaving. The question for the finger pauses this too, so not before. */
+    override fun onPause() {
+        super.onPause()
+        if (state is State.Open && !isAsking) finish()
+    }
+
+    /** The question for the finger only pauses this. Whoever goes somewhere else leaves the Mac locked again. */
+    override fun onStop() {
+        super.onStop()
+        if (state is State.MacLocked || isAsking) finish()
+    }
+
+    override fun onDestroy() {
+        sound.stop()
+        remote?.let { remote ->
+            bringback.later {
+                if (staysUnlocked) remote.command(RemoteAction.KEEP_UNLOCKED)
+                remote.command(RemoteAction.CLOSE)
+            }
+        }
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val IS_WIDE = "isWide"
+        const val MICROPHONE = "isMicrophone"
+        const val SPEAKER = "isSpeaker"
+    }
+}

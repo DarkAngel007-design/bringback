@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "type": "drag.end",
+  "id": "msg_01HZX",
+  "body": {
+    "drag_id": "drag_7Hk2",
+    "dropped": true
+  }
+}

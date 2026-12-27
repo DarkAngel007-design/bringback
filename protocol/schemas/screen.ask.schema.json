@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/screen.ask.schema.json",
+  "title": "The Mac wants to see the phone's screen",
+  "description": "Mac to phone, on the open line. With wanted, the phone asks its person, and with a yes it sends the pictures with POST /v1/screen. Without it, the person at the Mac has closed the window or given up, and the phone stops at once.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "screen.ask"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "wanted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "wanted"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

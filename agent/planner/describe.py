@@ -8,6 +8,16 @@ from collections.abc import Sequence
 from typing import assert_never
 
 from agent.files import JobFile
+from agent.planner.actions import (
+    CalendarOnPhone,
+    FileToPhone,
+    FindFile,
+    LockMac,
+    OpenApp,
+    OpenFile,
+    OpenLink,
+    TextToPhone,
+)
 from agent.planner.plan import (
     AppendCsv,
     ConvertFile,
@@ -22,14 +32,27 @@ from agent.planner.plan import (
     WriteNotes,
 )
 
+type Action = (
+    OpenApp | OpenLink | FindFile | OpenFile | FileToPhone | TextToPhone | CalendarOnPhone | LockMac
+)
+
 
 def describe(plan: Plan, files: Sequence[JobFile]) -> list[str]:
     """One sentence for each step, in order."""
     names = {file.id: file.name for file in files}
     read = {i for step in plan.steps if isinstance(step, OcrImage) for i in step.inputs}
     photos = "photo" if len(read) == 1 else "photos"
+    # A file that is still to be found has no name yet, so it is called by the number of its step.
+    found = {
+        step.id: f"the file from step {number}" for number, step in enumerate(plan.steps, start=1)
+    }
     return [
-        _describe(step, [names[i] for i in step.inputs if i in names], photos)
+        _describe(
+            step,
+            [names[i] for i in step.inputs if i in names],
+            photos,
+            " and ".join(f"“{names[i]}”" if i in names else found[i] for i in step.inputs),
+        )
         for step in plan.steps
     ]
 
@@ -40,7 +63,7 @@ def unused(plan: Plan, files: Sequence[JobFile]) -> list[str]:
     return [file.name for file in files if file.id not in read]
 
 
-def _describe(step: Step, names: Sequence[str], photos: str) -> str:
+def _describe(step: Step, names: Sequence[str], photos: str, source: str) -> str:
     match step:
         case OcrImage():
             return f"Read the text in {_these(names, 'photo')}"
@@ -68,6 +91,30 @@ def _describe(step: Step, names: Sequence[str], photos: str) -> str:
                 wishes.append(f"to at most {step.args.max_mb:g} MB")
             which = _these(names, "file") if names else "the result"
             return f"Convert {which} {' and '.join(wishes)}, as a copy"
+        case _:
+            return _describe_action(step, source)
+
+
+def _describe_action(step: Action, source: str) -> str:
+    match step:
+        case OpenApp():
+            return f"Open {step.args.name} on the Mac"
+        case OpenLink():
+            return f"Open {step.args.url} on the Mac"
+        case FindFile():
+            return f"Look on the Mac for the file “{step.args.words}”"
+        case OpenFile():
+            return f"Open {source} on the Mac"
+        case FileToPhone():
+            return f"Put {source} on your phone"
+        case TextToPhone():
+            return f"Put this on your phone: {step.args.text}"
+        case CalendarOnPhone():
+            day = f"{step.args.day:%A}, {step.args.day.day} {step.args.day:%B %Y}"
+            time = f" at {step.args.time:%H:%M}" if step.args.time else ""
+            return f"Add “{step.args.title}” to the calendar on your phone, {day}{time}"
+        case LockMac():
+            return "Lock the Mac. You unlock it yourself"
         case _:
             assert_never(step)
 

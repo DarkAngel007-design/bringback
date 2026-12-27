@@ -10,6 +10,8 @@ public enum LinkError: Error, Equatable {
     /// The other device closed the connection before it answered. It may not know our key.
     case closedEarly
     case responseTooLarge
+    /// The other device understood us, or an older version of it did not, and said no.
+    case refused
 }
 
 public struct LinkResponse: Sendable, Equatable {
@@ -53,6 +55,32 @@ public struct LinkClient: Sendable {
     public func get(_ path: String, host: String, port: Int, expecting: Fingerprint) async throws -> LinkResponse {
         let request = OutgoingRequest(method: .GET, path: path, host: host)
         return try await send(request, port: port, expecting: expecting)
+    }
+
+    /// Tells a phone that it is not paired any more. It checks that this comes from its own Mac.
+    public func unpair(at place: PhoneAddress, expecting: Fingerprint) async throws {
+        let message: [String: Any] = [
+            "v": 1, "type": "pair.end", "id": "msg_" + UUID().uuidString.lowercased(), "body": [String: Any]()
+        ]
+        var request = OutgoingRequest(method: .POST, path: "/v1/unpair", host: place.host, patience: .seconds(5))
+        request.body = .data(try JSONSerialization.data(withJSONObject: message))
+        _ = try await send(request, port: place.port, expecting: expecting)
+    }
+
+    /// Puts text into the phone's clipboard.
+    public func send(_ text: SentText, to place: PhoneAddress, expecting: Fingerprint) async throws {
+        var request = OutgoingRequest(method: .POST, path: "/v1/text", host: place.host, patience: .seconds(8))
+        request.body = .data(try text.message())
+        let answer = try await send(request, port: place.port, expecting: expecting)
+        guard answer.status == 200 else { throw LinkError.refused }
+    }
+
+    /// Hands over the message of a `GuardAlert`. It throws unless the phone has saved it.
+    public func send(alert message: Data, to place: PhoneAddress, expecting: Fingerprint) async throws {
+        var request = OutgoingRequest(method: .POST, path: "/v1/guard", host: place.host, patience: .seconds(20))
+        request.body = .data(message)
+        let answer = try await send(request, port: place.port, expecting: expecting)
+        guard answer.status == 200 else { throw LinkError.refused }
     }
 
     func send(_ request: OutgoingRequest, port: Int, expecting: Fingerprint) async throws -> LinkResponse {

@@ -26,7 +26,7 @@ In:
 
 Out:
 - Automatic clipboard sync from Android (Android only lets the focused app or keyboard read the clipboard)
-- Notification or screen mirroring, accounts, cloud relay, general control of the Mac
+- Notification or screen mirroring, accounts, cloud relay, general control of the Mac. The owner has changed some of these: the locked remote in decision 052, iroh with its relays in 053, showing the phone's screen in 054, the phone as a display in 055, seeing and controlling the Mac in 056, and unlocking it in 060
 
 ## Architecture
 
@@ -56,7 +56,7 @@ The reasons are in `DECISIONS.md`. Do not change any of these without asking.
 
 ## Supported devices
 
-- **Mac:** Apple Silicon only for the first release, macOS 14 or later. No Intel builds
+- **Mac:** Apple Silicon only for the first release, macOS 14.5 or later. No Intel builds
 - **Android:** Android 12 (API 31) or later
 
 Do not use newer system features without a fallback. Test on the oldest supported version as well as the newest.
@@ -66,7 +66,7 @@ Do not use newer system features without a fallback. Test on the oldest supporte
 - The user chooses local or cloud before the first job, and can switch at any time. There is no default
 - Both kinds sit behind one interface, so the rest of the agent never knows which is running
 - Cloud uses the user's own API key, stored in the Keychain
-- Build and test with `qwen3.5:9b` for now. Claude Opus 5.6 joins in the final stages (028). Nothing before that may need a cloud API key
+- Build and test with `qwen3.5:9b`, and compare with Claude through the owner's own Claude Code (063). Nothing before the final stages may need a cloud API key
 - Once both are set up, every agent test runs against both, and results are reported separately
 - Macs with little memory get a smaller local model, or a clear suggestion to use the cloud
 
@@ -78,7 +78,7 @@ Pairing:
 3. Both screens show the same six-digit code. The person confirms on the Mac that they match, and only then are the keys saved.
 4. On every later connection, in either direction, both devices check each other's saved key with mutual TLS. Unknown keys are refused.
 
-One phone per Mac in version 1. If both devices connect at once, keep the phone's connection. If one connects twice, keep its newest.
+A Mac can have several saved phones and uses one at a time, see decision 058. If both devices connect at once, keep the phone's connection. If one connects twice, keep its newest.
 
 After pairing, the devices find each other with Bonjour. A WebSocket carries messages about jobs. HTTPS carries file offers and file bytes, with resume and a SHA-256 check.
 
@@ -88,7 +88,7 @@ Every message after pairing uses one envelope:
 { "v": 1, "type": "job.create", "id": "msg_01", "job_id": "job_01", "body": {} }
 ```
 
-Types in version 1: `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result`, `error`.
+Types in version 1: `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result`, `error`, `phone.ready`, `drag.start`, `drag.move`, `drag.end`, `pair.end`, `text.send`, `remote.hello`, `remote.enroll`, `remote.open`, `remote.command`, `remote.reply`, `anywhere.hello`, `anywhere.reply`, `screen.ask`, `display.ask`, `display.open`, `control.input`, `touch.input`, `phone.turn`, `phone.take`, `desk.ask`, `desk.do`, `desk.state`, `unlock.ask`, `unlock.reply`, `guard.alert`, `sound.open`.
 
 JSON Schemas in `protocol/` are the source of truth. Swift, Kotlin and Python must all validate against the same example messages.
 
@@ -104,6 +104,7 @@ One job: intake, plan, validate, approve, run, check, deliver.
 - A replan after a failed check needs a new approval if its steps differ from the approved ones
 - Pin the exact Pydantic AI version, because it releases often. Set `PYDANTIC_AI_NO_VERSION_CHECK=1` and `PYDANTIC_AI_NO_BANNER=1` so offline mode makes no outside calls
 - First tools: `ocr_image` (the model looks at the photo, with Apple Vision as the second reader), `copy_page` (a page as it looks, with typed words in their places), `write_notes` (a model call with no tools), `make_pdf`, `make_word`, `extract_fields`, `append_csv`, `make_excel`, `convert_file`, `find_files`
+- Tools for the two devices (062): `open_app`, `open_link`, `find_file`, `open_file`, `file_to_phone`, `text_to_phone`, `calendar_on_phone`, `lock_mac`. The Mac app runs all but `calendar_on_phone`, which is only planned so far. `file_to_phone` needs a yes, and the others run right away (065, 066)
 
 ### Safety rules
 

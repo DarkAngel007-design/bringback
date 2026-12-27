@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "type": "guard.alert",
+  "id": "msg_01HZXAGUARD",
+  "body": {
+    "what": "sneezed",
+    "at": 1798390000
+  }
+}

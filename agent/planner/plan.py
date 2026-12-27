@@ -4,25 +4,21 @@ The model fills in these types and nothing else, so it can only ask for tools th
 with settings that fit. `check_plan` then looks at the plan as a whole.
 """
 
-from enum import StrEnum
-from typing import Annotated, ClassVar, Literal, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import Field, StringConstraints, model_validator
 
-
-class Kind(StrEnum):
-    """What a step reads or makes."""
-
-    FILES = "files"
-    TEXT = "text"
-    ROWS = "rows"
-
-
-class Strict(BaseModel):
-    """Refuses unknown fields, and cannot be changed once made."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
+from agent.planner.actions import (
+    CalendarOnPhone,
+    FileToPhone,
+    FindFile,
+    LockMac,
+    OpenApp,
+    OpenFile,
+    OpenLink,
+    TextToPhone,
+)
+from agent.planner.step import BaseStep, Kind, NoArgs, Strict
 
 # A bare name with the right ending, never a path. The tool must still check it before writing.
 PdfName = Annotated[str, StringConstraints(pattern=r"^[^/\\\x00-\x1f\x7f]{1,100}\.pdf$")]
@@ -30,10 +26,6 @@ WordName = Annotated[str, StringConstraints(pattern=r"^[^/\\\x00-\x1f\x7f]{1,100
 CsvName = Annotated[str, StringConstraints(pattern=r"^[^/\\\x00-\x1f\x7f]{1,100}\.csv$")]
 ExcelName = Annotated[str, StringConstraints(pattern=r"^[^/\\\x00-\x1f\x7f]{1,100}\.xlsx$")]
 FieldName = Annotated[str, StringConstraints(pattern=r"^[^\x00-\x1f\x7f]*\S[^\x00-\x1f\x7f]*$")]
-
-
-class NoArgs(Strict):
-    """For tools without settings."""
 
 
 class PdfArgs(Strict):
@@ -71,19 +63,6 @@ class ConvertArgs(Strict):
         if self.to is None and self.max_mb is None:
             raise ValueError("set to, max_mb or both")
         return self
-
-
-class BaseStep(Strict):
-    """What every step has. `reads` and `makes` are ours, and the model never sees them."""
-
-    reads: ClassVar[Kind]
-    makes: ClassVar[Kind]
-
-    id: str = Field(pattern=r"^s[1-9][0-9]?$", description="s1, s2 and so on")
-    tool: str
-    inputs: tuple[str, ...] = Field(
-        min_length=1, description="IDs of files, or of earlier steps whose result this step reads"
-    )
 
 
 class OcrImage(BaseStep):
@@ -182,7 +161,15 @@ Step = Annotated[
     | ExtractFields
     | AppendCsv
     | MakeExcel
-    | ConvertFile,
+    | ConvertFile
+    | OpenApp
+    | OpenLink
+    | FindFile
+    | OpenFile
+    | FileToPhone
+    | TextToPhone
+    | CalendarOnPhone
+    | LockMac,
     Field(discriminator="tool"),
 ]
 
@@ -226,16 +213,18 @@ def check_plan(plan: Plan, file_ids: set[str]) -> list[str]:
             if source in unused:
                 unused.remove(source)
         makes[step.id] = step.makes
-        unused.append(step.id)
+        if step.makes is not Kind.NOTHING:
+            unused.append(step.id)
 
     last = plan.steps[-1]
-    if last.makes is not Kind.FILES:
+    if last.makes not in (Kind.FILES, Kind.NOTHING):
         problems.append(
             f"The last step, {last.id} ({last.tool}), does not make a file. "
             "Keep it, and add a step after it that does."
         )
-    # Only the last step's files are sent back, so any other unused result would be lost.
+    # Only new files from the last step are sent back, so any other unused result would be lost.
+    comes_back = "" if isinstance(last, FindFile) else last.id
     problems += [
-        f"Nothing uses the result of {step_id}." for step_id in unused if step_id != last.id
+        f"Nothing uses the result of {step_id}." for step_id in unused if step_id != comes_back
     ]
     return problems

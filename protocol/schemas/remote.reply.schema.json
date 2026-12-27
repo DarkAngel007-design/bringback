@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/remote.reply.schema.json",
+  "title": "How the remote is doing",
+  "description": "Mac to phone. off: this phone may not control the Mac yet. ready: it may, after it signs the nonce. refused: the person said no. open: commands are taken for so many more seconds. Without a volume, the Mac's speakers have none to set. guard says whether the Mac watches itself, and not_allowed means that its camera has to be allowed there first. It is there only for the remote. locked is there only for control, while the Mac shows its lock screen.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "remote.reply"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "off",
+            "ready",
+            "refused",
+            "open"
+          ]
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "token": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "volume": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "awake": {
+          "type": "boolean"
+        },
+        "guard": {
+          "enum": [
+            "on",
+            "off",
+            "not_allowed"
+          ]
+        },
+        "locked": {
+          "const": true
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "ready"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "nonce"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "open"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "seconds",
+              "awake"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

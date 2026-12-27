@@ -4,19 +4,31 @@
     uv run python -m agent run a-folder-of-photos "make notes"
 
 It shows a plan first, and does nothing until you say yes. Your files are never changed.
+
+Or ask for something on the Mac and the phone. For now it only shows the plan, and does nothing.
+
+    uv run python -m agent ask "put the fee receipt on my phone and lock the Mac"
+    uv run python -m agent ask --claude "..."    with Claude instead of Qwen
+    uv run python -m agent ask --both "..."      with both, to compare
+
+With Claude, your words go to Anthropic. With Qwen, they stay on this Mac.
 """
 
 import asyncio
+import datetime as dt
 import shutil
 import sys
 import tempfile
-from collections.abc import Callable, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from pydantic_ai.models import Model
 
+from agent.claude_code import ClaudeCode
 from agent.files import JobFile, collect, free_name
 from agent.model import local_model
+from agent.planner.ask import NotForMe, Question, plan_request
 from agent.planner.describe import describe, unused
 from agent.planner.plan import CannotDo
 from agent.planner.planner import make_plan
@@ -63,14 +75,48 @@ async def do(
     return results
 
 
-def main() -> None:
-    match sys.argv[1:]:
+async def show(words: str, models: Mapping[str, Model], now: dt.datetime) -> None:
+    """Show what each model would do. Nothing runs."""
+    for name, model in models.items():
+        start = time.monotonic()
+        print(f"{name} is planning...", flush=True)
+        try:
+            answer = await plan_request(words, model, now)
+        except ToolError as error:
+            print(f"  {error}\n")
+            continue
+        match answer:
+            case Question():
+                print(f"  It asks: {answer.question}")
+            case CannotDo():
+                print(f"  It can't do that: {answer.cannot_do}")
+            case NotForMe():
+                print("  That was not meant for the agent.")
+            case _:
+                for number, sentence in enumerate(describe(answer, []), start=1):
+                    print(f"  {number}. {sentence}")
+        print(f"  ({time.monotonic() - start:.1f} seconds)\n")
+
+
+async def start(arguments: Sequence[str]) -> None:
+    qwen, claude = "Qwen, on this Mac,", "Claude, at Anthropic,"
+    match arguments:
         case ["run", *names, instruction] if names:
-            pass
+            await do(instruction, collect(names), Path.cwd(), local_model())
+        case ["ask", words] if not words.startswith("--"):
+            await show(words, {qwen: local_model()}, dt.datetime.now())
+        case ["ask", "--claude", words]:
+            await show(words, {claude: ClaudeCode()}, dt.datetime.now())
+        case ["ask", "--both", words]:
+            both = {qwen: local_model(), claude: ClaudeCode()}
+            await show(words, both, dt.datetime.now())
         case _:
             raise SystemExit(__doc__)
+
+
+def main() -> None:
     try:
-        asyncio.run(do(instruction, collect(names), Path.cwd(), local_model()))
+        asyncio.run(start(sys.argv[1:]))
     except FileNotFoundError as error:
         raise SystemExit(f"There is no file called {error.args[0]}.") from None
     except ToolError as error:

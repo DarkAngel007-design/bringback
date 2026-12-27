@@ -171,7 +171,9 @@ fun WavePicture(files: List<Sending>, side: Dp, modifier: Modifier = Modifier) {
     val isOver = files.all { it.isOver }
     val progress = animateFloatAsState(files.progress(), label = "progress")
     Box(modifier.size(side)) {
-        Box(Modifier.fillMaxSize().padding(side * 0.095f).clip(Waves)) { FilePicture(now, Modifier.fillMaxSize()) }
+        Box(Modifier.fillMaxSize().padding(side * 0.095f).clip(Waves)) {
+            FilePicture(now.name, now.uri, Modifier.fillMaxSize())
+        }
         if (!isOver && files.progress() == 0f) {
             // Nothing to measure yet.
             Searching(Modifier.fillMaxSize())

@@ -74,11 +74,11 @@ public actor PairingSession {
         return PairingOffer(hosts: Array(hosts.prefix(8)), port: port, key: identity.fingerprint, secret: secret.hex)
     }
 
-    /// The person says the digits match. Only now is the phone trusted, in place of any earlier one.
+    /// The person says the digits match. Only now is the phone trusted, and used from now on.
     public func confirm() throws {
         guard case .comparing(let phone) = state else { throw PairingError.nothingToConfirm }
         do {
-            try phones.replace(with: phone)
+            try phones.add(phone)
         } catch {
             end(.notSaved, telling: .notSaved)
             throw error

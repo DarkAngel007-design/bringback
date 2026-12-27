@@ -1,5 +1,7 @@
+import Anywhere
 import AppModel
 import Core
+import SecondScreen
 import os
 import SwiftUI
 
@@ -8,10 +10,20 @@ struct BringbackApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
+        // The first one opens with the app. Closing it leaves the notch and the menu bar.
+        Window(AppInfo.name, id: "main") {
+            LibraryWindow(models: delegate.windowModels)
+        }
+        .defaultSize(width: 1100, height: 680)
+        .windowResizability(.contentMinSize)
+        .commands { LibraryCommands(models: delegate.windowModels) }
         MenuBarExtra {
             PanelView(
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
-                network: delegate.network
+                presence: delegate.presence, network: delegate.network, clip: delegate.clip,
+                remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen,
+                display: delegate.display, control: delegate.control, savedPhones: delegate.savedPhones,
+                guarding: delegate.guarding, voice: delegate.voice, sound: delegate.sound
             )
         } label: {
             Image("MenuBar")
@@ -26,9 +38,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let pairing: PairingModel
     let sending: SendModel
     let receiving: ReceiveModel
+    let presence: PresenceModel
     let network = NetworkAccess()
     let jobs: JobModel
+    let clip: ClipModel
+    let library: LibraryModel
+    let remote: RemoteModel
+    let anywhere: AnywhereModel
+    let screen: ScreenModel
+    let display: DisplayModel
+    let control: ControlModel
+    let savedPhones: SavedPhones
+    let guarding: GuardModel
+    let voice: VoiceModel
+    let sound = SoundModel(sound: RealMacSound())
+    private let turns: PhoneTurns
+    private let macDesk = MacDesk()
+    private let unlocking = UnlockModel(screen: RealMacLock())
+    private let screenWindow: ScreenWindow
     private var notch: NotchController?
+    private var slide: SlideWindow?
+    private var shortcut: SendShortcut?
+    private var lockWatch: LockWatch?
 
     private nonisolated static let logger = Logger(subsystem: AppInfo.name, category: "agent")
 
@@ -41,31 +72,157 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     override init() {
-        let pairing = PairingModel(store: KeychainStore())
+        let secrets = SecretVault()
+        let pairing = PairingModel(store: secrets)
         self.pairing = pairing
-        sending = SendModel(pair: { pairing.pair }, network: network)
-        receiving = ReceiveModel(network: network)
-        jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
+        let live = LivePhone()
+        sending = SendModel(pair: { pairing.pair }, network: network, finder: LiveFinder(live: live))
+        receiving = ReceiveModel(network: network, live: live)
+        presence = PresenceModel(live: live, pair: { pairing.pair }, phoneLeft: { pairing.phoneInUseLeft() })
+        let clip = ClipModel(
+            clipboard: MacClipboard(), live: live, pair: { pairing.pair }, open: { NSWorkspace.shared.open($0) }
+        )
+        self.clip = clip
+        receiving.onText = { clip.take($0) }
+        let library = LibraryModel(file: LibraryModel.file)
+        self.library = library
+        sending.onSent = { library.add($0, .sent) }
+        receiving.onSaved = { library.add($0, .received) }
+        clip.onText = { library.add($0, $1) }
+        let remote = RemoteModel(store: secrets, controls: RealMacControls(), phone: { pairing.phone })
+        self.remote = remote
+        receiving.remote = remote.gate
+        let screen = ScreenModel(live: live)
+        self.screen = screen
+        receiving.screen = screen
+        screenWindow = ScreenWindow(screen: screen) { pairing.phone?.name }
+        let display = DisplayModel(live: live, hooks: DisplayModel.Hooks(
+            mayRecord: { CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() },
+            make: { try await PhoneScreen.open($0, name: pairing.phone?.name ?? "Phone") }
+        ))
+        self.display = display
+        receiving.display = display
+        control = Self.makeControl(live: live, pairing: pairing, secrets: secrets, unlocking: unlocking)
+        Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking)
+        guarding = Self.makeGuard(live: live, pairing: pairing, remote: remote, control: control)
+        let agent = AgentService(program: Self.agent, log: { Self.logger.info("\($0)") })
+        voice = Self.makeVoice(agent: agent, clip: clip, sending: sending)
+        let jobs = JobModel(agent: agent)
+        self.jobs = jobs
+        let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
+        receiving.jobs = desk
+        jobs.onNews = { news in Task { await desk.show(news) } }
+        let turns = PhoneTurns(current: pairing.inUse)
+        self.turns = turns
+        receiving.turns = turns
+        let anywhere = AnywhereModel(tunnel: IrohTunnel(), live: live, turns: turns, store: secrets) { pairing.saved }
+        self.anywhere = anywhere
+        savedPhones = SavedPhones(turns: turns, pairing: pairing) { anywhere.heard($0, from: $1) }
+        receiving.onPort = { anywhere.serverChanged(to: $0) }
+        pairing.onPaired = { anywhere.paired(isAllowed: $0) }
+        let events = live.events()
+        Task { for await event in events { if case .here = event { await desk.phoneIsHere() } } }
+    }
+
+    /// What the phone may ask for once its person has opened the control of this Mac.
+    private static func open(
+        _ receiving: ReceiveModel, to control: ControlModel, desk: MacDesk, unlocking: UnlockModel
+    ) {
+        receiving.control = control.remote.gate
+        receiving.giveScreen = { await control.screen($0) }
+        receiving.unlock = { await unlocking.unlock($0) }
+        receiving.desk = { try await desk.answer($0) }
+    }
+
+    private static func makeVoice(agent: AgentService, clip: ClipModel, sending: SendModel) -> VoiceModel {
+        let hands = MacHands(textToPhone: { await clip.send($0) }, fileToPhone: { sending.add([$0]) })
+        return VoiceModel(ears: MacEars(), hands: hands, agent: agent)
+    }
+
+    private static func makeGuard(
+        live: LivePhone, pairing: PairingModel, remote: RemoteModel, control: ControlModel
+    ) -> GuardModel {
+        let senses = RealMacSenses { control.remote.isOpen }
+        let model = GuardModel(senses: senses, live: live) { pairing.pair }
+        remote.watch = { model.fromPhone($0) }
+        return model
+    }
+
+    private static func makeControl(
+        live: LivePhone, pairing: PairingModel, secrets: SecretVault, unlocking: UnlockModel
+    ) -> ControlModel {
+        let pointer = MacPointer()
+        let remote = RemoteModel(
+            store: secrets, purpose: .control, controls: RealMacControls(), phone: { pairing.phone }
+        )
+        remote.onClosed = { unlocking.phoneLeft() }
+        remote.onKeepUnlocked = { unlocking.keepUnlocked() }
+        // Both questions of macOS come while the person is here, and not once they are away.
+        remote.onAllowed = {
+            _ = pointer.isAllowed(asks: true)
+            if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+        }
+        return ControlModel(
+            remote: remote, live: live, input: pointer, screen: DisplayModel.Hooks(
+                mayRecord: { CGPreflightScreenCaptureAccess() }, make: { try await PhoneScreen.main($0) }
+            )
+        ) { pairing.phone }
+    }
+
+    var windowModels: WindowModels {
+        WindowModels(library: library, pairing: pairing, presence: presence, sending: sending, clip: clip, jobs: jobs)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if let file = UserDefaults.standard.string(forKey: "checkDesk") {
+            Task {
+                await macDesk.check(writingTo: URL(filePath: file))
+                exit(0)
+            }
+            return
+        }
+        if let folder = UserDefaults.standard.string(forKey: "checkLock") {
+            Task {
+                await LockCheck(folder: URL(filePath: folder)).run(lock: RealMacControls().lock)
+                exit(0)
+            }
+            return
+        }
+        #endif
+        putMacSoundBack()
         let models = NotchModels(
-            pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs
+            pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs, clip: clip,
+            remote: remote, control: control.remote, voice: voice
         )
-        notch = NotchController(models: models)
+        let slide = SlideWindow(presence: presence)
+        self.slide = slide
+        notch = NotchController(models: models) { await slide.swallow($0, on: $1) }
+        shortcut = SendShortcut { [clip] in Task { await clip.send() } }
+        lockWatch = LockWatch { [voice] in voice.lockChanged(isLocked: $0) }
+        receiving.sound = sound
+        sound.onMicrophone = { [voice] in voice.microphoneChanged() }
         followPhone()
         // The notch must know at once whether a phone is paired, before the panel is ever opened.
         Task { await pairing.load() }
     }
 
-    /// Tells sending and receiving whenever a phone was paired, replaced or removed.
+    /// Tells everyone whenever a phone was paired or removed, or when another one is in use.
     private func followPhone() {
         withObservationTracking {
-            _ = pairing.pair?.phone
+            _ = pairing.saved
         } onChange: {
             // This runs just before the change, so look again right after it.
             Task { @MainActor [self] in
+                let saved = Set(pairing.saved.map(\.fingerprint))
+                presence.phoneChanged(saved: saved)
                 sending.phoneChanged()
+                remote.phoneChanged(saved: saved)
+                control.remote.phoneChanged(saved: saved)
+                guarding.phoneChanged(isPaired: !pairing.saved.isEmpty)
+                anywhere.phonesChanged()
+                // Before everyone is cut off, so that the next one knows why and comes right back.
+                turns.changed()
                 receiving.phoneChanged(pairing.pair, trust: pairing.trust)
                 followPhone()
             }

@@ -39,7 +39,7 @@ private struct ReadOnlyStore: SecretStore {
     @Test func pairedPhoneSurvivesARestart() throws {
         let store = MemoryStore()
         let phone = PairedPhone(fingerprint: try DeviceIdentity.generate().fingerprint, name: "Pixel 8")
-        try PairedPhones(store: store).replace(with: phone)
+        try PairedPhones(store: store).add(phone)
         let reloaded = try PairedPhones(store: store)
         #expect(reloaded.current == phone)
         try reloaded.removeAll()
@@ -47,10 +47,33 @@ private struct ReadOnlyStore: SecretStore {
         #expect(try PairedPhones(store: store).current == nil)
     }
 
+    @Test func severalPhonesTakeTurns() throws {
+        let store = MemoryStore()
+        let phones = try PairedPhones(store: store)
+        let (one, two, three) = (phone(1), phone(2), phone(3))
+        for phone in [one, two, three] { try phones.add(phone) }
+        #expect(phones.all == [three, two, one])
+        #expect(try phones.use(one.fingerprint) && phones.all == [one, three, two])
+        #expect(try PairedPhones(store: store).all == [one, three, two])
+        #expect(try !phones.use(phone(4).fingerprint) && phones.current == one)
+        // Pairing again changes the name, and does not make a second one.
+        let renamed = PairedPhone(fingerprint: two.fingerprint, name: "Renamed", pairedAt: two.pairedAt)
+        try phones.add(renamed)
+        #expect(phones.all == [renamed, one, three])
+        try phones.remove(two.fingerprint)
+        #expect(phones.all == [one, three] && !phones.contains(two.fingerprint))
+    }
+
+    private func phone(_ key: UInt8) -> PairedPhone {
+        PairedPhone(
+            fingerprint: Fingerprint(publicKey: [key]), name: "Phone \(key)", pairedAt: Date(timeIntervalSince1970: 0)
+        )
+    }
+
     @Test func phoneThatCouldNotBeSavedIsNotTrusted() throws {
         let phones = try PairedPhones(store: ReadOnlyStore())
         let phone = PairedPhone(fingerprint: try DeviceIdentity.generate().fingerprint, name: "Pixel 8")
-        #expect(throws: KeychainError.self) { try phones.replace(with: phone) }
+        #expect(throws: KeychainError.self) { try phones.add(phone) }
         #expect(!phones.contains(phone.fingerprint))
     }
 

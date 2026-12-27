@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "type": "guard.alert",
+  "id": "msg_01HZXAGUARD",
+  "body": {
+    "what": "wrong_password",
+    "at": 1798390000,
+    "photo": "/9j/2Q=="
+  }
+}

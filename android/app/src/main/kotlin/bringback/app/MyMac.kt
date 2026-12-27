@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +41,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -48,6 +52,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.coroutineScope
@@ -156,6 +161,8 @@ fun JustPaired(done: () -> Unit) {
 /** About the paired Mac. To unpair, the person pulls the two apart until the cord snaps. */
 @Composable
 fun MyMac(close: () -> Unit, unpair: () -> Unit) {
+    val app = LocalContext.current.bringback
+    val isWaiting by app.isWaiting.collectAsStateWithLifecycle()
     var isSnapped by remember { mutableStateOf(false) }
     var isSure by remember { mutableStateOf(false) }
     val pull = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
@@ -184,7 +191,12 @@ fun MyMac(close: () -> Unit, unpair: () -> Unit) {
     }
     Stage(
         above = {
-            Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Keeps its place, so nothing jumps while the two fly off.
+                IconButton(close, Modifier.offset(x = (-12).dp), enabled = !isSnapped) {
+                    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSnapped) 0f else 1f)
+                    Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = color)
+                }
                 Text(
                     stringResource(if (isSnapped) R.string.snapped_title else R.string.my_mac_title),
                     Modifier.popIn().semantics {
@@ -194,8 +206,15 @@ fun MyMac(close: () -> Unit, unpair: () -> Unit) {
                     style = MaterialTheme.typography.headlineLarge
                 )
                 if (!isSnapped) {
+                    // Trouble comes first. Where files land can wait.
+                    val state = app.connection?.state?.collectAsStateWithLifecycle()?.value
+                    val text = when {
+                        state is StayConnected.State.Trouble -> state.help()
+                        isWaiting -> R.string.waiting_text
+                        else -> R.string.my_mac_text
+                    }
                     Text(
-                        stringResource(R.string.my_mac_text, stringResource(R.string.app_name)),
+                        stringResource(text, stringResource(R.string.app_name)),
                         Modifier.popIn(1),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -207,15 +226,18 @@ fun MyMac(close: () -> Unit, unpair: () -> Unit) {
             // Fades, and keeps its place, so nothing jumps while the two fly off.
             val shown by animateFloatAsState(if (isSnapped) 0f else 1f, label = "words")
             Column(Modifier.popIn(3).graphicsLayer { alpha = shown }, Arrangement.spacedBy(12.dp)) {
+                if (isWaiting) {
+                    BigButton(stringResource(R.string.use_this_phone)) { scope.launch { app.takeTurn() } }
+                    Spacer(Modifier.height(8.dp))
+                }
                 Text(stringResource(R.string.pull_title), style = MaterialTheme.typography.titleLarge)
                 Text(
                     stringResource(R.string.pull_text),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                BigButton(stringResource(R.string.stay)) { if (!isSnapped) close() }
                 // For everyone who cannot or does not want to drag.
-                QuietButton(stringResource(if (isSure) R.string.unpair_sure else R.string.unpair)) {
+                val leave = {
                     if (!isSure) {
                         isSure = true
                     } else if (!isSnapped) {
@@ -226,6 +248,9 @@ fun MyMac(close: () -> Unit, unpair: () -> Unit) {
                         }
                     }
                 }
+                val name = stringResource(if (isSure) R.string.unpair_sure else R.string.unpair)
+                // While it waits, there is something better to do here.
+                if (isWaiting) QuietButton(name, leave) else BigButton(name, leave)
             }
         }
     ) {

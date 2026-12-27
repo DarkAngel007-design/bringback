@@ -2,17 +2,6 @@ import Core
 import Foundation
 import Network
 
-/// Where a phone can be reached right now.
-public struct PhoneAddress: Equatable, Sendable {
-    public let host: String
-    public let port: Int
-
-    public init(host: String, port: Int) {
-        self.host = host
-        self.port = port
-    }
-}
-
 public enum PhoneSighting: Equatable, Sendable {
     case found(PhoneAddress)
     case lost

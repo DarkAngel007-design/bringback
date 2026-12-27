@@ -17,6 +17,67 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `plan.decision` | Phone to Mac | Approve or reject that exact plan |
 | `job.result` | Mac to phone | The job is done, and these are its files |
 | `error` | Either way | This went wrong, and here is what to do next |
+| `phone.ready` | Phone to Mac | I can take files now, at this port |
+| `phone.turn` | Mac to phone | I use you now, or you wait because I use another one of my saved phones |
+| `phone.take` | Phone to Mac | Use me from now on |
+| `drag.start` | Phone to Mac | A finger picked this up. Here is its name and a small picture |
+| `drag.move` | Phone to Mac | It is here now, and this far on its way to you |
+| `drag.end` | Phone to Mac | The finger let go, and it was dropped or not |
+| `text.send` | Either way | Put this text into your clipboard. If it is a link, open it too. Sent with `POST /v1/text` |
+| `remote.hello` | Phone to Mac | May this phone control you? This and the next three are sent with `POST /v1/remote` |
+| `remote.enroll` | Phone to Mac | Here is the key that opens the remote. Ask your person |
+| `remote.open` | Phone to Mac | My person has unlocked it, and here is the proof |
+| `remote.command` | Phone to Mac | Lock the screen, stay awake, watch, or set the volume |
+| `remote.reply` | Mac to phone | The remote is off, ready, refused or open |
+| `anywhere.hello` | Phone to Mac | This is how you find me from anywhere |
+| `anywhere.reply` | Mac to phone | You may come from anywhere, and find me like this. Or not |
+| `screen.ask` | Mac to phone | My person wants to see your screen, or does not any more. Ask yours |
+| `display.ask` | Mac to phone | My person wants to use you as a display, or does not any more |
+| `display.open` | Phone to Mac | This is how large my screen is. Sent with `POST /v1/display`, and the answer is the picture |
+| `sound.open` | Phone to Mac | Let me play your sound. Sent with `POST /v1/sound`, and the answer is the sound |
+| `control.input` | Phone to Mac | Move the pointer, click, scroll or type this |
+| `touch.input` | Mac to phone | Put a finger here, move it, lift it, or type this, while I show your screen |
+| `desk.ask` | Phone to Mac | Which apps are open, or what is in the menus? This and the next one are sent with `POST /v1/desk` |
+| `desk.do` | Phone to Mac | Bring this app to the front, or choose this in its menu |
+| `desk.state` | Mac to phone | The open apps, or the menus of the one in front |
+| `unlock.ask` | Phone to Mac | Type this password at your lock screen. Sent with `POST /v1/unlock` |
+| `unlock.reply` | Mac to phone | It is unlocked, or why it is not |
+| `guard.alert` | Mac to phone | Somebody is at the locked Mac, with a photo. Sent with `POST /v1/guard` |
+| `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. Said on the open line, and with `POST /v1/unpair` in either direction if there is none |
+
+## The phone's screen
+
+After a yes on the phone, it sends its screen as the body of one `POST /v1/screen`, which goes on for as long as the person shares. The Mac takes it only after it has asked with `screen.ask`, and answers 409 otherwise. The body is not JSON. It is a row of parts, each with one byte for the kind, four bytes for the length of what follows (big-endian, at most 4 MiB), and then the content:
+
+| Kind | Content |
+| --- | --- |
+| 0 | Nothing. The screen has not changed, and the phone is still here. At least one part comes every second |
+| 1 | The H.264 settings (SPS and PPS). They come first, and again after the phone was turned |
+| 2 | A picture that needs no other one |
+| 3 | A picture that builds on the one before |
+
+Everything H.264 is in the form of Annex B, as Android's encoder makes it.
+
+## The phone as a display
+
+The same parts go the other way when the phone is a display for the Mac. After `display.ask`, the phone sends `display.open` with `POST /v1/display`, and the Mac's answer is the row of parts. The Mac answers 409 if its person has not asked for it. Whoever ends it hangs up.
+
+## Seeing and controlling the Mac
+
+This has a lock of its own. The phone uses `remote.hello`, `remote.enroll`, `remote.open` and `remote.command` with `POST /v1/control` in place of `/v1/remote`, and signs `bringback control 1` in place of `bringback remote 1`, with another key that only a finger can use, and not the PIN. The only commands there are `status`, `close` and `keep_unlocked`.
+
+With the token from that, `control.input` goes over the open line. `POST /v1/display` with the header `Control-Token` answers with the picture of the Mac's main display, without anybody having to ask for it at the Mac.
+
+## Sound
+
+While the control is open, the phone can be the Mac's speaker, its microphone, or both. Each is a request of its own with the header `Control-Token`, made of the same parts as the phone's screen, with one more kind:
+
+| Kind | Content |
+| --- | --- |
+| 4 | Samples. Each has two bytes with a sign, the lower byte first |
+
+- `POST /v1/sound` with `sound.open` answers with everything the Mac plays, except by the app itself. High quality has two channels, one after the other in each sample, and 48,000 samples a second. Low quality has one channel and 24,000. While the Mac plays nothing, a part of kind 0 comes every second. The Mac's own speaker is silent until the phone hangs up
+- `POST /v1/microphone` carries the phone's voice as its body, with one channel and 24,000 samples a second. The Mac answers 409 if its microphone driver is not installed. Every app on the Mac hears the phone until the body ends or the control is closed
 
 ## Pairing
 
@@ -38,7 +99,9 @@ Both devices work out the six digits themselves and never send them:
 
 ## Transport
 
-Messages about jobs travel over a WebSocket. Files travel over HTTPS, from the sender to the other device's server:
+The phone opens one WebSocket to the Mac, at `/v1/live`, and keeps it open. Its first message is `phone.ready`. If a second one comes, the Mac keeps the newest. The phone sends a ping every 20 seconds, and the Mac hangs up after 60 seconds of silence.
+
+Messages about sliding, `job.status` and `anywhere.*` travel over that WebSocket. `job.status` says nothing about what a job is. What a plan says goes only to a phone whose person has unlocked the remote: `GET /v1/job` answers with the current `job.status` and `plan.review`, and `POST /v1/job` takes the `plan.decision`, both with the token of the open remote in the header `Remote-Token`. Files travel over HTTPS, from the sender to the other device's server:
 
 1. `POST /v1/files` with a `file.offer`. The answer is a `file.reply`
 2. If its state is `send`, `PUT /v1/files/<file_id>` with the bytes from `offset` on, and that offset in the header `Upload-Offset`. The answer is a `file.reply` again

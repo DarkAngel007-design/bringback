@@ -25,6 +25,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -32,15 +35,18 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import bringback.link.SentText
+import bringback.link.TextSender
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 /** A sheet over the app that shares, so the person stays where they are. */
 class ShareActivity : ComponentActivity() {
-    private enum class Content { SENDING, NOT_PAIRED, NOTHING }
+    private enum class Content { SENDING, TEXT, NOT_PAIRED, NOTHING }
 
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         // Sending works without it. The person then only misses the progress outside this sheet.
@@ -51,9 +57,12 @@ class ShareActivity : ComponentActivity() {
         enableEdgeToEdge()
         val uris = SharedFiles.uris(intent)
         val text = SharedFiles.text(intent)
+        // A link opens on the Mac. Other text goes to its clipboard, unless it is too long for that.
+        val short = if (uris.isEmpty()) text?.let { SentText.linkIn(it) ?: SentText.of(it) } else null
         val content = when {
             !isPaired() -> Content.NOT_PAIRED
             uris.isEmpty() && text == null -> Content.NOTHING
+            short != null -> Content.TEXT
             else -> Content.SENDING
         }
         // Not again after the phone was turned.
@@ -63,7 +72,7 @@ class ShareActivity : ComponentActivity() {
                 notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        setContent { BringbackTheme { Sheet(content) } }
+        setContent { BringbackTheme { Sheet(content, short) } }
     }
 
     private fun isPaired(): Boolean = try {
@@ -74,7 +83,7 @@ class ShareActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun Sheet(content: Content) {
+    private fun Sheet(content: Content, text: SentText?) {
         ModalBottomSheet(
             ::finish,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -82,14 +91,14 @@ class ShareActivity : ComponentActivity() {
         ) {
             Box {
                 Glow(Modifier.matchParentSize(), down = 0.26f)
-                Page(content)
+                Page(content, text)
             }
         }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun Page(content: Content) {
+    private fun Page(content: Content, text: SentText?) {
         // With large letters or on its side, the sheet can be taller than the phone.
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -101,6 +110,7 @@ class ShareActivity : ComponentActivity() {
                 val app = stringResource(R.string.app_name)
                 when (content) {
                     Content.SENDING -> Progress()
+                    Content.TEXT -> if (text != null) TextProgress(text)
                     Content.NOT_PAIRED -> {
                         Title(stringResource(R.string.not_paired_title))
                         Text(stringResource(R.string.not_paired_text, app))
@@ -137,9 +147,26 @@ class ShareActivity : ComponentActivity() {
         }
     }
 
+    /** Usually over in a moment. */
+    @Composable
+    private fun TextProgress(text: SentText) {
+        var end by rememberSaveable { mutableStateOf<TextSender.End?>(null) }
+        val feel = LocalHapticFeedback.current
+        LaunchedEffect(text) {
+            if (end == null) end = bringback.sendText(text)
+            if (end != TextSender.End.THERE) return@LaunchedEffect
+            feel.performHapticFeedback(HapticFeedbackType.Confirm)
+            delay(1200.milliseconds)
+            finish()
+        }
+        Title(stringResource(end?.words(text) ?: R.string.sending_title))
+        Text(text.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (end != null && end != TextSender.End.THERE) BigButton(stringResource(R.string.done), ::finish)
+    }
+
     /** The person has seen these files here, so the app does not show them in large again. */
     override fun finish() {
-        bringback.seen = bringback.queue.files.value.looks()
+        bringback.saw(bringback.queue.files.value)
         super.finish()
     }
 

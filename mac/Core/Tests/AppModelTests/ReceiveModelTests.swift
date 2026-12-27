@@ -99,7 +99,8 @@ private final class TestAnnouncer: MacAnnouncer, @unchecked Sendable {
         let model = model(linger: .milliseconds(150))
         model.phoneChanged((mac, paired), trust: trust())
         try await send("a.txt")
-        try await wait { model.headline != nil }
+        // While it still arrives, there is nothing to point at yet.
+        try await wait { model.recent.count == 1 }
         model.hold(true)
         try await Task.sleep(for: .milliseconds(400))
         #expect(model.headline == .received(model.recent))

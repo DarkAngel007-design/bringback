@@ -7,6 +7,8 @@ import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.X509ExtendedKeyManager
 import javax.net.ssl.X509TrustManager
 import okhttp3.ConnectionSpec
@@ -49,6 +51,20 @@ internal object LinkTls {
             .followSslRedirects(false)
             .build()
     }
+
+    /** For when the Mac connects to this phone. Also a fresh context for every connection. */
+    fun server(identity: PhoneIdentity, expecting: Fingerprint): SSLSocketFactory {
+        val context = SSLContext.getInstance("TLSv1.3")
+        context.init(arrayOf(OwnKey(identity)), arrayOf(OnlyThisKey(expecting)), null)
+        return context.socketFactory
+    }
+
+    /** Makes this side the server, and refuses everyone who does not show a certificate. */
+    fun demandMac(socket: SSLSocket) {
+        socket.useClientMode = false
+        socket.needClientAuth = true
+        socket.enabledProtocols = arrayOf("TLSv1.3")
+    }
 }
 
 /** The Mac on the other side does not have the key that we expect. */
@@ -56,12 +72,13 @@ internal class WrongDeviceException : CertificateException("The other device has
 
 /** TLS itself proves that the other side holds the private key. This proves that it is the key we know. */
 private class OnlyThisKey(private val expecting: Fingerprint) : X509TrustManager {
-    override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+    override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = check(chain)
+
+    override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = check(chain)
+
+    private fun check(chain: Array<out X509Certificate>?) {
         if (chain?.firstOrNull()?.let { Fingerprint.of(it) } != expecting) throw WrongDeviceException()
     }
-
-    override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?): Unit =
-        throw CertificateException("This side only connects")
 
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 }
@@ -80,9 +97,13 @@ private class OwnKey(private val identity: PhoneIdentity) : X509ExtendedKeyManag
 
     override fun getClientAliases(type: String?, issuers: Array<out Principal>?) = arrayOf(name)
 
-    override fun chooseServerAlias(type: String?, issuers: Array<out Principal>?, socket: Socket?): String? = null
+    override fun chooseServerAlias(type: String?, issuers: Array<out Principal>?, socket: Socket?) =
+        name.takeIf { type == null || type.startsWith("EC") }
 
-    override fun getServerAliases(type: String?, issuers: Array<out Principal>?): Array<String>? = null
+    override fun chooseEngineServerAlias(type: String?, issuers: Array<out Principal>?, engine: SSLEngine?) =
+        name.takeIf { type == null || type.startsWith("EC") }
+
+    override fun getServerAliases(type: String?, issuers: Array<out Principal>?) = arrayOf(name)
 
     override fun getCertificateChain(alias: String?) = arrayOf(identity.certificate)
 

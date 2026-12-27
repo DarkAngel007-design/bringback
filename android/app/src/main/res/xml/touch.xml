@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No events and no window content: this service moves a finger and types, and reads nothing. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagInputMethodEditor"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/touch_description"
+    android:isAccessibilityTool="false"
+    android:settingsActivity="bringback.app.MainActivity"
+    android:summary="@string/touch_summary"
+    tools:targetApi="tiramisu" />

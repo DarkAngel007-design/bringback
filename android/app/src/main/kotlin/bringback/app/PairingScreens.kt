@@ -20,7 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,12 +38,18 @@ import androidx.compose.ui.unit.dp
 import bringback.app.PairingModel.Problem
 import bringback.app.PairingModel.Screen
 
+/** What went to the Mac, and what came from it. */
+class Transfers(val sent: List<Sending>, val arrived: List<Arrived>)
+
 /** Everything a person can do on these screens. */
 class PairingActions(
     val scan: () -> Unit,
     val scanned: (String) -> Unit,
     val back: () -> Unit,
     val unpair: () -> Unit,
+    /** The person has seen that the two are paired. */
+    val joined: () -> Unit,
+    val open: (Arrived) -> Unit,
     val openSettings: () -> Unit,
     val pickFiles: () -> Unit,
     val pickPhotos: () -> Unit,
@@ -51,9 +57,9 @@ class PairingActions(
 )
 
 @Composable
-fun PairingScreen(screen: Screen, files: List<Sending>, isCameraAllowed: Boolean, actions: PairingActions) {
+fun PairingScreen(screen: Screen, transfers: Transfers, isCameraAllowed: Boolean, actions: PairingActions) {
     // The moment after the digits were compared is a small celebration, and only then.
-    var hasCompared by remember { mutableStateOf(false) }
+    var hasCompared by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(screen) {
         if (screen is Screen.Compare) {
             hasCompared = true
@@ -65,11 +71,19 @@ fun PairingScreen(screen: Screen, files: List<Sending>, isCameraAllowed: Boolean
         Swap(screen, "pairing") { shown ->
             when (shown) {
                 Screen.Loading -> Unit
-                Screen.Welcome -> Welcome(actions)
+                Screen.Welcome -> Welcome(R.string.welcome_title, actions)
+                Screen.Left -> Welcome(R.string.left_title, actions)
                 is Screen.Scan -> if (isCameraAllowed) Scanner(shown.sawOtherCode, actions) else CameraOff(actions)
                 Screen.Connecting -> Connecting(actions)
                 is Screen.Compare -> Compare(shown.code, actions)
-                Screen.Paired -> if (hasCompared) JustPaired { hasCompared = false } else Home(files, actions)
+                Screen.Paired -> if (hasCompared) {
+                    JustPaired {
+                        hasCompared = false
+                        actions.joined()
+                    }
+                } else {
+                    Home(transfers, actions)
+                }
                 is Screen.Failed -> Failed(shown.problem, actions)
             }
         }
@@ -108,14 +122,14 @@ private fun Page(
 private fun Body(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)
 
 @Composable
-private fun Welcome(actions: PairingActions) {
+private fun Welcome(title: Int, actions: PairingActions) {
     val steps = listOf(
         stringResource(R.string.welcome_step_1, stringResource(R.string.app_name)),
         stringResource(R.string.welcome_step_2),
         stringResource(R.string.welcome_step_3)
     )
     Page(
-        stringResource(R.string.welcome_title),
+        stringResource(title),
         text = {
             Panel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {

@@ -20,7 +20,7 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-testpaths = ["agent", "protocol/tests", "scripts/tests"]
+testpaths = ["agent", "evals", "protocol/tests", "scripts/tests"]
 pythonpath = ["."]
 markers = ["mac: needs a Mac, because it runs the Swift code"]
 addopts = "--strict-markers --strict-config"
@@ -33,4 +33,5 @@ line-length = 100
 select = ["E", "F", "W", "I", "UP", "B", "ANN", "S", "PT", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
+"scripts/virtual_phone.py" = ["S603"] # runs the tools of the Android SDK
 "**/tests/*" = ["S101", "S603", "S607"] # tests use assert, and run our own tools by name

@@ -38,7 +38,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
 
     private func savedPhone(_ name: String = "Old phone") throws -> PairedPhone {
         let phone = PairedPhone(fingerprint: try DeviceIdentity.generate().fingerprint, name: name)
-        try PairedPhones(store: store).replace(with: phone)
+        try PairedPhones(store: store).add(phone)
         return phone
     }
 
@@ -64,20 +64,33 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func showsACodeAndCancels() async {
         let model = model()
         await model.load()
-        await model.startPairing()
+        await model.showCode()
         guard case .scan = model.screen else { return #expect(Bool(false), "expected a QR code") }
         await model.cancel()
         #expect(model.screen == .notPaired)
     }
 
-    @Test func warnsBeforeReplacingAPhone() async throws {
-        let phone = try savedPhone()
+    @Test func pairingAnotherPhoneKeepsTheFirst() async throws {
+        let first = try savedPhone()
         let model = model()
         await model.load()
-        await model.startPairing()
-        #expect(model.screen == .confirmReplace(phone))
-        await model.cancel()
-        #expect(model.screen == .paired(phone))
+        await model.showCode()
+        _ = try await scan(model, with: .generate(), name: "Pixel 8")
+        try await wait(model) { if case .compare = $0 { true } else { false } }
+        await model.confirm()
+        try await wait(model) { if case .paired = $0 { true } else { false } }
+        #expect(model.saved.map(\.name) == ["Pixel 8", first.name] && model.phone?.name == "Pixel 8")
+        #expect(model.inUse() == model.phone?.fingerprint)
+
+        model.use(first.fingerprint)
+        #expect(model.phone == first && model.screen == .paired(first) && model.inUse() == first.fingerprint)
+        var left: [Fingerprint] = []
+        model.onUnpaired = { left.append($0) }
+        model.unpair(first)
+        #expect(model.phone?.name == "Pixel 8" && left == [first.fingerprint] && !model.trust(first.fingerprint))
+        // The one that waits can leave as well.
+        model.phoneLeft(model.saved[0].fingerprint)
+        #expect(model.saved.isEmpty && model.screen == .notPaired && model.lastLeft == "Pixel 8")
     }
 
     @Test func cancellingANewCodeKeepsTheOldPhone() async throws {
@@ -101,7 +114,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func pairsAPhoneFromStartToFinish() async throws {
         let model = model()
         await model.load()
-        await model.startPairing()
+        await model.showCode()
         let phone = try DeviceIdentity.generate()
         #expect(try await scan(model, with: phone, name: "Pixel 8").status == 200)
         try await wait(model) { if case .compare = $0 { true } else { false } }
@@ -111,6 +124,26 @@ private final class TestStore: SecretStore, @unchecked Sendable {
         await model.confirm()
         try await wait(model) { if case .paired = $0 { true } else { false } }
         #expect(try PairedPhones(store: store).current?.fingerprint == phone.fingerprint)
+    }
+
+    @Test func theAnswerAboutAnywhereCountsOnceAPhoneIsPaired() async throws {
+        let model = model()
+        var answers: [Bool] = []
+        model.onPaired = { answers.append($0) }
+        await model.load()
+        for answer in [false, true] {
+            await model.showCode()
+            // It is asked anew each time, with yes chosen.
+            #expect(model.isAllowedFromAnywhere)
+            _ = try await scan(model, with: .generate(), name: "Pixel 8")
+            try await wait(model) { if case .compare = $0 { true } else { false } }
+            model.isAllowedFromAnywhere = answer
+            await model.confirm()
+            try await wait(model) { if case .paired = $0 { true } else { false } }
+        }
+        await model.showCode()
+        await model.cancel()
+        #expect(answers == [false, true])
     }
 
     /// Sending and receiving start and stop because of this, so a missed change means neither works.
@@ -126,21 +159,21 @@ private final class TestStore: SecretStore, @unchecked Sendable {
             return false
         }
         #expect(try await noticed {
-            await model.startPairing()
+            await model.showCode()
             _ = try await scan(model, with: .generate(), name: "Pixel 8")
             try await wait(model) { if case .compare = $0 { true } else { false } }
             await model.confirm()
             try await wait(model) { if case .paired = $0 { true } else { false } }
         })
         #expect(model.pair?.phone.name == "Pixel 8")
-        #expect(try await noticed { model.unpair() })
+        #expect(try await noticed { model.unpair(model.saved[0]) })
         #expect(model.pair == nil)
     }
 
     @Test func phoneThatCannotBeSavedIsReported() async throws {
         let model = model()
         await model.load()
-        await model.startPairing()
+        await model.showCode()
         _ = try await scan(model, with: .generate(), name: "Pixel 8")
         try await wait(model) { if case .compare = $0 { true } else { false } }
         store.allow(reading: true, writing: false)
@@ -153,7 +186,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func expiredCodeSaysSo() async throws {
         let model = model(lifetime: 0.05)
         await model.load()
-        await model.startPairing()
+        await model.showCode()
         try await wait(model) { if case .notice = $0 { true } else { false } }
         await model.dismiss()
         #expect(model.screen == .notPaired)
@@ -162,7 +195,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func anOldCodeCannotDisturbANewOne() async throws {
         let model = model(lifetime: 1.5)
         await model.load()
-        await model.startPairing()
+        await model.showCode()
         try await Task.sleep(for: .milliseconds(1000))
         await model.showCode()
         // The first code would have expired by now. The second has not.
@@ -173,7 +206,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func noNetworkSaysSo() async {
         let model = model(hosts: [])
         await model.load()
-        await model.startPairing()
+        await model.showCode()
         guard case .notice(let notice) = model.screen else { return #expect(Bool(false), "expected a notice") }
         #expect(notice.title.contains("network"))
     }
@@ -192,9 +225,9 @@ private final class TestStore: SecretStore, @unchecked Sendable {
         let phone = try savedPhone()
         let model = model()
         await model.load()
-        model.askToUnpair()
+        model.askToUnpair(model.saved[0])
         #expect(model.screen == .confirmUnpair(phone))
-        model.unpair()
+        model.unpair(model.saved[0])
         #expect(model.screen == .notPaired)
         #expect(try PairedPhones(store: store).current == nil)
     }
@@ -204,7 +237,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
         let model = model()
         await model.load()
         store.allow(reading: true, writing: false)
-        model.unpair()
+        model.unpair(model.saved[0])
         guard case .notice = model.screen else { return #expect(Bool(false), "expected a notice") }
         await model.dismiss()
         #expect(model.screen == .paired(phone))
@@ -213,7 +246,7 @@ private final class TestStore: SecretStore, @unchecked Sendable {
     @Test func qrCodeCanBeRead() async throws {
         let model = model()
         await model.load()
-        await model.startPairing()
+        await model.showCode()
         guard case .scan(let content, _) = model.screen else { return #expect(Bool(false), "expected a QR code") }
         let small = try #require(QRCode.image(for: content))
         let image = try #require(enlarge(small, by: 6))

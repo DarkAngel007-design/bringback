@@ -49,6 +49,8 @@ public final class SendModel {
     public private(set) var items: [Item] = []
     /// True while the person is dragging a file somewhere on the screen.
     public var isDragging = false
+    /// Called once for each file that is on the phone now.
+    public var onSent: (@MainActor (URL) -> Void)?
 
     private var showsNotPaired = false
 
@@ -193,6 +195,7 @@ public final class SendModel {
         do {
             try await task.value
             set(id, .sent)
+            onSent?(url)
             prepared[id] = nil
             Task {
                 try? await Task.sleep(for: linger)

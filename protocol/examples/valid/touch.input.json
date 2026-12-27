@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "type": "touch.input",
+  "id": "msg_01HZX6TOUCH",
+  "body": {
+    "do": "down",
+    "x": 0.5,
+    "y": 0.25
+  }
+}

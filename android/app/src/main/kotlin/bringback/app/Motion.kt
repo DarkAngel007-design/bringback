@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,34 @@ fun <T> Swap(now: T, label: String, content: @Composable (T) -> Unit) {
         },
         label = label
     ) { content(it) }
+}
+
+/** Bubbles that fly apart from the middle, each time [round] goes up. */
+@Composable
+fun Bubbles(round: Int, modifier: Modifier = Modifier) {
+    if (isStill() || round == 0) return
+    val berry = MaterialTheme.berry
+    val colors = listOf(berry.wave, berry.files, Color.White)
+    val time = remember(round) { Animatable(0f) }
+    val all = remember(round) {
+        val random = Random(round)
+        // Each one a good step further round, so they never fly in clumps.
+        List(18) { index -> Triple(index * 2.4f, 70 + random.nextInt(130), 6 + random.nextInt(18)) }
+    }
+    LaunchedEffect(round) { time.animateTo(1f, tween(900, easing = LinearEasing)) }
+    Canvas(modifier) {
+        val now = time.value
+        if (now <= 0f || now >= 1f) return@Canvas
+        val far = 1 - (1 - now) * (1 - now) * (1 - now)
+        all.forEachIndexed { index, (way, reach, side) ->
+            drawCircle(
+                colors[index % colors.size],
+                side.dp.toPx() / 2 * (now * 5).coerceAtMost(1f),
+                center + Offset(cos(way), sin(way)) * (reach.dp.toPx() * far),
+                alpha = ((1 - now) * 2).coerceAtMost(1f)
+            )
+        }
+    }
 }
 
 private class Scrap(random: Random) {

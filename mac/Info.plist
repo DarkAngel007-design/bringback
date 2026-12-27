@@ -10,7 +10,15 @@
 	</array>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>Files from your phone are saved in a Bringback folder in Downloads.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>To find a file when you ask for it by voice. Nothing leaves this Mac without your yes.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>To find a file when you ask for it by voice. Nothing leaves this Mac without your yes.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Bringback finds your phone on this network, so files can go straight to it.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>To show you who is at your Mac while it is locked. Photos go to your own phone only.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To hear when you call Bringback by its name. Your voice is understood on this Mac, and no sound is saved or sent.</string>
 </dict>
 </plist>

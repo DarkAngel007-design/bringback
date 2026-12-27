@@ -2,6 +2,15 @@
   "originHash" : "0bd416e7851b4ccd4b5fb53ba9b9604e247b2e015c57d0d5bcfe752db7964cea",
   "pins" : [
     {
+      "identity" : "iroh-ffi",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/n0-computer/iroh-ffi.git",
+      "state" : {
+        "revision" : "ea9c213ac66d898a4c650c8ae6194ad2a6ed8ccb",
+        "version" : "2.0.0"
+      }
+    },
+    {
       "identity" : "swift-asn1",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-asn1.git",

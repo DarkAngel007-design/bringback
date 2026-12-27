@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/guard.alert.schema.json",
+  "title": "Somebody is at the Mac",
+  "description": "Mac to phone, as the body of POST /v1/guard. It happened while the Mac was locked and watched. at is in seconds since 1970, because it may arrive much later. photo is a JPEG from the Mac's camera, and is missing if none could be taken. The same id again is the same alert.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "guard.alert"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "what": {
+          "enum": [
+            "touched",
+            "wrong_password",
+            "unplugged",
+            "lid_opened",
+            "lid_closed",
+            "unlocked"
+          ]
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "photo": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+          "maxLength": 4000000
+        }
+      },
+      "required": [
+        "what",
+        "at"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

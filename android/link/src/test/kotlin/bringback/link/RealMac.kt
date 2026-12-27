@@ -1,5 +1,6 @@
 package bringback.link
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
@@ -31,11 +32,11 @@ internal class RealMac : AutoCloseable {
 
     /** One line, without reading ahead. */
     private fun InputStream.oneLine(): String {
-        val line = StringBuilder()
+        val line = ByteArrayOutputStream()
         while (true) {
             val next = read()
-            if (next < 0 || next == '\n'.code) return line.toString()
-            line.append(next.toChar())
+            if (next < 0 || next == '\n'.code) return line.toByteArray().decodeToString()
+            line.write(next)
         }
     }
 

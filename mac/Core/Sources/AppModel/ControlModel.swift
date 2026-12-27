@@ -1,0 +1,76 @@
+import Core
+import Foundation
+import Observation
+
+/// Moves the pointer and types on this Mac. A test can stand in for it.
+@MainActor
+public protocol MacInput {
+    /// Whether macOS lets us. With `asks`, it also asks the person.
+    func isAllowed(asks: Bool) -> Bool
+    func perform(_ input: ControlInput)
+    /// Lights up a dark display.
+    func wake()
+}
+
+/// The phone as pointer and keyboard. Everything it says has to come with the token of an open control.
+@MainActor @Observable
+public final class ControlModel {
+    /// What macOS does not allow yet, although the person has allowed the phone.
+    public private(set) var problem: Notice?
+    public let remote: RemoteModel
+    private let screen: DisplayModel.Hooks
+    private let input: any MacInput
+    private let phone: @MainActor () -> PairedPhone?
+    private var following: Task<Void, Never>?
+
+    public init(
+        remote: RemoteModel, live: LivePhone, input: any MacInput, screen: DisplayModel.Hooks,
+        phone: @escaping @MainActor () -> PairedPhone?
+    ) {
+        self.remote = remote
+        self.input = input
+        self.screen = screen
+        self.phone = phone
+        let events = live.events()
+        following = Task { [weak self] in
+            // One after the other, in the order of the fingers.
+            for await event in events {
+                switch event {
+                case .input(let token, let input): await self?.take(input, token: token)
+                // Whatever was held must not stay held.
+                case .gone: self?.input.perform(.release)
+                default: break
+                }
+            }
+        }
+    }
+
+    /// The picture for the phone. Nil if macOS does not let us take it. It is not asked each time, because the
+    /// person may be far away from its question.
+    public func screen(_ request: DisplayRequest) async -> (any ScreenSource)? {
+        problem = input.isAllowed(asks: false) ? nil : .mayNotPoint
+        guard screen.mayRecord() else {
+            problem = .mayNotRecord
+            return nil
+        }
+        // Whoever wants to see it is away, and nothing else would light it up.
+        input.wake()
+        return try? await screen.make(request)
+    }
+
+    private func take(_ input: ControlInput, token: String) async {
+        guard let phone = phone()?.fingerprint, await remote.gate.admits(token, from: phone, isUse: true)
+        else { return }
+        self.input.perform(input)
+    }
+}
+
+extension Notice {
+    /// macOS shows an app as allowed also if it has another signature by now, and refuses it all the same.
+    static let ifItIsOn = "If it is on already, remove it from that list with the minus button, and allow it again."
+
+    public static let mayNotPoint = Notice(
+        title: "Your phone can't move the pointer yet",
+        nextStep: "Allow \(AppInfo.name) under Accessibility in System Settings. " + ifItIsOn
+    )
+}

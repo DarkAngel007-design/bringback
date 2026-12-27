@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "type": "remote.command",
+  "id": "msg_01HZR",
+  "body": {
+    "token": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+    "action": "volume",
+    "value": 40
+  }
+}

@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/control.input.schema.json",
+  "title": "A finger or a key, for the Mac",
+  "description": "Phone to Mac, on the open line, with the token from the remote.reply that opened control at POST /v1/control. x and y go with move and scroll as points, and with at as shares of the main display, from its top left corner. text goes with text only, key with key only, and gesture with gesture only. with names the keys that are held meanwhile, and goes with click, text and key.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "control.input"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "do": {
+          "enum": [
+            "move",
+            "at",
+            "scroll",
+            "click",
+            "right_click",
+            "down",
+            "up",
+            "text",
+            "key",
+            "gesture"
+          ]
+        },
+        "x": {
+          "type": "number",
+          "minimum": -10000,
+          "maximum": 10000
+        },
+        "y": {
+          "type": "number",
+          "minimum": -10000,
+          "maximum": 10000
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "key": {
+          "enum": [
+            "return",
+            "delete",
+            "escape",
+            "tab",
+            "left",
+            "right",
+            "up",
+            "down",
+            "space",
+            "forward_delete",
+            "home",
+            "end",
+            "page_up",
+            "page_down",
+            "f1",
+            "f2",
+            "f3",
+            "f4",
+            "f5",
+            "f6",
+            "f7",
+            "f8",
+            "f9",
+            "f10",
+            "f11",
+            "f12",
+            "play_pause"
+          ]
+        },
+        "gesture": {
+          "enum": [
+            "mission_control",
+            "app_windows",
+            "next_space",
+            "previous_space",
+            "show_desktop",
+            "apps",
+            "zoom_in",
+            "zoom_out"
+          ]
+        },
+        "with": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "command",
+              "option",
+              "control",
+              "shift"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "token",
+        "do"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "move",
+                  "scroll"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "text": false,
+              "key": false,
+              "gesture": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "at"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "x": {
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "minimum": 0,
+                "maximum": 1
+              },
+              "text": false,
+              "key": false,
+              "gesture": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "click",
+                  "right_click",
+                  "down",
+                  "up"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "do"
+            ],
+            "properties": {
+              "x": false,
+              "y": false,
+              "text": false,
+              "key": false,
+              "gesture": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "text"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "x": false,
+              "y": false,
+              "key": false,
+              "gesture": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "key"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "x": false,
+              "y": false,
+              "text": false,
+              "gesture": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "gesture"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "gesture"
+            ],
+            "properties": {
+              "x": false,
+              "y": false,
+              "text": false,
+              "key": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "with"
+            ]
+          },
+          "then": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "click",
+                  "text",
+                  "key"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

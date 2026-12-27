@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -17,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import bringback.app.Sending.State
 import bringback.link.TransferException
 
@@ -35,9 +35,10 @@ fun sendingTitle(files: List<Sending>): String = stringResource(
 @Composable
 fun Watching() {
     val app = LocalContext.current.bringback
-    DisposableEffect(app) {
+    // Only while it is really on the screen. The app stays in memory long after the person has left.
+    LifecycleStartEffect(app) {
         app.watchers++
-        onDispose { app.watchers-- }
+        onStopOrDispose { app.watchers-- }
     }
 }
 

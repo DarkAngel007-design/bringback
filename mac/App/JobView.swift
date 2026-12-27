@@ -122,16 +122,7 @@ private struct ReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("This is the plan").font(.callout.weight(.medium))
-            VStack(alignment: .leading, spacing: 5) {
-                ForEach(Array(sentences.prefix(8).enumerated()), id: \.offset) { number, sentence in
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(number + 1).").foregroundStyle(.secondary).monospacedDigit()
-                        Text(sentence).lineLimit(2)
-                    }
-                }
-                if sentences.count > 8 { Text("and \(sentences.count - 8) more steps") }
-            }
-            .font(.callout)
+            PlanSteps(sentences: sentences)
             VStack(alignment: .leading, spacing: 3) {
                 if !unused.isEmpty { Text("Not used: \(unused.joined(separator: ", "))").lineLimit(2) }
                 Text("Uses the model on this Mac. Your files stay as they are.")
@@ -143,6 +134,24 @@ private struct ReviewView: View {
                 Button("Go Ahead") { jobs.approve() }.buttonStyle(.borderedProminent)
             }
         }
+    }
+}
+
+/// The steps of a plan, with numbers.
+struct PlanSteps: View {
+    let sentences: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(Array(sentences.prefix(8).enumerated()), id: \.offset) { number, sentence in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(number + 1).").foregroundStyle(.secondary).monospacedDigit()
+                    Text(sentence).lineLimit(2)
+                }
+            }
+            if sentences.count > 8 { Text("and \(sentences.count - 8) more steps") }
+        }
+        .font(.callout)
     }
 }
 

@@ -7,6 +7,8 @@
 	objects = {
 		B0B000000000000000000015 /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = B0B000000000000000000013 /* Core */; };
 		B0B000000000000000000016 /* AppModel in Frameworks */ = {isa = PBXBuildFile; productRef = B0B000000000000000000014 /* AppModel */; };
+		B0B000000000000000000032 /* Anywhere in Frameworks */ = {isa = PBXBuildFile; productRef = B0B000000000000000000031 /* Anywhere */; };
+		B0B000000000000000000042 /* SecondScreen in Frameworks */ = {isa = PBXBuildFile; productRef = B0B000000000000000000041 /* SecondScreen */; };
 		B0B000000000000000000004 /* Bringback.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bringback.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0B000000000000000000006 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		B0B000000000000000000005 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
@@ -16,6 +18,8 @@
 			files = (
 				B0B000000000000000000015 /* Core in Frameworks */,
 				B0B000000000000000000016 /* AppModel in Frameworks */,
+				B0B000000000000000000032 /* Anywhere in Frameworks */,
+				B0B000000000000000000042 /* SecondScreen in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -43,6 +47,7 @@
 				B0B000000000000000000008 /* Sources */,
 				B0B000000000000000000009 /* Frameworks */,
 				B0B00000000000000000000A /* Resources */,
+				B0B000000000000000000051 /* Microphone driver */,
 			);
 			buildRules = (
 			);
@@ -55,10 +60,30 @@
 			packageProductDependencies = (
 				B0B000000000000000000013 /* Core */,
 				B0B000000000000000000014 /* AppModel */,
+				B0B000000000000000000031 /* Anywhere */,
+				B0B000000000000000000041 /* SecondScreen */,
 			);
 			productName = Bringback;
 			productReference = B0B000000000000000000004 /* Bringback.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B0B000000000000000000051 /* Microphone driver */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Microphone/build.sh",
+				"$(SRCROOT)/Microphone/BringbackMicrophone.c",
+				"$(SRCROOT)/Microphone/Info.plist",
+			);
+			name = "Microphone driver";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/BringbackMicrophone.driver",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/Microphone/build.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n";
 		};
 		B0B000000000000000000001 /* Project object */ = {
 			isa = PBXProject;
@@ -105,11 +130,11 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.5;
 				ARCHS = arm64;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 				ENABLE_TESTABILITY = YES;
@@ -125,11 +150,11 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.5;
 				ARCHS = arm64;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
@@ -141,6 +166,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = B0B000000000000000000006 /* Signing.xcconfig */;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Bringback.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -159,6 +185,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = B0B000000000000000000006 /* Signing.xcconfig */;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Bringback.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -202,6 +229,14 @@
 		B0B000000000000000000014 /* AppModel */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AppModel;
+		};
+		B0B000000000000000000031 /* Anywhere */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Anywhere;
+		};
+		B0B000000000000000000041 /* SecondScreen */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SecondScreen;
 		};
 	};
 	rootObject = B0B000000000000000000001 /* Project object */;
