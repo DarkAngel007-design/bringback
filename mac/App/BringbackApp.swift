@@ -8,6 +8,13 @@ struct BringbackApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
+        // The first one opens with the app. Closing it leaves the notch and the menu bar.
+        Window(AppInfo.name, id: "main") {
+            LibraryWindow(models: delegate.windowModels)
+        }
+        .defaultSize(width: 1100, height: 680)
+        .windowResizability(.contentMinSize)
+        .commands { LibraryCommands(models: delegate.windowModels) }
         MenuBarExtra {
             PanelView(
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
@@ -30,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let network = NetworkAccess()
     let jobs: JobModel
     let clip: ClipModel
+    let library: LibraryModel
     private var notch: NotchController?
     private var slide: SlideWindow?
     private var shortcut: SendShortcut?
@@ -56,7 +64,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         self.clip = clip
         receiving.onText = { clip.take($0) }
+        let library = LibraryModel(file: LibraryModel.file)
+        self.library = library
+        sending.onSent = { library.add($0, .sent) }
+        receiving.onSaved = { library.add($0, .received) }
+        clip.onText = { library.add($0, $1) }
         jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
+    }
+
+    var windowModels: WindowModels {
+        WindowModels(library: library, pairing: pairing, presence: presence, sending: sending, clip: clip, jobs: jobs)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

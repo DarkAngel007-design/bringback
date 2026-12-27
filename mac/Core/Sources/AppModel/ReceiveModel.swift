@@ -44,6 +44,8 @@ public final class ReceiveModel {
         URL.downloadsDirectory.appending(path: AppInfo.name, directoryHint: .isDirectory)
     }
 
+    /// Called once for each file that has arrived.
+    public var onSaved: (@MainActor (URL) -> Void)?
     /// Gets text that the phone sends to the clipboard.
     public var onText: (@MainActor @Sendable (SentText) -> Void)?
 
@@ -168,6 +170,7 @@ public final class ReceiveModel {
         case .saved(let id, let url):
             arriving.removeAll { $0.id == id }
             justArrived.append(url)
+            onSaved?(url)
             recent = Array(([url] + recent).prefix(5))
             if !isHeld { hideLater() }
         }

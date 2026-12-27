@@ -10,6 +10,7 @@ struct PanelView: View {
     let presence: PresenceModel
     let network: NetworkAccess
     let clip: ClipModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 16) {
@@ -55,6 +56,11 @@ struct PanelView: View {
         HStack {
             Text(AppInfo.name).font(.headline)
             Spacer()
+            Button("Open") {
+                openWindow(id: "main")
+                NSApp.activate()
+            }
+            .controlSize(.small)
             Menu {
                 Button("Quit \(AppInfo.name)") { NSApplication.shared.terminate(nil) }
             } label: {

@@ -65,6 +65,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 048 | How the two stay connected, and how the Mac's files reach the phone | Proposed | Chunk 2 |
 | 049 | Sliding a photo to the Mac | Proposed | Chunk 2 |
 | 050 | Copy and links between the two clipboards | Proposed | Chunk 2 |
+| 051 | A real window for the Mac app | Accepted | Chunk 2 |
 
 ---
 
@@ -778,7 +779,7 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 ## 050: Copy and links between the two clipboards
 **Status:** Proposed. Asked for by the owner on 2026-12-27. Goes with 014, which still holds: nothing is sent without a tap
 
-**What:** Text goes to the other device's clipboard and is kept nowhere else, also not in the history. A link that is shared from the phone opens in the Mac's browser. A link from the Mac opens on the phone if our app is in front. Otherwise a notification offers it, because Android does not let an app open another one from the background. On the phone there is a button for the quick settings, and on the Mac a button and a shortcut, Control-Option-C.
+**What:** Text goes to the other device's clipboard. The Mac also keeps it in its history, for the conversation in 051, but never what looks like a code. The phone keeps no text. A link that is shared from the phone opens in the Mac's browser. A link from the Mac opens on the phone if our app is in front. Otherwise a notification offers it, because Android does not let an app open another one from the background. On the phone there is a button for the quick settings, and on the Mac a button and a shortcut, Control-Option-C.
 
 **Safety:** Only the paired device can send text. Only http and https links open, because other kinds could start other apps. What looks like a code to sign in with is marked as secret, and the Mac clears it after 60 seconds unless something else was copied by then. Text is never logged.
 
@@ -787,6 +788,21 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 **Other options:** Send text as a file, as before, which nobody can paste. Sync every copy by itself, see 014.
 
 **Cost:** The phone cannot clear a code from its own clipboard later, because Android does not let it look whether it is still there.
+
+---
+
+## 051: A real window for the Mac app
+**Status:** Accepted by the owner on 2026-12-27
+
+**What:** Next to the notch and the menu bar there is a window. Narrow, it is one column with the files or the conversation. Wider, it shows the list and a preview, and then the sidebar as well. The person chooses between five layouts with Command and a number: Columns, Filmstrip, Gallery, List and Side by Side. The space bar opens Quick Look. While the window is open, the app has a Dock icon and a menu bar.
+
+**The look:** The colours of the phone app do not belong here. The owner found them "third party ish" on a Mac. So: standard controls, system greys, and the person's own accent colour, only for what is selected and for one main button.
+
+**History:** Names, times, links and text in an SQLite database in Application Support that only this person can read. It uses the SQLite that comes with macOS, so there is no new dependency. The files stay where they are, and only their place is saved. Clearing the history also overwrites what was in it.
+
+**Other options:** Only a list, only a conversation, or only a small window. The owner tried them as a working sample and wanted all of them in one.
+
+**Cost:** More views to keep working. Text that is sent is now stored on the Mac, where it was not before.
 
 ---
 

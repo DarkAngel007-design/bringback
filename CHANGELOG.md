@@ -14,6 +14,7 @@ Versions follow [semantic versioning](https://semver.org).
 - Slide a photo up on the phone, and it comes out of the notch on the Mac, which turns liquid for it
 - Unpairing on one device unpairs the other at the same moment, if both are on
 - Files dropped on the notch for the phone are pulled into it
+- A window for the Mac app: everything that was shared, by day, with a preview, search, the conversation with the phone and five layouts
 - Copied text goes straight to the other device's clipboard, and shared links open on the Mac. "Send copied" in the phone's quick settings, and Control-Option-C on the Mac, do it from any app
 - A history on the phone, by day and with the time, of everything that was sent or received. The home screen only shows files that are new
 - Files from the Mac fall out of a liquid drop on the phone, while the app is open

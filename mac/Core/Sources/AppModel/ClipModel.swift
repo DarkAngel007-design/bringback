@@ -28,6 +28,8 @@ public final class ClipModel {
     }
 
     public private(set) var headline: Headline?
+    /// Called for text and links that have reached the other side.
+    public var onText: (@MainActor (SentText, HistoryEntry.Way) -> Void)?
 
     private let clipboard: any Clipboard
     private let open: @MainActor (URL) -> Void
@@ -60,6 +62,7 @@ public final class ClipModel {
     public func take(_ sent: SentText) {
         clipboard.write(sent.text, isSecret: sent.isCode)
         clearing?.cancel()
+        onText?(sent, .received)
         if sent.opens, let link = sent.link {
             open(link)
             show(.opened(host: link.host() ?? ""))
@@ -72,20 +75,32 @@ public final class ClipModel {
         }
     }
 
-    /// The person wants what is in the clipboard to be on the phone. A link can be opened there.
+    /// The person wants what is in the clipboard to be on the phone.
     public func send() async {
-        guard let text = clipboard.read(), let sent = SentText(text, opens: true) else {
-            let isLong = clipboard.read().map { !$0.isEmpty } ?? false
-            return show(.failed(isLong ? .tooLong : .nothingCopied))
+        await send(clipboard.read() ?? "")
+    }
+
+    /// Puts text into the phone's clipboard. A link can be opened there. Returns false if it did not arrive.
+    @discardableResult
+    public func send(_ text: String) async -> Bool {
+        guard let sent = SentText(text, opens: true) else {
+            show(.failed(text.isEmpty ? .nothingCopied : .tooLong))
+            return false
         }
-        guard let pair = pair(), let place = live.address else { return show(.failed(.phoneAway)) }
+        guard let pair = pair(), let place = live.address else {
+            show(.failed(.phoneAway))
+            return false
+        }
         show(.sending)
         do {
             try await LinkClient(identity: pair.mac).send(sent, to: place, expecting: pair.phone.fingerprint)
             show(.sent)
+            onText?(sent, .sent)
+            return true
         } catch {
             logger.error("Could not send the clipboard: \(type(of: error))")
             show(.failed(.phoneAway))
+            return false
         }
     }
 
