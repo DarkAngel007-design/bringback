@@ -20,6 +20,9 @@ public class DisplayLine(identity: PhoneIdentity, mac: Fingerprint) {
         /** The Mac did not want it, or not any more. */
         OVER,
 
+        /** The Mac may not show its screen, because macOS does not allow it yet. */
+        NOT_ALLOWED,
+
         /** The connection broke, or there never was one. */
         LOST
     }
@@ -54,8 +57,8 @@ public class DisplayLine(identity: PhoneIdentity, mac: Fingerprint) {
             this.call = call
             call.execute().use { response ->
                 if (response.isSuccessful) read(response.body.source(), take)
+                if (response.code == CONFLICT && control != null) End.NOT_ALLOWED else End.OVER
             }
-            End.OVER
         } catch (_: IOException) {
             End.LOST
         }
@@ -83,5 +86,6 @@ public class DisplayLine(identity: PhoneIdentity, mac: Fingerprint) {
 
     private companion object {
         const val LONGEST = 4_194_304
+        const val CONFLICT = 409
     }
 }

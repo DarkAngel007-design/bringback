@@ -14,6 +14,7 @@ Versions follow [semantic versioning](https://semver.org).
 - Slide a photo up on the phone, and it comes out of the notch on the Mac, which turns liquid for it
 - Unpairing on one device unpairs the other at the same moment, if both are on
 - Files dropped on the notch for the phone are pulled into it
+- The Mac keeps all its keys in one Keychain item, so macOS asks for it at most once
 - See and control the Mac from the phone, with a trackpad and a keyboard, after a fingerprint
 - Use the phone as one more display of the Mac
 - Unpairing on one device reaches the other one also if it was away at that moment

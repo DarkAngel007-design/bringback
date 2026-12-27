@@ -59,6 +59,16 @@ class ControlTest {
     }
 
     @Test
+    fun `a Mac that may not show its screen says so`() = with { mac, control, address ->
+        val token = control.unlock()
+        // Nothing to show is the same for the phone as not being allowed to.
+        val end = DisplayLine(phone, mac.key).hold(address, screen, token) { _, _ -> }
+        assertEquals(DisplayLine.End.NOT_ALLOWED, end)
+        // The token still counts, so the pointer goes on.
+        assertIs<RemoteState.Open>(control.command(RemoteAction.STATUS))
+    }
+
+    @Test
     fun `the key for the remote does not open control`() = with { mac, control, address ->
         val ready = assertIs<RemoteState.Ready>(control.enroll(keys.public.encoded))
         val remote = Remote(phone, mac.key) { address }

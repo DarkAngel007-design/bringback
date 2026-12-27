@@ -22,7 +22,7 @@ struct BringbackApp: App {
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
                 presence: delegate.presence, network: delegate.network, clip: delegate.clip,
                 remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen,
-                display: delegate.display, control: delegate.control.remote
+                display: delegate.display, control: delegate.control
             )
         } label: {
             Image("MenuBar")
@@ -63,7 +63,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     override init() {
-        let pairing = PairingModel(store: KeychainStore())
+        let secrets = SecretVault()
+        let pairing = PairingModel(store: secrets)
         self.pairing = pairing
         let live = LivePhone()
         sending = SendModel(pair: { pairing.pair }, network: network, finder: LiveFinder(live: live))
@@ -79,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sending.onSent = { library.add($0, .sent) }
         receiving.onSaved = { library.add($0, .received) }
         clip.onText = { library.add($0, $1) }
-        let remote = RemoteModel(store: KeychainStore(), controls: RealMacControls(), phone: { pairing.phone })
+        let remote = RemoteModel(store: secrets, controls: RealMacControls(), phone: { pairing.phone })
         self.remote = remote
         receiving.remote = remote.gate
         let screen = ScreenModel(live: live)
@@ -92,16 +93,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ))
         self.display = display
         receiving.display = display
-        control = Self.makeControl(live: live, pairing: pairing)
+        control = Self.makeControl(live: live, pairing: pairing, secrets: secrets)
         receiving.control = control.remote.gate
-        receiving.giveScreen = { try? await PhoneScreen.main($0) }
+        receiving.giveScreen = { [control] in await control.screen($0) }
         let jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
         receiving.jobs = desk
         jobs.onNews = { news in Task { await desk.show(news) } }
         let anywhere = AnywhereModel(
-            tunnel: IrohTunnel(), live: live, store: KeychainStore(), phone: { pairing.phone }
+            tunnel: IrohTunnel(), live: live, store: secrets, phone: { pairing.phone }
         )
         self.anywhere = anywhere
         receiving.onPort = { anywhere.serverChanged(to: $0) }
@@ -110,17 +111,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { for await event in events { if case .here = event { await desk.phoneIsHere() } } }
     }
 
-    private static func makeControl(live: LivePhone, pairing: PairingModel) -> ControlModel {
+    private static func makeControl(
+        live: LivePhone, pairing: PairingModel, secrets: SecretVault
+    ) -> ControlModel {
         let pointer = MacPointer()
         let remote = RemoteModel(
-            store: KeychainStore(), purpose: .control, controls: RealMacControls(), phone: { pairing.phone }
+            store: secrets, purpose: .control, controls: RealMacControls(), phone: { pairing.phone }
         )
         // Both questions of macOS come while the person is here, and not once they are away.
         remote.onAllowed = {
             _ = pointer.isAllowed(asks: true)
             if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
         }
-        return ControlModel(remote: remote, live: live, input: pointer) { pairing.phone }
+        return ControlModel(
+            remote: remote, live: live, input: pointer, screen: DisplayModel.Hooks(
+                mayRecord: { CGPreflightScreenCaptureAccess() }, make: { try await PhoneScreen.main($0) }
+            )
+        ) { pairing.phone }
     }
 
     var windowModels: WindowModels {

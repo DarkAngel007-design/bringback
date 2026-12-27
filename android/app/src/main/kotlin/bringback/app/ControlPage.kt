@@ -143,21 +143,28 @@ private fun Desk(open: State.Open, say: (ControlInput) -> Unit, line: () -> Disp
     val look = remember { Look() }
     var showsScreen by remember { mutableStateOf(true) }
     var isTyping by remember { mutableStateOf(false) }
+    // Pointer and keyboard may work all the same.
+    var isAllowed by remember { mutableStateOf(true) }
     Column(Modifier.fillMaxSize().displayCutoutPadding().imePadding()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
             val room = with(LocalDensity.current) { Size(maxWidth.toPx(), maxHeight.toPx()) }
-            if (showsScreen) {
-                Picture(open, look, room, line, close)
+            if (showsScreen && isAllowed) {
+                Picture(open, look, room, line) { end ->
+                    if (end == DisplayLine.End.NOT_ALLOWED) isAllowed = false else close()
+                }
             } else {
                 Text(
-                    stringResource(R.string.control_pad),
+                    stringResource(
+                        if (showsScreen) R.string.control_not_allowed else R.string.control_pad,
+                        stringResource(R.string.app_name)
+                    ),
                     Modifier.padding(40.dp),
                     color = Color.White.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
-            Fingers(look, room, showsScreen, say)
+            Fingers(look, room, showsScreen && isAllowed, say)
         }
         if (isTyping) Keyboard(say)
         Row(
@@ -165,7 +172,10 @@ private fun Desk(open: State.Open, say: (ControlInput) -> Unit, line: () -> Disp
             Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
         ) {
             Round(R.drawable.ic_close, R.string.control_close, false, close)
-            Round(R.drawable.ic_laptop, R.string.control_screen, showsScreen) { showsScreen = true }
+            Round(R.drawable.ic_laptop, R.string.control_screen, showsScreen) {
+                showsScreen = true
+                isAllowed = true
+            }
             Round(R.drawable.ic_pointer, R.string.control_trackpad, !showsScreen) { showsScreen = false }
             Round(R.drawable.ic_keyboard, R.string.control_keyboard, isTyping) { isTyping = !isTyping }
         }
@@ -185,9 +195,15 @@ private fun Round(icon: Int, name: Int, isOn: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Picture(open: State.Open, look: Look, room: Size, line: () -> DisplayLine?, close: () -> Unit) {
+private fun Picture(
+    open: State.Open,
+    look: Look,
+    room: Size,
+    line: () -> DisplayLine?,
+    ended: (DisplayLine.End) -> Unit
+) {
     val scope = rememberCoroutineScope()
-    val source = remember(open) { Source(open, line, scope, { look.shape = it }, close) }
+    val source = remember(open) { Source(open, line, scope, { look.shape = it }, ended) }
     DisposableEffect(source) { onDispose(source::stop) }
     val fit = look.fit(room)
     val name = stringResource(R.string.control_screen)
@@ -214,34 +230,36 @@ private class Source(
     private val line: () -> DisplayLine?,
     private val scope: CoroutineScope,
     private val shaped: (Float) -> Unit,
-    private val ended: () -> Unit
+    private val ended: (DisplayLine.End) -> Unit
 ) : TextureView.SurfaceTextureListener {
     private var holding: DisplayLine? = null
     private var isStopped = false
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
         scope.launch(Dispatchers.IO) {
-            show(texture)
+            val end = show(texture)
             // Also when the Mac has locked it.
-            if (!isStopped) launch(Dispatchers.Main) { ended() }
+            if (!isStopped) launch(Dispatchers.Main) { ended(end) }
         }
     }
 
-    private fun show(texture: SurfaceTexture) {
-        val holding = line() ?: return
+    private fun show(texture: SurfaceTexture): DisplayLine.End {
+        val holding = line() ?: return DisplayLine.End.LOST
         this.holding = holding
         val address = MacAddress(open.address, open.port)
         val screen = DisplayLine.Screen(LONGEST, LONGEST, address.isFar)
         val surface = Surface(texture)
-        try {
+        return try {
             MacPicture(surface, LONGEST, LONGEST, { width, height ->
                 texture.setDefaultBufferSize(width, height)
                 shaped(width.toFloat() / height)
             }).use { holding.hold(address, screen, open.token, it::take) }
         } catch (error: IllegalStateException) {
             Log.w("Control", "Could not draw the Mac", error)
+            DisplayLine.End.LOST
         } catch (error: IOException) {
             Log.w("Control", "Could not draw the Mac", error)
+            DisplayLine.End.LOST
         } finally {
             surface.release()
         }

@@ -14,7 +14,7 @@ struct PanelView: View {
     let anywhere: AnywhereModel
     let screen: ScreenModel
     let display: DisplayModel
-    let control: RemoteModel
+    let control: ControlModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -29,9 +29,9 @@ struct PanelView: View {
                 }
             }
             if remote.isAllowed { remoteRow }
-            if control.isAllowed { controlRow }
+            if control.remote.isAllowed { controlRow }
             if pairing.pair != nil { anywhereRow }
-            if let problem = display.problem { displayProblem(problem) }
+            if let problem = display.problem ?? control.problem { permission(problem) }
             SendingView(sending: sending)
             ReceivedView(files: receiving.recent)
             if network.isBlocked { blocked }
@@ -61,13 +61,14 @@ struct PanelView: View {
     private var controlRow: some View {
         HStack {
             Image(systemName: "cursorarrow.motionlines")
-                .foregroundStyle(control.isOpen ? .green : .secondary).accessibilityHidden(true)
+                .foregroundStyle(control.remote.isOpen ? .green : .secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Screen and Pointer").font(.callout)
-                Text(control.isOpen ? "In use on your phone" : "Locked").font(.caption).foregroundStyle(.secondary)
+                Text(control.remote.isOpen ? "In use on your phone" : "Locked")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Turn Off") { control.turnOff() }
+            Button("Turn Off") { control.remote.turnOff() }
         }
         .controlSize(.small)
     }
@@ -151,13 +152,16 @@ struct PanelView: View {
         .help("Adds your phone as one more display. Arrange it in System Settings, under Displays.")
     }
 
-    private func displayProblem(_ problem: Notice) -> some View {
+    private func permission(_ problem: Notice) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Divider()
             Text(problem.title).font(.callout.weight(.medium))
             Text(problem.nextStep)
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button("Open Settings") { NSWorkspace.shared.open(.screenRecordingSettings) }.controlSize(.small)
+            Button("Open Settings") {
+                NSWorkspace.shared.open(problem == .mayNotPoint ? .accessibilitySettings : .screenRecordingSettings)
+            }
+            .controlSize(.small)
         }
     }
 

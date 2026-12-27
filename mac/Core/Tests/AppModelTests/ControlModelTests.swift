@@ -6,8 +6,19 @@ import Testing
 
 @MainActor private final class FakeInput: MacInput {
     var done: [ControlInput] = []
-    func isAllowed(asks: Bool) -> Bool { true }
+    var mayPoint = true
+    var mayRecord = true
+    var questions = 0
+    func isAllowed(asks: Bool) -> Bool {
+        if asks { questions += 1 }
+        return mayPoint
+    }
     func perform(_ input: ControlInput) { done.append(input) }
+}
+
+private struct NoScreen: ScreenSource {
+    func next() async -> ScreenPart? { nil }
+    func close() async {}
 }
 
 @MainActor private final class NoControls: MacControls {
@@ -53,7 +64,8 @@ import Testing
         let remote = RemoteModel(
             store: MemoryStore(), purpose: .control, controls: controls, phone: { [phone] in phone }
         )
-        return ControlModel(remote: remote, live: live, input: input) { [phone] in phone }
+        let hooks = DisplayModel.Hooks(mayRecord: { [input] in input.mayRecord }, make: { _ in NoScreen() })
+        return ControlModel(remote: remote, live: live, input: input, screen: hooks) { [phone] in phone }
     }
 
     @Test func onlyAnOpenControlMovesThePointer() async throws {
@@ -73,6 +85,20 @@ import Testing
         live.closed(line)
         while input.done.count < 3 { await Task.yield() }
         #expect(input.done.last == .release)
+    }
+
+    /// The person may be away, so what is missing is only noted down for when they are back.
+    @Test func saysWhatMacOSDoesNotAllowInsteadOfAsking() async {
+        let model = model()
+        let request = DisplayRequest(width: 2400, height: 2400, isLow: false)
+        input.mayRecord = false
+        for _ in 0..<3 { #expect(await model.screen(request) == nil) }
+        #expect(model.problem == .mayNotRecord)
+        input.mayRecord = true
+        input.mayPoint = false
+        #expect(await model.screen(request) != nil && model.problem == .mayNotPoint)
+        input.mayPoint = true
+        #expect(await model.screen(request) != nil && model.problem == nil && input.questions == 0)
     }
 
     @Test func itsKeyDoesNotOpenTheRemoteAndObeysNothingElse() async throws {

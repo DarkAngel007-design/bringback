@@ -120,10 +120,10 @@ private final class Shown: ScreenSource {
 }
 
 extension Notice {
-    static let mayNotRecord = Notice(
-        title: "macOS needs your OK",
+    public static let mayNotRecord = Notice(
+        title: "Your phone can't show this Mac yet",
         nextStep: "Allow \(AppInfo.name) under Screen & System Audio Recording in System Settings, then try again. "
-            + "It records only the extra display that your phone shows."
+            + ifItIsOn
     )
     static let noDisplay = Notice(
         title: "The display couldn't be added",
