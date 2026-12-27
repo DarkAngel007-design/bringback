@@ -11,7 +11,7 @@ Bringback makes a Mac and an Android phone act as one device, with an agent on t
 
 ## Test the beta
 
-You need a Mac with Apple Silicon, macOS 14.5 or later and Xcode, and a phone with Android 12 or later. Build both apps as described under [Open the Mac app](#open-the-mac-app) and [Android app](#android-app), and pair them. Then try these:
+You need a Mac with Apple Silicon, macOS 14.5 or later and Xcode 26 or later, and a phone with Android 12 or later. Build both apps as described under [Open the Mac app](#open-the-mac-app) and [Android app](#android-app), and pair them. Then try these:
 
 | Try | What should happen |
 | --- | --- |
@@ -39,7 +39,7 @@ This checks every example message in [`protocol/`](protocol/README.md) against i
 
 ### Open the Mac app
 
-You need a Mac with Apple Silicon, macOS 14.5 or later, and Xcode.
+You need a Mac with Apple Silicon, macOS 14.5 or later, and Xcode 26 or later.
 
 To try the phone app without a phone, run `./scripts/virtual_phone.sh`. It opens a virtual phone and pairs it with a pretend Mac.
 

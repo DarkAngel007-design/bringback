@@ -41,8 +41,8 @@ enum QuickWords {
     static func steps(for words: String, apps: [String]) -> [DeviceStep]? {
         if let one = steps(for: words, id: "f1", apps: apps) { return one }
         let parts = words.split(separator: /[\s,]+(?:and then|and|then)\s+/.ignoresCase())
-        let steps = parts.enumerated().compactMap { steps(for: String($1), id: "f\($0 + 1)", apps: apps) }
-        return parts.count > 1 && steps.count == parts.count ? steps.flatMap { $0 } : nil
+        let each = parts.enumerated().compactMap { steps(for: String($1), id: "f\($0 + 1)", apps: apps) }
+        return parts.count > 1 && each.count == parts.count ? each.flatMap { $0 } : nil
     }
 
     private static func steps(for words: String, id: String, apps: [String]) -> [DeviceStep]? {
