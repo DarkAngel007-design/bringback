@@ -88,7 +88,9 @@ public final class LivePhone: Sendable {
     }
 
     /// Whether the phone may come from anywhere, and how it finds this Mac.
-    public func sayAnywhere(id: String?) {
+    /// Returns false if the phone is not here to hear it.
+    @discardableResult
+    public func sayAnywhere(id: String?) -> Bool {
         say("anywhere.reply", id.map { ["state": "on", "id": $0] } ?? ["state": "off"])
     }
 

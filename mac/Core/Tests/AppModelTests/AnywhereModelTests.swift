@@ -53,6 +53,28 @@ private final class FakeTunnel: Tunnel {
         #expect(!model.isOn)
     }
 
+    /// The phone had left the Wi-Fi before the switch was turned on, so it could not find this Mac.
+    @Test func itIsNotReadyBeforeThePhoneKnowsTheWay() async throws {
+        let paired = PairedPhone(fingerprint: Fingerprint(publicKey: [1]), name: "Pixel 8")
+        let model = AnywhereModel(tunnel: tunnel, live: live, store: store, defaults: defaults, phone: { paired })
+        model.serverChanged(to: 5000)
+        let line = live.opened {}
+        _ = live.received(.ready(port: 1), on: line, from: "10.0.0.2")
+        _ = live.received(.anywhere(id), on: line, from: "10.0.0.2")
+        try await wait { (try? store.read("anywhere")) != nil }
+        live.closed(line)
+
+        model.turn(on: true)
+        try await wait { tunnel.isOpen.with { $0 } }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(model.state == .waitingForPhone)
+
+        let home = live.opened {}
+        _ = live.received(.ready(port: 1), on: home, from: "10.0.0.2")
+        _ = live.received(.anywhere(id), on: home, from: "10.0.0.2")
+        try await wait { model.state == .ready }
+    }
+
     @Test func aPhoneThroughTheTunnelIsReachedThroughIt() {
         let model = AnywhereModel(tunnel: tunnel, live: live, store: store, defaults: defaults, phone: { nil })
         let line = live.opened {}

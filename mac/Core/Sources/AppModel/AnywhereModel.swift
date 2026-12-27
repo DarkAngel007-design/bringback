@@ -22,7 +22,7 @@ public protocol Tunnel: Sendable {
 public final class AnywhereModel {
     public enum State: Equatable, Sendable {
         case off
-        /// On, but the phone has not said how to find it. It does so at home.
+        /// On, but the two have not told each other how to find them. They do so at home.
         case waitingForPhone
         case ready
         case failed
@@ -36,6 +36,8 @@ public final class AnywhereModel {
         var secret: Data
         var phone: String?
         var paired: Fingerprint?
+        /// Whether the phone has heard the way to this Mac. If not, it cannot come from outside.
+        var isToldToPhone: Bool?
     }
 
     private static let item = "anywhere"
@@ -94,6 +96,7 @@ public final class AnywhereModel {
         if keys.phone != id || keys.paired != now.fingerprint {
             keys.phone = id
             keys.paired = now.fingerprint
+            keys.isToldToPhone = nil
             save(keys)
             update()
         }
@@ -101,10 +104,13 @@ public final class AnywhereModel {
     }
 
     private func tellPhone() {
-        guard isOn, let keys = load() ?? fresh(), let id = try? tunnel.id(secret: keys.secret) else {
-            return live.sayAnywhere(id: nil)
-        }
-        live.sayAnywhere(id: id)
+        guard var keys = load() ?? fresh() else { return }
+        let id = isOn ? try? tunnel.id(secret: keys.secret) : nil
+        // Away from home, the phone keeps what it heard last.
+        guard live.sayAnywhere(id: id), keys.isToldToPhone != (id != nil) else { return }
+        keys.isToldToPhone = id != nil
+        save(keys)
+        if state == .waitingForPhone, id != nil, keys.phone != nil { update() }
     }
 
     private func update() {
@@ -119,7 +125,7 @@ public final class AnywhereModel {
             }
             do {
                 try await tunnel.open(secret: keys.secret, phone: id, server: server)
-                state = .ready
+                state = load()?.isToldToPhone == true ? .ready : .waitingForPhone
             } catch {
                 logger.error("Could not open the way from anywhere: \(error)")
                 state = .failed
