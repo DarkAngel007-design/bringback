@@ -39,6 +39,8 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `desk.ask` | Phone to Mac | Which apps are open, or what is in the menus? This and the next one are sent with `POST /v1/desk` |
 | `desk.do` | Phone to Mac | Bring this app to the front, or choose this in its menu |
 | `desk.state` | Mac to phone | The open apps, or the menus of the one in front |
+| `unlock.ask` | Phone to Mac | Type this password at your lock screen. Sent with `POST /v1/unlock` |
+| `unlock.reply` | Mac to phone | It is unlocked, or why it is not |
 | `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. Said on the open line, and with `POST /v1/unpair` in either direction if there is none |
 
 ## The phone's screen

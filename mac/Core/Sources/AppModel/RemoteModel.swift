@@ -9,6 +9,8 @@ public protocol MacControls {
     /// From 0 to 100, or nil if the speakers have none to set.
     var volume: Int? { get set }
     var isKeptAwake: Bool { get set }
+    /// Whether the lock screen is there.
+    var isLocked: Bool { get }
     func lock()
 }
 
@@ -25,6 +27,9 @@ public final class RemoteModel {
 
     /// Called when the person here has allowed a phone, before the phone hears of it.
     @ObservationIgnored public var onAllowed: (() -> Void)?
+
+    /// Called when it was open and is not any more, whoever closed it.
+    @ObservationIgnored public var onClosed: (() -> Void)?
 
     /// Put into the server, which asks it about every message.
     @ObservationIgnored public private(set) lazy var gate = makeGate()
@@ -126,16 +131,22 @@ public final class RemoteModel {
         case .awake(let isKept): stayAwake(isKept)
         case .volume(let volume): controls.volume = volume
         }
-        return RemoteStatus(volume: controls.volume, isAwake: controls.isKeptAwake)
+        return RemoteStatus(volume: controls.volume, isAwake: controls.isKeptAwake, isLocked: controls.isLocked)
     }
 
     private func show(openUntil end: Date?) {
         closing?.cancel()
-        isOpen = end != nil
-        guard let end else { return }
+        guard let end else { return closed() }
+        isOpen = true
         closing = Task {
             try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
-            if !Task.isCancelled { isOpen = false }
+            if !Task.isCancelled { closed() }
         }
+    }
+
+    private func closed() {
+        guard isOpen else { return }
+        isOpen = false
+        onClosed?()
     }
 }

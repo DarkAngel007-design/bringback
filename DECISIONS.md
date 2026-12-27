@@ -811,7 +811,7 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 ## 052: The phone as a locked remote
 **Status:** Accepted by the owner on 2026-12-27. The encryption is part of the review in 016
 
-**What:** A tab on the phone that can lock the Mac, keep it awake and set its volume. Approving the agent's plans comes next. There are only these fixed commands. Nothing can run a program, type, move the mouse or unlock the Mac.
+**What:** A tab on the phone that can lock the Mac, keep it awake and set its volume. Approving the agent's plans comes next. There are only these fixed commands. Nothing can run a program, type, move the mouse or unlock the Mac. Later, 056 and 060 added some of that behind a stricter lock.
 
 **The lock:** Being paired is not enough. The first time, the person at the Mac has to allow it. The phone then makes a second key in the Android Keystore, which signs only once for each finger or PIN. To open the remote, the phone signs a new random number from the Mac, together with the Mac's own fingerprint. The Mac checks that, and then takes commands for two minutes after the last one. It closes by itself, so this does not depend on the phone app behaving. The app also closes it as soon as it is no longer in front.
 
@@ -893,7 +893,7 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **The permissions:** macOS wants Accessibility for the pointer and Screen Recording for the picture. Both are asked for right after the person at the Mac has allowed the phone, because nobody can answer them from away.
 
-**Cost:** With several displays, the picture shows only the main one, and the trackpad reaches all of them. The login screen of a locked Mac cannot be used from the phone.
+**Cost:** With several displays, the picture shows only the main one, and the trackpad reaches all of them. The login screen of a locked Mac cannot be used from the phone. Changed by 060, except after a restart.
 
 **Testing:** A virtual phone may have no finger. A build with `-PforVirtualPhone` takes its PIN instead, and must not be put on a real phone.
 
@@ -947,13 +947,13 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 ---
 
 ## 060: Unlock the Mac from the phone
-**Status:** The owner chose on 2026-12-27 to keep the password on the phone. Not built yet: it depends on a test at the lock screen of a real Mac. It is part of the review in 016
+**Status:** The owner chose on 2026-12-27 to keep the password on the phone. Tested on his Mac with macOS 27: typing at the lock screen works, also while the display is dark. It is part of the review in 016
 
 **The problem:** 052 and 056 left the lock screen out on purpose. So a Mac that is locked, as it should be when nobody is there, cannot be used from away.
 
-**What:** The person types the Mac's password on the phone once. The phone keeps it encrypted with a key that needs a finger each time, never the PIN, and that stops working when somebody adds a finger. To unlock, the phone sends it over the paired connection, and the Mac types it. The Mac never saves it, so a stolen Mac does not hold it.
+**What:** The person types the Mac's password on the phone once. The phone keeps it encrypted with a key that needs a finger each time, never the PIN, and that stops working when somebody adds a finger. To unlock, the phone sends it over the paired connection, together with the token of an open control (056), and the Mac types it. That is one finger to open control and one for the password, because Android gives each use of such a key its own finger. The Mac never saves it, so a stolen Mac does not hold it.
 
-**The limits:** The Mac types only while the lock screen is there, and looks again before each letter, so that the password cannot end up in another window. It tries once and does not repeat a wrong password. It locks again when the phone leaves. The password is never in a log.
+**The limits:** The Mac types only while the lock screen is there, and looks again before each letter, so that the password cannot end up in another window. It tries once and does not repeat a wrong password, and the phone forgets a saved one that was wrong. After three wrong ones, somebody has to unlock it at the Mac. It locks again when the phone leaves, or after five quiet minutes, but only if the phone had unlocked it. The password is never in a log.
 
 **Other options:** Typing it on the phone each time is safer still, and slower. Saving it on the Mac, as similar apps do, would leave it on the device that may be stolen. Apple's Screen Sharing would need another app and open a second way in.
 

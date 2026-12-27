@@ -60,6 +60,8 @@ public final class ReceiveModel {
     public var control: RemoteGate?
     /// Knows the open apps and their menus.
     public var desk: PictureDesk.Desk?
+    /// Types at the lock screen of this Mac.
+    public var unlock: PictureDesk.Unlock?
     /// Makes the picture of the main display.
     public var giveScreen: (@MainActor @Sendable (DisplayRequest) async -> (any ScreenSource)?)?
     /// Told at which port this Mac listens, and nil when it stops.
@@ -146,7 +148,7 @@ public final class ReceiveModel {
                 pictures: PictureDesk(
                     takeScreen: { [screen] feed in await screen?.show(feed) ?? false },
                     giveDisplay: { [display] request in await display?.open(request) },
-                    control: control, giveScreen: giveScreen, desk: desk
+                    control: control, giveScreen: giveScreen, desk: desk, unlock: unlock
                 ),
                 turns: turns, log: log, isTrusted: trust
             )

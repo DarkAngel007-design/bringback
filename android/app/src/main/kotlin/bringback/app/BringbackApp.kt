@@ -239,6 +239,7 @@ class BringbackApp : Application() {
         pairedMac.forget()
         // The next Mac asks its own person, about a new key.
         RemotePurpose.entries.forEach { RemoteKey(this, it).forget() }
+        MacPassword(this).forget()
         anywhere.forget()
         jobState.value = null
         isWaiting.value = false

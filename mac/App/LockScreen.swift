@@ -1,4 +1,5 @@
 import AppKit
+import AppModel
 import Core
 import CoreGraphics
 import IOKit.pwr_mgt
@@ -15,7 +16,7 @@ enum LockScreen {
     /// Lights up a dark display, as a touched key would.
     static func wake() {
         var activity = IOPMAssertionID(0)
-        IOPMAssertionDeclareUserActivity("Unlocking from the phone" as CFString, kIOPMUserActiveLocal, &activity)
+        IOPMAssertionDeclareUserActivity("Used from the phone" as CFString, kIOPMUserActiveLocal, &activity)
     }
 
     /// Types and presses return. It looks before every letter, because a password must never end up in
@@ -60,4 +61,12 @@ enum LockScreen {
             event?.post(tap: .cghidEventTap)
         }
     }
+}
+
+final class RealMacLock: MacLock {
+    private let controls = RealMacControls()
+    var isLocked: Bool { LockScreen.isLocked }
+    var wrongPasswords: Int? { LockScreen.wrongPasswords }
+    func type(_ password: String) async -> Bool { await LockScreen.type(password) }
+    func lock() { controls.lock() }
 }

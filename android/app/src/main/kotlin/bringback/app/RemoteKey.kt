@@ -4,9 +4,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
-import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import android.hardware.biometrics.BiometricPrompt
-import android.os.CancellationSignal
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
@@ -17,8 +15,6 @@ import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
-import kotlin.coroutines.resume
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * The key that opens the remote, or the control of the Mac. It is made inside the Android Keystore, which
@@ -56,39 +52,12 @@ class RemoteKey(private val context: Context, private val purpose: RemotePurpose
             forget()
             return null
         }
-        return unlock(signature)?.run {
-            update(bytes)
-            sign()
-        }
-    }
-
-    private suspend fun unlock(signature: Signature): Signature? = suspendCancellableCoroutine { waiting ->
-        val cancel = CancellationSignal()
-        waiting.invokeOnCancellation { cancel.cancel() }
-        val callback = object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                if (waiting.isActive) waiting.resume(result.cryptoObject?.signature)
-            }
-
-            override fun onAuthenticationError(code: Int, message: CharSequence) {
-                if (waiting.isActive) waiting.resume(null)
-            }
-        }
         val title = if (needsFinger) R.string.control_open else R.string.remote_unlock
-        BiometricPrompt.Builder(context)
-            .setTitle(context.getString(title))
-            .setSubtitle(context.getString(R.string.remote_unlock_text))
-            .setAllowedAuthenticators(if (needsFinger) BIOMETRIC_STRONG else BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
-            .apply {
-                // Android wants this button whenever the PIN is not offered.
-                if (needsFinger) {
-                    setNegativeButton(context.getString(R.string.cancel), context.mainExecutor) { _, _ ->
-                        if (waiting.isActive) waiting.resume(null)
-                    }
-                }
+        return FingerQuestion(context, title, R.string.remote_unlock_text, needsFinger)
+            .ask(BiometricPrompt.CryptoObject(signature))?.signature?.run {
+                update(bytes)
+                sign()
             }
-            .build()
-            .authenticate(BiometricPrompt.CryptoObject(signature), cancel, context.mainExecutor, callback)
     }
 
     private fun create() = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, PROVIDER).run {

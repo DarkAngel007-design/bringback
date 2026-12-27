@@ -8,6 +8,8 @@ public protocol MacInput {
     /// Whether macOS lets us. With `asks`, it also asks the person.
     func isAllowed(asks: Bool) -> Bool
     func perform(_ input: ControlInput)
+    /// Lights up a dark display.
+    func wake()
 }
 
 /// The phone as pointer and keyboard. Everything it says has to come with the token of an open control.
@@ -51,6 +53,8 @@ public final class ControlModel {
             problem = .mayNotRecord
             return nil
         }
+        // Whoever wants to see it is away, and nothing else would light it up.
+        input.wake()
         return try? await screen.make(request)
     }
 

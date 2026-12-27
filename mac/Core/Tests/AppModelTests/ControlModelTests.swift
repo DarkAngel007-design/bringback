@@ -14,6 +14,7 @@ import Testing
         return mayPoint
     }
     func perform(_ input: ControlInput) { done.append(input) }
+    func wake() {}
 }
 
 private struct NoScreen: ScreenSource {
@@ -24,6 +25,7 @@ private struct NoScreen: ScreenSource {
 @MainActor private final class NoControls: MacControls {
     var volume: Int? = 30
     var isKeptAwake = false
+    var isLocked = false
     var locks = 0
     func lock() { locks += 1 }
 }

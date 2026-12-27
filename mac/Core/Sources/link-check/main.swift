@@ -98,8 +98,15 @@ let gate = RemoteGate(store: MemoryStore(), hooks: .init(
     },
     openUntil: { remoteLog.continuation.yield($0 == nil ? "closed" : "open") }
 ))
+/// "mac-locked" shows a pretend lock screen. The password is "right".
+nonisolated(unsafe) var isMacLocked = false
+@Sendable func pretendUnlock(_ password: UnlockPassword) -> UnlockResult {
+    if password.text == "right" { isMacLocked = false }
+    remoteLog.continuation.yield(isMacLocked ? "wrong password" : "unlocked")
+    return isMacLocked ? .wrong : .unlocked
+}
 let controlGate = RemoteGate(store: MemoryStore(), purpose: .control, hooks: .init(
-    ask: { welcomesRemote }, act: { _ in RemoteStatus(volume: nil, isAwake: false) },
+    ask: { welcomesRemote }, act: { _ in RemoteStatus(volume: nil, isAwake: false, isLocked: isMacLocked) },
     openUntil: { remoteLog.continuation.yield($0 == nil ? "control closed" : "control open") }
 ))
 let turns = PhoneTurns { phones.current?.fingerprint }
@@ -151,7 +158,8 @@ let displays = Displays()
         identity: identity, receiver: receiver, live: live, takeText: { texts.yield($0) }, remote: gate, jobs: desk,
         pictures: PictureDesk(
             takeScreen: { await screens.take($0) }, giveDisplay: { await displays.give($0) },
-            control: controlGate, giveScreen: { await displays.give($0) }, desk: { try pretendDesk($0) }
+            control: controlGate, giveScreen: { await displays.give($0) }, desk: { try pretendDesk($0) },
+            unlock: { pretendUnlock($0) }
         ),
         turns: turns, log: log, isTrusted: { phones.contains($0) }
     )
@@ -234,6 +242,8 @@ let displays = Displays()
         // The next thing that the remote did. "remote no" makes the person refuse from now on.
         if words.count > 1 { welcomesRemote = words[1] == "yes"; break }
         for await line in remoteLog.stream { return ["did": line] }
+    case "mac-locked":
+        isMacLocked = true
     case "remote-off":
         try await gate.keepOnly([], inUse: nil)
     case "text":

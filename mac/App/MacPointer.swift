@@ -27,6 +27,8 @@ final class MacPointer: MacInput {
         AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": asks] as CFDictionary)
     }
 
+    func wake() { LockScreen.wake() }
+
     func perform(_ input: ControlInput) {
         switch input {
         case .move(let across, let down):

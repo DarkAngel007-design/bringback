@@ -26,7 +26,7 @@ In:
 
 Out:
 - Automatic clipboard sync from Android (Android only lets the focused app or keyboard read the clipboard)
-- Notification or screen mirroring, accounts, cloud relay, general control of the Mac. The owner has changed some of these: the locked remote in decision 052, iroh with its relays in 053, showing the phone's screen in 054, the phone as a display in 055, and seeing and controlling the Mac in 056
+- Notification or screen mirroring, accounts, cloud relay, general control of the Mac. The owner has changed some of these: the locked remote in decision 052, iroh with its relays in 053, showing the phone's screen in 054, the phone as a display in 055, seeing and controlling the Mac in 056, and unlocking it in 060
 
 ## Architecture
 
@@ -88,7 +88,7 @@ Every message after pairing uses one envelope:
 { "v": 1, "type": "job.create", "id": "msg_01", "job_id": "job_01", "body": {} }
 ```
 
-Types in version 1: `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result`, `error`, `phone.ready`, `drag.start`, `drag.move`, `drag.end`, `pair.end`, `text.send`, `remote.hello`, `remote.enroll`, `remote.open`, `remote.command`, `remote.reply`, `anywhere.hello`, `anywhere.reply`, `screen.ask`, `display.ask`, `display.open`, `control.input`, `touch.input`, `phone.turn`, `phone.take`, `desk.ask`, `desk.do`, `desk.state`.
+Types in version 1: `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result`, `error`, `phone.ready`, `drag.start`, `drag.move`, `drag.end`, `pair.end`, `text.send`, `remote.hello`, `remote.enroll`, `remote.open`, `remote.command`, `remote.reply`, `anywhere.hello`, `anywhere.reply`, `screen.ask`, `display.ask`, `display.open`, `control.input`, `touch.input`, `phone.turn`, `phone.take`, `desk.ask`, `desk.do`, `desk.state`, `unlock.ask`, `unlock.reply`.
 
 JSON Schemas in `protocol/` are the source of truth. Swift, Kotlin and Python must all validate against the same example messages.
 

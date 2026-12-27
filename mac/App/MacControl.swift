@@ -51,6 +51,8 @@ final class RealMacControls: MacControls {
         }
     }
 
+    var isLocked: Bool { LockScreen.isLocked }
+
     /// There is no public way to do this. If the usual one ever goes away, turning off the display
     /// locks as well, unless the person has set a delay for the password.
     func lock() {

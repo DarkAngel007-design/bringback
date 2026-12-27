@@ -13,10 +13,13 @@ public struct RemoteStatus: Equatable, Sendable {
     /// Nil if the speakers have no volume to set.
     public let volume: Int?
     public let isAwake: Bool
+    /// Whether this Mac shows its lock screen.
+    public let isLocked: Bool
 
-    public init(volume: Int?, isAwake: Bool) {
+    public init(volume: Int?, isAwake: Bool, isLocked: Bool = false) {
         self.volume = volume
         self.isAwake = isAwake
+        self.isLocked = isLocked
     }
 }
 
@@ -237,6 +240,7 @@ public actor RemoteGate {
     private func status(after action: RemoteAction, extra: [String: Any] = [:]) async -> LinkReply {
         let status = await hooks.act(action)
         var body: [String: Any] = ["state": "open", "seconds": Int(purpose.patience), "awake": status.isAwake]
+        if purpose == .control, status.isLocked { body["locked"] = true }
         if let volume = status.volume { body["volume"] = min(max(volume, 0), 100) }
         return reply(body.merging(extra) { $1 })
     }

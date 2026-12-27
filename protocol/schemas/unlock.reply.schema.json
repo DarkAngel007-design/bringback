@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/unlock.reply.schema.json",
+  "title": "Whether the Mac is unlocked",
+  "description": "Mac to phone. wrong: macOS did not take the password, and the phone must not send it again by itself. paused: too many wrong ones, so somebody has to unlock it at the Mac. failed: it is still locked, and nobody knows why.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "unlock.reply"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "enum": [
+            "unlocked",
+            "wrong",
+            "paused",
+            "failed"
+          ]
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

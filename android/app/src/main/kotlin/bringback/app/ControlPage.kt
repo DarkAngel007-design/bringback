@@ -97,6 +97,7 @@ fun ControlPage(
     line: () -> DisplayLine?,
     tools: DeskTools,
     unlock: () -> Unit,
+    unlockMac: (String?) -> Unit,
     close: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -104,6 +105,7 @@ fun ControlPage(
             is State.Open -> Workplace(state, say, line, tools, close)
             is State.Opening -> Waiting(if (state.isAsking) R.string.control_asking else null, null, close)
             is State.Locked -> Waiting(state.text, unlock, close)
+            is State.MacLocked -> UnlockPage(state, unlockMac, close)
         }
     }
 }

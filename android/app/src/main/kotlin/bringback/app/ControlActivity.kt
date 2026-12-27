@@ -23,6 +23,7 @@ import bringback.link.Remote
 import bringback.link.RemoteAction
 import bringback.link.RemotePurpose
 import bringback.link.RemoteState
+import bringback.link.UnlockResult
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -37,11 +38,15 @@ class ControlActivity : ComponentActivity() {
         /** It stayed locked, because of [text]. */
         data class Locked(val text: Int) : State
 
+        /** Control is open, but the Mac shows its lock screen. [problem] says why it still does. */
+        data class MacLocked(val isSaved: Boolean, val problem: Int? = null, val isBusy: Boolean = false) : State
+
         data class Open(val address: String, val port: Int, val token: String) : State
     }
 
     private var state by mutableStateOf<State>(State.Opening())
     private val key by lazy { RemoteKey(this, RemotePurpose.CONTROL) }
+    private val password by lazy { MacPassword(this) }
     private var remote: Remote? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,14 +60,51 @@ class ControlActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
         }
         setContent {
-            BringbackTheme { ControlPage(state, ::say, ::line, tools, ::unlock, ::finish) }
+            BringbackTheme { ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, ::finish) }
         }
         unlock()
     }
 
     private fun unlock() {
         state = State.Opening()
-        lifecycleScope.launch { state = open() }
+        lifecycleScope.launch {
+            val now = open()
+            state = now
+            // One finger more, and nothing to press.
+            if (now is State.MacLocked && now.isSaved) unlockMac(null)
+        }
+    }
+
+    /** With the saved password if there is none [typed]. A typed one is kept once the Mac has taken it. */
+    private fun unlockMac(typed: String?) {
+        if ((state as? State.MacLocked)?.isBusy != false) return
+        state = State.MacLocked(password.isSaved, isBusy = true)
+        lifecycleScope.launch { state = unlocked(typed) }
+    }
+
+    private suspend fun unlocked(typed: String?): State {
+        fun still(problem: Int) = State.MacLocked(password.isSaved, problem)
+        val mac = load()?.second?.key ?: return State.Locked(R.string.text_away)
+        val address = bringback.macAddress() ?: return still(R.string.text_away)
+        val word = typed ?: password.read(mac)
+            ?: return still(if (password.isSaved) R.string.control_not_unlocked else R.string.unlock_type_again)
+        return when (remote?.unlock(word)) {
+            UnlockResult.UNLOCKED -> {
+                if (typed != null && !password.keep(typed, mac)) {
+                    Toast.makeText(this, R.string.unlock_not_kept, Toast.LENGTH_LONG).show()
+                }
+                val token = remote?.token ?: return State.Locked(R.string.control_not_unlocked)
+                State.Open(address.host, address.port, token)
+            }
+            UnlockResult.WRONG -> {
+                // Sending it again would only make macOS wait longer.
+                if (typed == null) password.forget()
+                still(R.string.unlock_wrong)
+            }
+            UnlockResult.PAUSED -> still(R.string.unlock_paused)
+            UnlockResult.FAILED -> still(R.string.unlock_failed)
+            null -> still(R.string.text_away)
+        }
     }
 
     private suspend fun open(): State {
@@ -82,6 +124,7 @@ class ControlActivity : ComponentActivity() {
         }
         val token = remote.token
         return when (now) {
+            is RemoteState.Open if token != null && now.isLocked -> State.MacLocked(password.isSaved)
             is RemoteState.Open if token != null -> State.Open(address.host, address.port, token)
             RemoteState.Off, RemoteState.Refused -> State.Locked(R.string.remote_refused)
             RemoteState.Away -> State.Locked(R.string.text_away)
@@ -137,6 +180,12 @@ class ControlActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         if (state is State.Open) finish()
+    }
+
+    /** The question for the finger only pauses this. Whoever goes somewhere else leaves the Mac locked again. */
+    override fun onStop() {
+        super.onStop()
+        if (state is State.MacLocked) finish()
     }
 
     override fun onDestroy() {

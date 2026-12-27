@@ -88,6 +88,20 @@ class ControlTest {
     }
 
     @Test
+    fun `unlocks the Mac only when control is open, and only with the right password`() = with { mac, control, _ ->
+        mac.ask("mac-locked")
+        assertEquals(null, control.unlock("right"))
+        val ready = assertIs<RemoteState.Ready>(control.enroll(keys.public.encoded))
+        val open = assertIs<RemoteState.Open>(control.open(ready.nonce, keys.private.sign(control.proof(ready.nonce))))
+        assertTrue(open.isLocked)
+        assertEquals(UnlockResult.WRONG, control.unlock("guess"))
+        assertEquals(UnlockResult.UNLOCKED, control.unlock("right"))
+        assertEquals(false, assertIs<RemoteState.Open>(control.command(RemoteAction.STATUS)).isLocked)
+        // A return would send half of it, so the Mac does not take it.
+        assertEquals(null, control.unlock("two\nlines"))
+    }
+
+    @Test
     fun `the key for the remote does not open control`() = with { mac, control, address ->
         val ready = assertIs<RemoteState.Ready>(control.enroll(keys.public.encoded))
         val remote = Remote(phone, mac.key) { address }

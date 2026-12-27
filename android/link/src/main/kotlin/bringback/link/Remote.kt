@@ -24,7 +24,13 @@ public sealed interface RemoteState {
     public data class Ready(val nonce: String) : RemoteState
 
     /** It closes after so many [seconds] without a command. Without a [volume], there is none to set. */
-    public data class Open(val seconds: Int, val volume: Int?, val isAwake: Boolean) : RemoteState
+    public data class Open(
+        val seconds: Int,
+        val volume: Int?,
+        val isAwake: Boolean,
+        /** The Mac shows its lock screen. Said for control only. */
+        val isLocked: Boolean = false
+    ) : RemoteState
 
     /** The Mac cannot be reached. */
     public data object Away : RemoteState
@@ -40,6 +46,18 @@ public enum class RemoteAction(internal val word: String) {
     SLEEP("awake_off"),
     VOLUME("volume"),
     CLOSE("close")
+}
+
+/** How it went when the Mac was to be unlocked. See `protocol/schemas/unlock.reply.schema.json`. */
+public enum class UnlockResult(internal val word: String) {
+    UNLOCKED("unlocked"),
+
+    /** The Mac did not take the password. It must not be sent again by itself. */
+    WRONG("wrong"),
+
+    /** Too many wrong ones. Somebody has to unlock it at the Mac. */
+    PAUSED("paused"),
+    FAILED("failed")
 }
 
 /** What the Mac may be opened for. Each has a key of its own on this phone. */
@@ -100,6 +118,25 @@ public class Remote(
         return Job.read(atDesk { post(message.toRequestBody(jsonType)) } ?: return null)
     }
 
+    /** Lets the Mac type [password] at its lock screen. Null if there is no answer, or if this is not open. */
+    public suspend fun unlock(password: String): UnlockResult? {
+        val token = token ?: return null
+        val address = locate() ?: return null
+        val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port).addPathSegments("v1/unlock")
+        val message = json.encodeToString(Message(1, "unlock.ask", "msg_${UUID.randomUUID()}", Password(password)))
+        val request = Request.Builder().url(url.build()).header("Control-Token", token)
+            .post(message.toRequestBody(jsonType)).build()
+        return try {
+            // It has to wake its screen, type, and wait for macOS.
+            val answer = strictJson.decodeFromString<Message<Unlocked>>(patient.ask(request))
+            UnlockResult.entries.find { it.word == answer.body.result && answer.type == "unlock.reply" }
+        } catch (_: IOException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
     private suspend fun atDesk(question: Request.Builder.() -> Unit): String? {
         val token = token ?: return null
         val address = locate() ?: return null
@@ -143,7 +180,7 @@ public class Remote(
             "open" -> if (body.seconds == null || body.awake == null) {
                 null
             } else {
-                RemoteState.Open(body.seconds, body.volume?.coerceIn(0, 100), body.awake)
+                RemoteState.Open(body.seconds, body.volume?.coerceIn(0, 100), body.awake, body.locked == true)
             }
             else -> null
         }
@@ -185,8 +222,15 @@ public class Remote(
         val token: String? = null,
         val seconds: Int? = null,
         val volume: Int? = null,
-        val awake: Boolean? = null
+        val awake: Boolean? = null,
+        val locked: Boolean? = null
     )
+
+    @Serializable
+    private class Password(val password: String)
+
+    @Serializable
+    private data class Unlocked(val result: String)
 
     private companion object {
         val json = Json(strictJson) { explicitNulls = false }

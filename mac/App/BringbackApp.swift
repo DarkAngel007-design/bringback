@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let savedPhones: SavedPhones
     private let turns: PhoneTurns
     private let macDesk = MacDesk()
+    private let unlocking = UnlockModel(screen: RealMacLock())
     private let screenWindow: ScreenWindow
     private var notch: NotchController?
     private var slide: SlideWindow?
@@ -96,9 +97,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ))
         self.display = display
         receiving.display = display
-        control = Self.makeControl(live: live, pairing: pairing, secrets: secrets)
+        control = Self.makeControl(live: live, pairing: pairing, secrets: secrets, unlocking: unlocking)
         receiving.control = control.remote.gate
         receiving.giveScreen = { [control] in await control.screen($0) }
+        receiving.unlock = { [unlocking] in await unlocking.unlock($0) }
         receiving.desk = { [macDesk] in try await macDesk.answer($0) }
         let jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
         self.jobs = jobs
@@ -118,12 +120,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static func makeControl(
-        live: LivePhone, pairing: PairingModel, secrets: SecretVault
+        live: LivePhone, pairing: PairingModel, secrets: SecretVault, unlocking: UnlockModel
     ) -> ControlModel {
         let pointer = MacPointer()
         let remote = RemoteModel(
             store: secrets, purpose: .control, controls: RealMacControls(), phone: { pairing.phone }
         )
+        remote.onClosed = { unlocking.phoneLeft() }
         // Both questions of macOS come while the person is here, and not once they are away.
         remote.onAllowed = {
             _ = pointer.isAllowed(asks: true)

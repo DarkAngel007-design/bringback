@@ -6,6 +6,7 @@ import Testing
 @MainActor private final class FakeControls: MacControls {
     var volume: Int? = 40
     var isKeptAwake = false
+    var isLocked = false
     var locks = 0
 
     func lock() { locks += 1 }
