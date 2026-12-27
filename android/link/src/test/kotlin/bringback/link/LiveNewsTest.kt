@@ -9,6 +9,8 @@ class LiveNewsTest {
     fun `reads what the Mac says, as in the shared examples`() {
         assertEquals(LiveNews.Anywhere("3f".repeat(32)), LiveNews.read(example("valid/anywhere.reply.json")))
         assertEquals(LiveNews.Job(JobState.RUNNING), LiveNews.read(example("valid/job.status.json")))
+        assertEquals(LiveNews.Screen(true), LiveNews.read(example("valid/screen.ask.json")))
+        assertNull(LiveNews.read(example("invalid/screen.ask.json")))
         assertNull(LiveNews.read(example("invalid/anywhere.reply.json")))
         assertNull(LiveNews.read("""{"v":1,"type":"something.new","id":"msg_1","body":{}}"""))
         assertNull(LiveNews.read("nonsense"))

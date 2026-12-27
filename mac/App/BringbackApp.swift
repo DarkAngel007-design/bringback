@@ -20,7 +20,7 @@ struct BringbackApp: App {
             PanelView(
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
                 presence: delegate.presence, network: delegate.network, clip: delegate.clip,
-                remote: delegate.remote, anywhere: delegate.anywhere
+                remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen
             )
         } label: {
             Image("MenuBar")
@@ -42,6 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let library: LibraryModel
     let remote: RemoteModel
     let anywhere: AnywhereModel
+    let screen: ScreenModel
+    private let screenWindow: ScreenWindow
     private var notch: NotchController?
     private var slide: SlideWindow?
     private var shortcut: SendShortcut?
@@ -76,6 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let remote = RemoteModel(store: KeychainStore(), controls: RealMacControls(), phone: { pairing.phone })
         self.remote = remote
         receiving.remote = remote.gate
+        let screen = ScreenModel(live: live)
+        self.screen = screen
+        receiving.screen = screen
+        screenWindow = ScreenWindow(screen: screen) { pairing.phone?.name }
         let jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }

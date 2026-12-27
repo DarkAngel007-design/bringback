@@ -94,6 +94,12 @@ public final class LivePhone: Sendable {
         say("anywhere.reply", id.map { ["state": "on", "id": $0] } ?? ["state": "off"])
     }
 
+    /// Asks for the phone's screen, or says that nobody wants it any more. Returns false if the phone is not here.
+    @discardableResult
+    public func askForScreen(_ isWanted: Bool) -> Bool {
+        say("screen.ask", ["wanted": isWanted])
+    }
+
     // MARK: Called by the server
 
     func opened(

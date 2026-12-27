@@ -40,6 +40,7 @@ EXPECTED_FAILURES = {
     "remote.open": ("$.body", "required"),  # has no signature
     "remote.command": ("$.body.action", "enum"),  # wants more than there is
     "remote.reply": ("$.body", "required"),  # says ready, but not what to sign
+    "screen.ask": ("$.body.wanted", "type"),  # asks for more than this one time
     "pair.end": ("$.body", "additionalProperties"),  # tries to unpair somebody else
 }
 ENVELOPE_TYPES = sorted(EXPECTED_FAILURES)

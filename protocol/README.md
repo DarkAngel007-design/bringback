@@ -29,7 +29,21 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `remote.reply` | Mac to phone | The remote is off, ready, refused or open |
 | `anywhere.hello` | Phone to Mac | This is how you find me from anywhere |
 | `anywhere.reply` | Mac to phone | You may come from anywhere, and find me like this. Or not |
+| `screen.ask` | Mac to phone | My person wants to see your screen, or does not any more. Ask yours |
 | `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. The Mac sends it with `POST /v1/unpair` |
+
+## The phone's screen
+
+After a yes on the phone, it sends its screen as the body of one `POST /v1/screen`, which goes on for as long as the person shares. The Mac takes it only after it has asked with `screen.ask`, and answers 409 otherwise. The body is not JSON. It is a row of parts, each with one byte for the kind, four bytes for the length of what follows (big-endian, at most 4 MiB), and then the content:
+
+| Kind | Content |
+| --- | --- |
+| 0 | Nothing. The screen has not changed, and the phone is still here. At least one part comes every second |
+| 1 | The H.264 settings (SPS and PPS). They come first, and again after the phone was turned |
+| 2 | A picture that needs no other one |
+| 3 | A picture that builds on the one before |
+
+Everything H.264 is in the form of Annex B, as Android's encoder makes it.
 
 ## Pairing
 

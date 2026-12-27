@@ -60,6 +60,9 @@ class BringbackApp : Application() {
     /** What the agent on the Mac is doing, without what it is about. */
     val jobState = MutableStateFlow<JobState?>(null)
 
+    /** How often Android was made to ask about the screen, to see whether it really did. */
+    var screenQuestions = 0
+
     /** Set when a notification about a job was tapped, so that the app opens the remote. */
     var wantsRemote by mutableStateOf(false)
 

@@ -97,6 +97,8 @@ try report([
     "certificate": Data(identity.certificateDER).base64EncodedString()
 ])
 
+let screens = Screens()
+
 @MainActor func run(_ words: [String]) async throws -> [String: Any] {
     let device = words.last.flatMap(Fingerprint.init(hex:))
     switch (words.first, device) {
@@ -109,7 +111,7 @@ try report([
     case ("serve", _):
         let server = LinkServer(
             identity: identity, receiver: receiver, live: live, takeText: { texts.yield($0) }, remote: gate, jobs: desk,
-            log: log, isTrusted: { phones.contains($0) }
+            takeScreen: { await screens.take($0) }, log: log, isTrusted: { phones.contains($0) }
         )
         serverPort = try await server.start()
         return ["port": serverPort]
@@ -206,6 +208,12 @@ try report([
         let id = try tunnel.id(secret: tunnelSecret)
         live.sayAnywhere(id: id)
         return ["id": id]
+    case "screen":
+        // Asks for the phone's screen, "off" stops it, and without a word it says what has arrived.
+        guard words.count > 1 else { return await screens.seen }
+        let isWanted = words[1] == "on"
+        try await screens.want(isWanted, file: words.count > 2 ? words[2] : nil)
+        return ["ok": live.askForScreen(isWanted)]
     case "job":
         // job <state> [step]: the agent's job is at this point now. "job none" puts it away.
         let state = JobNews.State(rawValue: words[1])

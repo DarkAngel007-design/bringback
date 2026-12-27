@@ -73,6 +73,12 @@
     <string name="job_approve">Approve</string>
     <string name="job_reject">No</string>
     <string name="job_result">The result is on your Mac, in Downloads, in the folder %1$s.</string>
+    <string name="channel_screen">Showing your screen</string>
+    <string name="screen_wanted">Show your screen on your Mac?</string>
+    <string name="screen_wanted_text">Tap to decide. Your Mac only sees it, and cannot control it.</string>
+    <string name="screen_on">Your Mac sees your screen</string>
+    <string name="screen_on_text">Nothing is recorded.</string>
+    <string name="screen_stop">Stop</string>
     <string name="remote_open">All yours.</string>
     <string name="remote_lock">Lock the remote now</string>
     <string name="remote_time">Locks in %1$d:%2$02d</string>

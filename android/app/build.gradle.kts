@@ -36,6 +36,8 @@ android {
     }
 
     lint {
+        // Made for phones. A Chromebook would need code for one more kind of processor.
+        disable += "ChromeOsAbiSupport"
         warningsAsErrors = true
         abortOnError = true
         // New versions come out every week. Updating is a change of its own, not a reason to fail.

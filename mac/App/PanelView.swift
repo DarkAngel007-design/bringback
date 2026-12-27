@@ -12,13 +12,19 @@ struct PanelView: View {
     let clip: ClipModel
     let remote: RemoteModel
     let anywhere: AnywhereModel
+    let screen: ScreenModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 16) {
             header
             PairingView(pairing: pairing, isHere: presence.isHere)
-            if pairing.pair != nil { sendClipboard }
+            if pairing.pair != nil {
+                VStack(spacing: 8) {
+                    sendClipboard
+                    showScreen
+                }
+            }
             if remote.isAllowed { remoteRow }
             if pairing.pair != nil { anywhereRow }
             SendingView(sending: sending)
@@ -86,6 +92,25 @@ struct PanelView: View {
         .controlSize(.large)
         .disabled(!presence.isHere)
         .help("Puts what you copied on your phone's clipboard. \(SendShortcut.name) does the same in every app.")
+    }
+
+    private var showScreen: some View {
+        Button {
+            if screen.state == .off { screen.ask() } else { screen.close() }
+        } label: {
+            HStack {
+                switch screen.state {
+                case .off: Label("Show Phone Screen", systemImage: "rectangle.portrait.on.rectangle.portrait")
+                case .asking: Label("Say Yes on Your Phone…", systemImage: "hourglass")
+                case .showing: Label("Stop Showing Phone Screen", systemImage: "stop.circle")
+                }
+                Spacer()
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .controlSize(.large)
+        .disabled(!presence.isHere && screen.state == .off)
+        .help("Shows your phone's screen in a window. Your phone asks you each time, and nothing is recorded.")
     }
 
     private var blocked: some View {

@@ -848,6 +848,23 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 054: Show the phone's screen on the Mac
+**Status:** Asked for by the owner on 2026-12-27, view only and with a yes on the phone each time. Version 1 was to have no mirroring
+
+**What:** The person asks for it in the menu bar panel. The phone then shows Android's own question, or a notification that leads to it if the app is not open. After a yes, the screen shows in a normal window on the Mac. Closing the window, the stop button on the phone, or locking a newer phone ends it. Nothing is recorded, and the Mac cannot press anything on the phone.
+
+**How:** The phone's video chip makes H.264, and the phone sends it as the body of one long request to the Mac, `POST /v1/screen`. That uses the TLS and the saved keys that we have, and works from anywhere without anything new. At home it is up to 1920 pixels and 60 pictures a second, and over the internet 1280 and 30. On a slow network the phone skips pictures, because it makes the next one only once the last one is on its way. The Mac refuses a screen that it has not asked for.
+
+**Other options:** scrcpy is excellent, but it needs developer options and a debugging permission on the phone, which the owner does not want. WebRTC adapts better to a bad network, but it is a very large library for each app, and brings its own encryption next to ours.
+
+**Cost:** One picture that gets lost or late holds up the ones after it, which shows on a bad mobile network. Apps that protect their screen, such as banks, stay black. There is no sound yet.
+
+**Next, in the owner's order:** The phone as a second display for the Mac, which sends the same kind of video the other way. Then a list of saved phones, as in Bluetooth settings: one is connected at a time, and a click switches to another without pairing again.
+
+**Revisit if:** It stutters on mobile data in daily use.
+
+---
+
 ## Still open
 
 | Question | Needed by |

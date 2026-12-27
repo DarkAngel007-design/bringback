@@ -16,6 +16,9 @@ public sealed interface LiveNews {
     /** The agent's job is at this point. It does not say what the job is. */
     public data class Job(val state: JobState) : LiveNews
 
+    /** The person at the Mac wants to see this screen, or does not any more. */
+    public data class Screen(val isWanted: Boolean) : LiveNews
+
     public companion object {
         /** Null for anything that this version does not know. */
         internal fun read(text: String): LiveNews? = quietly {
@@ -26,6 +29,7 @@ public sealed interface LiveNews {
                     if (state == "on") id?.takeIf(key::matches)?.let(::Anywhere) else Anywhere(null)
                 }
                 "job.status" -> Job(strictJson.decodeFromJsonElement<StatusBody>(body).state)
+                "screen.ask" -> Screen(strictJson.decodeFromJsonElement<ScreenBody>(body).wanted)
                 else -> null
             }
         }
@@ -119,6 +123,9 @@ private inline fun <T> quietly(read: () -> T): T? = try {
 
 @Serializable
 private data class AnywhereBody(val state: String, val id: String? = null)
+
+@Serializable
+private data class ScreenBody(val wanted: Boolean)
 
 @Serializable
 private data class Progress(val step: Int, @SerialName("total_steps") val total: Int)

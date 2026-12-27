@@ -45,6 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -239,10 +240,36 @@ class ConnectionService : Service() {
     private fun hear(news: LiveNews) {
         when (news) {
             is LiveNews.Anywhere -> scope.launch(Dispatchers.IO) { bringback.anywhere.mac = news.id }
-            is LiveNews.Job -> {
-                bringback.jobState.value = news.state
-            }
+            is LiveNews.Job -> bringback.jobState.value = news.state
+            is LiveNews.Screen -> scope.launch { if (news.isWanted) askForScreen() else stopScreen() }
         }
+    }
+
+    /** Android's own question comes up right away in front of this app. Elsewhere, it needs a tap first. */
+    private suspend fun askForScreen() {
+        val ask = Intent(this, ScreenActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (bringback.watchers > 0) {
+            val asked = bringback.screenQuestions
+            startActivity(ask)
+            // Just after the person has left the app, Android blocks this and tells nobody.
+            delay(700)
+            if (bringback.screenQuestions != asked) return
+        }
+        val notification = NotificationCompat.Builder(this, ARRIVED)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.screen_wanted))
+            .setContentText(getString(R.string.screen_wanted_text))
+            .setContentIntent(PendingIntent.getActivity(this, SCREEN, ask, PendingIntent.FLAG_IMMUTABLE))
+            .setAutoCancel(true)
+            // As long as the Mac waits.
+            .setTimeoutAfter(60_000)
+            .build()
+        notifications.notify(SCREEN, notification)
+    }
+
+    private fun stopScreen() {
+        notifications.cancel(SCREEN)
+        ScreenService.stop(this)
     }
 
     /** Says that something waits, and not what. That is only for the open remote. */
@@ -378,6 +405,9 @@ class ConnectionService : Service() {
 
         /** "Your Mac needs your OK". Not needed any more once the app is open. */
         const val JOB = 6
+
+        /** "Show your screen on your Mac?" */
+        const val SCREEN = 8
         private const val PICTURE = 640
 
         /** The phone may sleep again if nothing at all arrived for this long. */
