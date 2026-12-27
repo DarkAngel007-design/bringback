@@ -3,6 +3,7 @@ package bringback.app
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bringback.app.RemoteModel.Problem
 import bringback.app.RemoteModel.Screen
+import bringback.link.Job
+import bringback.link.JobState
 import bringback.link.RemoteAction
 import kotlin.math.roundToInt
 
@@ -49,6 +52,9 @@ import kotlin.math.roundToInt
 @Composable
 fun RemotePage(model: RemoteModel, close: () -> Unit) {
     val screen by model.screen.collectAsStateWithLifecycle()
+    val job by model.job.collectAsStateWithLifecycle()
+    val jobState by LocalContext.current.bringback.jobState.collectAsStateWithLifecycle()
+    val isWaiting = jobState == JobState.AWAITING_APPROVAL
     BackHandler(onBack = close)
     // Locked again at the first sign of leaving. Android says "stopped" up to a second later, and whoever
     // comes back in that time would find it open. The question for the finger covers this screen too, so
@@ -57,18 +63,18 @@ fun RemotePage(model: RemoteModel, close: () -> Unit) {
         onPauseOrDispose { if (model.screen.value is Screen.Open) model.lock() }
     }
     when (val now = screen) {
-        is Screen.Open -> Controls(now, model)
-        is Screen.Locked -> Locked(now.problem, null, model::unlock)
-        is Screen.Working -> Locked(null, now) { }
+        is Screen.Open -> Controls(now, job, model)
+        is Screen.Locked -> Locked(now.problem, null, isWaiting, model::unlock)
+        is Screen.Working -> Locked(null, now, isWaiting) { }
     }
 }
 
 @Composable
-private fun Locked(problem: Problem?, working: Screen.Working?, unlock: () -> Unit) {
+private fun Locked(problem: Problem?, working: Screen.Working?, isWaiting: Boolean, unlock: () -> Unit) {
     Stage(
         above = {
             Text(
-                stringResource(R.string.remote_title),
+                stringResource(if (isWaiting) R.string.remote_waiting else R.string.remote_title),
                 Modifier.padding(top = 12.dp).popIn().semantics { heading() },
                 style = MaterialTheme.typography.headlineLarge
             )
@@ -80,6 +86,7 @@ private fun Locked(problem: Problem?, working: Screen.Working?, unlock: () -> Un
                         when {
                             working?.isAsking == true -> R.string.remote_asking
                             problem != null -> problem.words()
+                            isWaiting -> R.string.remote_waiting_text
                             else -> R.string.remote_text
                         }
                     ),
@@ -119,7 +126,7 @@ private fun Problem.words() = when (this) {
 }
 
 @Composable
-private fun Controls(open: Screen.Open, model: RemoteModel) {
+private fun Controls(open: Screen.Open, job: Job?, model: RemoteModel) {
     val feel = LocalHapticFeedback.current
     fun press(action: RemoteAction, value: Int? = null) {
         feel.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -129,11 +136,20 @@ private fun Controls(open: Screen.Open, model: RemoteModel) {
         above = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Time(open.left, model::lock)
-                Text(
-                    stringResource(R.string.remote_open),
-                    Modifier.popIn().semantics { heading() },
-                    style = MaterialTheme.typography.headlineLarge
-                )
+                if (job == null) {
+                    Text(
+                        stringResource(R.string.remote_open),
+                        Modifier.popIn().semantics { heading() },
+                        style = MaterialTheme.typography.headlineLarge
+                    )
+                } else {
+                    Box(Modifier.popIn()) {
+                        JobCard(job) {
+                            feel.performHapticFeedback(HapticFeedbackType.Confirm)
+                            model.decide(job, it)
+                        }
+                    }
+                }
             }
         },
         below = {
@@ -177,8 +193,15 @@ private fun Controls(open: Screen.Open, model: RemoteModel) {
         }
     ) {
         Column(Modifier.popIn(1), horizontalAlignment = Alignment.CenterHorizontally) {
-            WaveButton(stringResource(R.string.remote_lock_mac), 200.dp, { press(RemoteAction.LOCK) }) {
-                Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(88.dp), MaterialTheme.berry.onColor)
+            // Makes room for what the agent is doing.
+            val side by animateDpAsState(if (job == null) 200.dp else 112.dp, label = "side")
+            WaveButton(stringResource(R.string.remote_lock_mac), side, { press(RemoteAction.LOCK) }) {
+                Icon(
+                    painterResource(R.drawable.ic_lock),
+                    null,
+                    Modifier.size(side * 0.44f),
+                    MaterialTheme.berry.onColor
+                )
             }
             Text(stringResource(R.string.remote_lock_mac), Modifier.padding(top = 10.dp), style = typeOfRow())
         }

@@ -166,10 +166,7 @@ public actor RemoteGate {
     }
 
     private func obey(_ action: RemoteAction?, _ token: String, from phone: Fingerprint) async -> LinkReply {
-        guard allowed?.phone == phone, let open = session, now() < open.end,
-              // Takes equally long for every wrong token.
-              SHA256.hash(data: Array(token.utf8)) == SHA256.hash(data: open.token)
-        else {
+        guard await admits(token, from: phone, isUse: false) else {
             if let end = session?.end, now() >= end { await close() }
             return idle(phone)
         }
@@ -180,6 +177,20 @@ public actor RemoteGate {
         session?.end = now().addingTimeInterval(Self.patience)
         await hooks.openUntil(session?.end)
         return await status(after: action)
+    }
+
+    /// Whether this token belongs to the open remote of this phone. With `isUse`, it stays open longer.
+    func admits(_ token: String, from phone: Fingerprint, isUse: Bool) async -> Bool {
+        load()
+        guard allowed?.phone == phone, let open = session, now() < open.end,
+              // Takes equally long for every wrong token.
+              SHA256.hash(data: Array(token.utf8)) == SHA256.hash(data: open.token)
+        else { return false }
+        if isUse {
+            session?.end = now().addingTimeInterval(Self.patience)
+            await hooks.openUntil(session?.end)
+        }
+        return true
     }
 
     private func close() async {

@@ -28,6 +28,7 @@ public actor LinkServer {
     /// The main server, for the paired phone. It takes files if there is a `receiver`, and answers
     /// `GET /v1/hello`, which proves the link works. With `live`, the phone can keep a line open.
     ///
+    /// `jobs` shows the agent's job to a phone with an open remote.
     /// `remote` decides about the phone as a remote. Without it, there is none.
     /// `takeText` gets what the phone sends to the clipboard. Without it, text is refused.
     ///
@@ -38,6 +39,7 @@ public actor LinkServer {
         live: LivePhone? = nil,
         takeText: (@Sendable (SentText) async -> Void)? = nil,
         remote: RemoteGate? = nil,
+        jobs: JobDesk? = nil,
         log: @escaping @Sendable (String) -> Void = { _ in },
         isTrusted: @escaping TrustCheck
     ) {
@@ -53,6 +55,7 @@ public actor LinkServer {
             if let remote, request.method == "POST", request.path == "/v1/remote" {
                 return await remote.answer(request.body.message(), from: request.device, mac: identity.fingerprint)
             }
+            if let jobs, request.path == "/v1/job" { return await jobs.answer(request) }
             return await receiver?.answer(request) ?? LinkReply(status: 404)
         }
     }

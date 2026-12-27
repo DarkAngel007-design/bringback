@@ -32,7 +32,10 @@ import androidx.core.net.toUri
 import bringback.link.Arrival
 import bringback.link.FileReceiver
 import bringback.link.Fingerprint
+import bringback.link.JobState
 import bringback.link.LiveLine
+import bringback.link.LiveMessage
+import bringback.link.LiveNews
 import bringback.link.MacAddress
 import bringback.link.PhoneServer
 import bringback.link.SentText
@@ -42,6 +45,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -57,11 +62,32 @@ class ConnectionService : Service() {
     private var server: PhoneServer? = null
     private var isRunning = false
 
+    /** The last state of a job that the person has seen or heard of. */
+    private var told: JobState? = null
+
     private val wifi = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
+            isOnWifi = true
+            // Perhaps at home again. The line from anywhere then makes room for the direct one.
+            if (bringback.connection?.address?.isFar == true) bringback.line?.hangUp()
+            bringback.connection?.nudge()
+        }
+
+        override fun onLost(network: Network) {
+            isOnWifi = false
+        }
+    }
+
+    /** Any way to the internet, for coming from anywhere. */
+    private val internet = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            scope.launch { bringback.anywhere.networkChanged() }
             bringback.connection?.nudge()
         }
     }
+
+    @Volatile
+    private var isOnWifi = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -78,7 +104,10 @@ class ConnectionService : Service() {
             // A phone hotspot or a Wi-Fi without internet is good enough for the two of us.
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .build()
-        getSystemService(ConnectivityManager::class.java).registerNetworkCallback(request, wifi)
+        getSystemService(ConnectivityManager::class.java).run {
+            registerNetworkCallback(request, wifi)
+            registerDefaultNetworkCallback(internet)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -122,15 +151,34 @@ class ConnectionService : Service() {
             object : Line {
                 override suspend fun find(isThorough: Boolean): MacAddress? {
                     val host = withContext(Dispatchers.IO) { bringback.pairedMac.load()?.host } ?: mac.host
-                    return finder.find(mac.key, host, isThorough)
+                    // A quick look at home first. Only if that fails, the long way round.
+                    val near = if (isOnWifi) finder.find(mac.key, host, isThorough = false) else null
+                    return near ?: bringback.anywhere.find()
+                        ?: if (isOnWifi && isThorough) finder.find(mac.key, host) else null
                 }
 
-                override suspend fun hold(address: MacAddress, opened: () -> Unit) = line.hold(address, port) {
-                    bringback.pairedMac.moved(mac.key, address.host)
+                override suspend fun hold(address: MacAddress, opened: () -> Unit) = line.hold(address, port, ::hear) {
+                    if (!address.isFar) {
+                        bringback.pairedMac.moved(mac.key, address.host)
+                        scope.launch { bringback.anywhere.close() }
+                    }
                     opened()
+                    // Each time, because the person may have turned it on at the Mac by now.
+                    scope.launch(Dispatchers.IO) { line.say(LiveMessage.Anywhere(bringback.anywhere.id())) }
                 }
             }
         )
+        // Also when the person leaves the app while something waits. What is over is told only once.
+        scope.launch {
+            combine(bringback.jobState, bringback.watching) { state, watching -> state to (watching > 0) }
+                .distinctUntilChanged()
+                .collect { (state, isWatched) ->
+                    val isOver = state == JobState.DONE || state == JobState.FAILED
+                    if (state != null && (state != told || !isOver)) tell(state)
+                    if (isWatched || isOver) told = state
+                }
+        }
+        bringback.anywhere.server = port
         bringback.connection = connection
         bringback.line = line
         scope.launch {
@@ -188,11 +236,42 @@ class ConnectionService : Service() {
         notifications.notify(LINK, notification)
     }
 
+    private fun hear(news: LiveNews) {
+        when (news) {
+            is LiveNews.Anywhere -> scope.launch(Dispatchers.IO) { bringback.anywhere.mac = news.id }
+            is LiveNews.Job -> {
+                bringback.jobState.value = news.state
+            }
+        }
+    }
+
+    /** Says that something waits, and not what. That is only for the open remote. */
+    private fun tell(state: JobState) {
+        val text = when (state) {
+            JobState.AWAITING_APPROVAL -> R.string.job_waits
+            JobState.DONE -> R.string.job_done
+            JobState.FAILED -> R.string.job_failed
+            else -> null
+        }
+        if (text == null || bringback.watchers > 0) return notifications.cancel(JOB)
+        val intent = Intent(this, MainActivity::class.java).setAction(MainActivity.REMOTE)
+        val open = PendingIntent.getActivity(this, JOB, intent, PendingIntent.FLAG_IMMUTABLE)
+        val notification = NotificationCompat.Builder(this, ARRIVED)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(text))
+            .setContentText(getString(R.string.job_open_remote))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        notifications.notify(JOB, notification)
+    }
+
     /** The Mac has called us. If it did so from a new address, that is where to find it from now on. */
     private fun macIsAt(address: InetAddress) {
         val connection = bringback.connection ?: return
-        if (connection.address != null) return
         val host = address.hostAddress ?: return
+        // Through the way from anywhere, it seems to come from this phone.
+        if (connection.address != null || host == Anywhere.HERE) return
         bringback.pairedMac.load()?.let { bringback.pairedMac.moved(it.key, host) }
         connection.nudge()
     }
@@ -267,7 +346,12 @@ class ConnectionService : Service() {
     }
 
     override fun onDestroy() {
-        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(wifi)
+        getSystemService(ConnectivityManager::class.java).run {
+            unregisterNetworkCallback(wifi)
+            unregisterNetworkCallback(internet)
+        }
+        val anywhere = bringback.anywhere
+        CoroutineScope(Dispatchers.IO).launch { anywhere.close() }
         scope.cancel()
         bringback.connection = null
         bringback.line = null
@@ -291,6 +375,9 @@ class ConnectionService : Service() {
         private const val STATUS = 3
         private const val NEW_FILE = 4
         private const val LINK = 5
+
+        /** "Your Mac needs your OK". Not needed any more once the app is open. */
+        const val JOB = 6
         private const val PICTURE = 640
 
         /** The phone may sleep again if nothing at all arrived for this long. */
@@ -314,7 +401,7 @@ class ConnectionService : Service() {
 
 /** What to call this state, in a few words. */
 fun StayConnected.State?.words(): Int = when (this) {
-    is StayConnected.State.Here -> R.string.line_here
+    is StayConnected.State.Here -> if (address.isFar) R.string.line_far else R.string.line_here
     StayConnected.State.Away -> R.string.line_away
     StayConnected.State.Looking, null -> R.string.line_looking
     is StayConnected.State.Trouble -> when (why) {

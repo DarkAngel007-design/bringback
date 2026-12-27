@@ -298,7 +298,7 @@ class PhoneServerTest {
             val opened = CountDownLatch(1)
             val holding = thread {
                 try {
-                    runBlocking { line.hold(MacAddress("127.0.0.1", macPort), port, opened::countDown) }
+                    runBlocking { line.hold(MacAddress("127.0.0.1", macPort), port) { opened.countDown() } }
                 } catch (_: InterruptedException) {
                     // The end of this test hangs up like that.
                 }

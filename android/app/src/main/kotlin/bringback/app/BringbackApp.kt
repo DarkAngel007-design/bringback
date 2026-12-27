@@ -16,6 +16,8 @@ import androidx.core.content.ContextCompat
 import bringback.link.FileSender
 import bringback.link.FileSource
 import bringback.link.Fingerprint
+import bringback.link.Job
+import bringback.link.JobState
 import bringback.link.LiveLine
 import bringback.link.PreparedFile
 import bringback.link.Remote
@@ -31,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
@@ -46,9 +49,19 @@ class BringbackApp : Application() {
     }
 
     /** How many screens show the files right now. Without any, a problem needs a notification. */
-    var watchers = 0
+    val watching = MutableStateFlow(0)
+    var watchers: Int by watching::value
 
     val arrivals = Arrivals()
+
+    /** The way to the Mac outside of its Wi-Fi. */
+    val anywhere by lazy { Anywhere(this) }
+
+    /** What the agent on the Mac is doing, without what it is about. */
+    val jobState = MutableStateFlow<JobState?>(null)
+
+    /** Set when a notification about a job was tapped, so that the app opens the remote. */
+    var wantsRemote by mutableStateOf(false)
 
     /** Set while the service keeps the line to the Mac open. */
     var connection by mutableStateOf<StayConnected?>(null)
@@ -143,6 +156,8 @@ class BringbackApp : Application() {
         pairedMac.forget()
         // The next Mac asks its own person, about a new key.
         RemoteKey(this).forget()
+        anywhere.forget()
+        jobState.value = null
         arrivals.forget()
     }
 
@@ -180,6 +195,10 @@ private class RealRemoteWorld(private val app: BringbackApp) : RemoteWorld {
     }
 
     override suspend fun command(action: RemoteAction, value: Int?) = with { it.command(action, value) }
+
+    override suspend fun job(): Job? = remote?.second?.job()
+
+    override suspend fun decide(job: Job, isApproved: Boolean): Job? = remote?.second?.decide(job, isApproved)
 
     private suspend fun with(work: suspend (Remote) -> RemoteState): RemoteState {
         val (identity, mac) = try {
@@ -220,6 +239,10 @@ private class RealCourier(private val app: BringbackApp) : Courier {
             }
         }, progress)
         // Only now is it certain that the right Mac is at this address. Next time, it is asked there first.
-        if (host != mac.host) withContext(Dispatchers.IO) { app.pairedMac.moved(mac.key, host) }
+        if (host != mac.host &&
+            host != Anywhere.HERE
+        ) {
+            withContext(Dispatchers.IO) { app.pairedMac.moved(mac.key, host) }
+        }
     }
 }

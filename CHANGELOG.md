@@ -14,6 +14,8 @@ Versions follow [semantic versioning](https://semver.org).
 - Slide a photo up on the phone, and it comes out of the notch on the Mac, which turns liquid for it
 - Unpairing on one device unpairs the other at the same moment, if both are on
 - Files dropped on the notch for the phone are pulled into it
+- Reach the Mac from anywhere, once it is turned on in its menu bar panel
+- See the agent's plan in the Remote tab, answer it, and follow the job
 - A Remote tab on the phone, behind a finger or the PIN: lock the Mac, keep it awake and set its volume
 - A window for the Mac app: everything that was shared, by day, with a preview, search, the conversation with the phone and five layouts
 - Copied text goes straight to the other device's clipboard, and shared links open on the Mac. "Send copied" in the phone's quick settings, and Control-Option-C on the Mac, do it from any app

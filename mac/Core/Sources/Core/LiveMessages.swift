@@ -26,6 +26,8 @@ public enum LiveMessage: Equatable, Sendable {
     case dragEnded(id: String, dropped: Bool)
     /// The person has unpaired on the phone.
     case unpaired
+    /// How to find the phone from anywhere: its key in iroh.
+    case anywhere(String)
 
     /// Previews make a message long. Nothing longer than this is read.
     static let longest = 131_072
@@ -73,6 +75,11 @@ public enum LiveMessage: Equatable, Sendable {
             return .dragEnded(id: id, dropped: dropped)
         case "pair.end":
             return body.has([]) ? .unpaired : nil
+        case "anywhere.hello":
+            guard body.has(["id"]), let id = body.fields["id"] as? String, Fingerprint(hex: id) != nil else {
+                return nil
+            }
+            return .anywhere(id)
         default:
             return nil
         }

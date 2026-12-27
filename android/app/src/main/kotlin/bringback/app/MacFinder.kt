@@ -35,7 +35,7 @@ class MacFinder(context: Context) {
      * after the Mac got a new address only the second. Without [isThorough], it only asks once.
      */
     suspend fun find(mac: Fingerprint, lastHost: String, isThorough: Boolean = true): MacAddress? {
-        debugAddress?.let { return it }
+        debugAddress?.let { return it.takeIf { debugAddress != nowhere } }
         MacQuestion.ask(lastHost, mac)?.let { return it }
         if (!isThorough) return null
         return withTimeoutOrNull(12.seconds) {
@@ -135,5 +135,8 @@ class MacFinder(context: Context) {
 
         /** A virtual phone cannot see the Mac's announcements. Only a debug build ever sets this. */
         var debugAddress: MacAddress? = null
+
+        /** As if the Mac were not on this Wi-Fi. */
+        val nowhere = MacAddress("", 0)
     }
 }

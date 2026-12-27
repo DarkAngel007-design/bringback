@@ -19,11 +19,14 @@ public final class JobModel {
     }
 
     private struct Approval {
+        let id = "plan_" + UUID().uuidString.lowercased()
         let plan: AgentPlan
         let sentences: [String]
     }
 
-    public private(set) var screen = Screen.idle
+    public private(set) var screen = Screen.idle { didSet { if screen != oldValue { onNews?(news) } } }
+    /// Told whenever something about the job changes, for the phone.
+    public var onNews: (@MainActor (JobNews?) -> Void)?
 
     private let agent: AgentService
     private let results: URL
@@ -31,6 +34,10 @@ public final class JobModel {
     private var files: [URL] = []
     private var job = ""
     private var waiting: Approval?
+    /// The plan that waits or runs, and what the person asked for.
+    private var planID: String?
+    private var wish = ""
+    private var sentences: [String] = []
     private var listening: Task<Void, Never>?
 
     /// Finished files go into `results`.
@@ -59,6 +66,9 @@ public final class JobModel {
         let wish = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         guard case .ask = screen, !wish.isEmpty else { return }
         job = "job_" + UUID().uuidString.lowercased()
+        self.wish = wish
+        planID = nil
+        sentences = []
         screen = .planning(wish)
         listen { [agent, job, files] in try await agent.plan(job: job, instruction: wish, files: files) }
     }
@@ -71,6 +81,34 @@ public final class JobModel {
         let folder = Self.folder(of: job)
         listen(sentences: approved.sentences) { [agent, job, files] in
             try await agent.run(job: job, plan: approved.plan, files: files, folder: folder)
+        }
+    }
+
+    /// The person has answered on the phone. Returns false unless this is the plan that waits.
+    public func decide(_ plan: String, isApproved: Bool) -> Bool {
+        guard case .review = screen, waiting?.id == plan else { return false }
+        if isApproved { approve() } else { cancel() }
+        return true
+    }
+
+    /// The model that the agent uses. Only a local one, until the person can choose.
+    private static let model = "qwen3.5:9b"
+
+    private var news: JobNews? {
+        func with(_ state: JobNews.State, step: Int? = nil, reason: String? = nil) -> JobNews {
+            JobNews(
+                job: job, state: state, step: step, wish: wish, plan: planID, steps: sentences, reason: reason,
+                model: Self.model
+            )
+        }
+        return switch screen {
+        case .idle, .ask: nil
+        case .planning: with(.planning)
+        case .review: with(.awaitingApproval)
+        case .running(_, let step, _): with(.running, step: step)
+        case .done: with(.done)
+        case .cannotDo(let reason): with(.failed, reason: reason)
+        case .failed(let notice): with(.failed, reason: "\(notice.title). \(notice.nextStep)")
         }
     }
 
@@ -125,7 +163,10 @@ public final class JobModel {
     private func show(_ event: AgentEvent, sentences: [String]) {
         switch event {
         case .planned(let plan, let sentences, let unused):
-            waiting = Approval(plan: plan, sentences: sentences)
+            let approval = Approval(plan: plan, sentences: sentences)
+            waiting = approval
+            planID = approval.id
+            self.sentences = sentences
             screen = .review(sentences: sentences, unused: unused)
         case .cannotDo(let reason):
             screen = .cannotDo(reason)

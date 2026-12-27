@@ -7,6 +7,7 @@
 	objects = {
 		B0B000000000000000000015 /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = B0B000000000000000000013 /* Core */; };
 		B0B000000000000000000016 /* AppModel in Frameworks */ = {isa = PBXBuildFile; productRef = B0B000000000000000000014 /* AppModel */; };
+		B0B000000000000000000032 /* Anywhere in Frameworks */ = {isa = PBXBuildFile; productRef = B0B000000000000000000031 /* Anywhere */; };
 		B0B000000000000000000004 /* Bringback.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bringback.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0B000000000000000000006 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		B0B000000000000000000005 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
@@ -16,6 +17,7 @@
 			files = (
 				B0B000000000000000000015 /* Core in Frameworks */,
 				B0B000000000000000000016 /* AppModel in Frameworks */,
+				B0B000000000000000000032 /* Anywhere in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -55,6 +57,7 @@
 			packageProductDependencies = (
 				B0B000000000000000000013 /* Core */,
 				B0B000000000000000000014 /* AppModel */,
+				B0B000000000000000000031 /* Anywhere */,
 			);
 			productName = Bringback;
 			productReference = B0B000000000000000000004 /* Bringback.app */;
@@ -105,7 +108,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.5;
 				ARCHS = arm64;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
@@ -125,7 +128,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.5;
 				ARCHS = arm64;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
@@ -202,6 +205,10 @@
 		B0B000000000000000000014 /* AppModel */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AppModel;
+		};
+		B0B000000000000000000031 /* Anywhere */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Anywhere;
 		};
 	};
 	rootObject = B0B000000000000000000001 /* Project object */;

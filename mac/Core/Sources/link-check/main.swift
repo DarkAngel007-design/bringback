@@ -10,6 +10,8 @@
 //   live                         wait for the next thing the phone says on its open line
 //   remote [yes|no]              what the remote did, or whether the person lets a phone be one
 //   remote-off                   forget the phone as a remote
+//   anywhere <id>|off            let the phone with this key in iroh come from anywhere
+//   job <state>|none [step]      what the agent is doing
 //   text                         wait for text from the phone
 //   say <text>                   put text into the phone's clipboard
 //   unpair                       tell the phone that it is not paired any more, and forget it
@@ -24,6 +26,7 @@
 //   decline                      the person says they do not
 //
 // Everything is kept in memory, so it never touches the Keychain.
+import Anywhere
 import AppModel
 import Core
 import Foundation
@@ -55,7 +58,8 @@ func describe(live event: LivePhone.Event) -> [String: Any] {
     case .drag(.dragMoved(let id, let across, let out)): ["event": "move", "id": id, "across": across, "out": out]
     case .drag(.dragEnded(let id, let dropped)): ["event": "end", "id": id, "dropped": dropped]
     case .unpaired: ["event": "unpaired"]
-    case .drag(.ready), .drag(.unpaired): ["event": "none"]
+    case .anywhere(let id): ["event": "anywhere", "id": id]
+    case .drag(.ready), .drag(.unpaired), .drag(.anywhere): ["event": "none"]
     }
 }
 
@@ -77,6 +81,13 @@ let gate = RemoteGate(store: MemoryStore(), hooks: .init(
     },
     openUntil: { remoteLog.continuation.yield($0 == nil ? "closed" : "open") }
 ))
+let desk = JobDesk(gate: gate, live: live) { plan, isApproved in
+    remoteLog.continuation.yield("\(isApproved ? "approved" : "rejected") \(plan)")
+    return true
+}
+let tunnel = IrohTunnel()
+let tunnelSecret = Data((0..<32).map { _ in UInt8.random(in: .min ... .max) })
+var serverPort = 0
 let (takenTexts, texts) = AsyncStream<SentText>.makeStream()
 var announcement: AnyObject?
 var session: PairingSession?
@@ -97,10 +108,11 @@ try report([
         return ["key": phones.current?.fingerprint.description ?? "", "name": phones.current?.name ?? ""]
     case ("serve", _):
         let server = LinkServer(
-            identity: identity, receiver: receiver, live: live, takeText: { texts.yield($0) }, remote: gate,
+            identity: identity, receiver: receiver, live: live, takeText: { texts.yield($0) }, remote: gate, jobs: desk,
             log: log, isTrusted: { phones.contains($0) }
         )
-        return ["port": try await server.start()]
+        serverPort = try await server.start()
+        return ["port": serverPort]
     case ("receive", _):
         let folder = URL(filePath: words[2...].joined(separator: " "), directoryHint: .isDirectory)
         if let free = Int64(words[1]) {
@@ -177,6 +189,34 @@ try report([
         var usage = rusage()
         getrusage(RUSAGE_SELF, &usage)
         return ["mb": usage.ru_maxrss / 1_000_000]
+    default:
+        return try await runJobs(words)
+    }
+    return ["ok": true]
+}
+
+@MainActor func runJobs(_ words: [String]) async throws -> [String: Any] {
+    switch words.first {
+    case "anywhere":
+        // Lets the phone with this key in iroh through, and tells it so. "anywhere off" stops that.
+        await tunnel.close()
+        guard words[1] != "off" else { live.sayAnywhere(id: nil); break }
+        try await tunnel.open(secret: tunnelSecret, phone: words[1], server: serverPort)
+        live.throughTunnel { tunnel.back(from: $0) }
+        let id = try tunnel.id(secret: tunnelSecret)
+        live.sayAnywhere(id: id)
+        return ["id": id]
+    case "job":
+        // job <state> [step]: the agent's job is at this point now. "job none" puts it away.
+        let state = JobNews.State(rawValue: words[1])
+        await desk.show(state.map {
+            JobNews(
+                job: "job_test", state: $0, step: words.count > 2 ? Int(words[2]) : nil,
+                wish: "Make notes from the whiteboard", plan: $0 == .planning ? nil : "plan_test",
+                steps: ["Read the text in 3 photos", "Write clean notes", "Make notes.pdf"],
+                reason: "The photo is too dark", model: "qwen3.5:9b"
+            )
+        })
     default:
         return try await runPairing(words)
     }

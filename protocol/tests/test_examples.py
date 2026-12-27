@@ -33,6 +33,8 @@ EXPECTED_FAILURES = {
     "drag.move": ("$.body.out", "maximum"),  # further away than there is
     "drag.end": ("$.body", "required"),  # does not say whether it was dropped
     "text.send": ("$.body.text", "pattern"),  # would open something that is not a web page
+    "anywhere.hello": ("$.body.id", "pattern"),  # is not a key
+    "anywhere.reply": ("$.body", "required"),  # says on, but not where
     "remote.hello": ("$.body", "additionalProperties"),  # tries to talk its way in
     "remote.enroll": ("$.body.key", "pattern"),  # is not a key
     "remote.open": ("$.body", "required"),  # has no signature

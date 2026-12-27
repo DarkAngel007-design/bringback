@@ -1,6 +1,15 @@
 {
-  "originHash" : "b243b3333eb75ec59432365971100542233e6d34fd9e08d64181d56d1c6d8131",
+  "originHash" : "09558e92b1d00b9073e5e879b37edd83642f48f16353a82b535953ba45d846c3",
   "pins" : [
+    {
+      "identity" : "iroh-ffi",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/n0-computer/iroh-ffi.git",
+      "state" : {
+        "revision" : "ea9c213ac66d898a4c650c8ae6194ad2a6ed8ccb",
+        "version" : "2.0.0"
+      }
+    },
     {
       "identity" : "swift-asn1",
       "kind" : "remoteSourceControl",

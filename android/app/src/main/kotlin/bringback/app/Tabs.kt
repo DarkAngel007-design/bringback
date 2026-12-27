@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,9 +41,9 @@ enum class Tab(val title: Int, val icon: Int) {
     HISTORY(R.string.history, R.drawable.ic_history)
 }
 
-/** [content] above the bar, on the same ground. */
+/** [content] above the bar, on the same ground. With [isRemoteWaiting], a dot says that the Mac needs an answer. */
 @Composable
-fun WithTabs(now: Tab, open: (Tab) -> Unit, content: @Composable () -> Unit) {
+fun WithTabs(now: Tab, isRemoteWaiting: Boolean, open: (Tab) -> Unit, content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) { content() }
@@ -50,7 +52,10 @@ fun WithTabs(now: Tab, open: (Tab) -> Unit, content: @Composable () -> Unit) {
                 CircleShape
             ) {
                 Row(Modifier.fillMaxWidth().padding(5.dp).selectableGroup(), Arrangement.spacedBy(4.dp)) {
-                    for (tab in Tab.entries) One(tab, tab == now, Modifier.weight(1f)) { open(tab) }
+                    for (tab in Tab.entries) {
+                        val isWaiting = tab == Tab.REMOTE && isRemoteWaiting
+                        One(tab, tab == now, isWaiting, Modifier.weight(1f)) { open(tab) }
+                    }
                 }
             }
         }
@@ -58,7 +63,7 @@ fun WithTabs(now: Tab, open: (Tab) -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun One(tab: Tab, isHere: Boolean, modifier: Modifier, open: () -> Unit) {
+private fun One(tab: Tab, isHere: Boolean, isWaiting: Boolean, modifier: Modifier, open: () -> Unit) {
     val berry = MaterialTheme.berry
     val ground by animateColorAsState(if (isHere) berry.wave else Color.Transparent, label = "ground")
     val ink by animateColorAsState(
@@ -67,7 +72,10 @@ private fun One(tab: Tab, isHere: Boolean, modifier: Modifier, open: () -> Unit)
     )
     Surface(modifier.clip(CircleShape).selectable(isHere, role = Role.Tab, onClick = open), CircleShape, ground, ink) {
         Column(Modifier.padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(tab.icon), null, Modifier.size(24.dp))
+            BadgedBox({ if (isWaiting) Badge(containerColor = MaterialTheme.colorScheme.error) }) {
+                val name = if (isWaiting) stringResource(R.string.job_waits) else null
+                Icon(painterResource(tab.icon), name, Modifier.size(24.dp))
+            }
             Text(stringResource(tab.title), style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }

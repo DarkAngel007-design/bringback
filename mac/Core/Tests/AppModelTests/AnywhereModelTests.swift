@@ -1,0 +1,66 @@
+import Foundation
+import Testing
+@testable import AppModel
+@testable import Core
+
+private final class FakeTunnel: Tunnel {
+    let did = Locked<[String]>([])
+    let isOpen = Locked(false)
+
+    func id(secret: Data) throws -> String { String(repeating: "a", count: 64) }
+
+    func open(secret: Data, phone: String, server: Int) async throws {
+        isOpen.with { $0 = true }
+        did.with { $0.append("open for \(phone.prefix(2)) to \(server)") }
+    }
+
+    func close() async { isOpen.with { $0 = false } }
+    func back(from source: Int) -> PhoneAddress? { source == 7 ? PhoneAddress(host: "127.0.0.1", port: 9) : nil }
+}
+
+@MainActor @Suite struct AnywhereModelTests {
+    private let tunnel = FakeTunnel()
+    private let live = LivePhone()
+    private let store = MemoryStore()
+    private let defaults = UserDefaults(suiteName: "anywhere-\(UUID().uuidString)") ?? .standard
+    private let id = String(repeating: "b", count: 64)
+
+    private func wait(for condition: () -> Bool) async throws {
+        for _ in 0..<200 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(condition())
+    }
+
+    @Test func itIsOffUntilThePersonTurnsItOn() async throws {
+        var paired: PairedPhone? = PairedPhone(fingerprint: Fingerprint(publicKey: [1]), name: "Pixel 8")
+        let model = AnywhereModel(tunnel: tunnel, live: live, store: store, defaults: defaults, phone: { paired })
+        model.serverChanged(to: 5000)
+        let said = Locked<[String]>([])
+        let line = live.opened {} say: { text in said.with { $0.append(text) } }
+        _ = live.received(.ready(port: 1), on: line, from: "10.0.0.2")
+        _ = live.received(.anywhere(id), on: line, from: "10.0.0.2")
+        try await wait { said.with { $0.last?.contains("\"off\"") == true } }
+        #expect(tunnel.did.with { $0.isEmpty } && model.state == .off)
+
+        model.turn(on: true)
+        try await wait { model.state == .ready }
+        #expect(tunnel.did.with { Set($0) } == ["open for bb to 5000"])
+        #expect(said.with { $0.last?.contains(String(repeating: "a", count: 64)) == true })
+
+        // Another phone has to be allowed again.
+        paired = PairedPhone(fingerprint: Fingerprint(publicKey: [2]), name: "Another")
+        model.phoneChanged()
+        try await wait { model.state == .off && !tunnel.isOpen.with { $0 } }
+        #expect(!model.isOn)
+    }
+
+    @Test func aPhoneThroughTheTunnelIsReachedThroughIt() {
+        let model = AnywhereModel(tunnel: tunnel, live: live, store: store, defaults: defaults, phone: { nil })
+        let line = live.opened {}
+        _ = live.received(.ready(port: 5), on: line, from: "127.0.0.1", source: 7)
+        #expect(live.address == PhoneAddress(host: "127.0.0.1", port: 9))
+        let home = live.opened {}
+        _ = live.received(.ready(port: 5), on: home, from: "10.0.0.2", source: 8)
+        #expect(live.address == PhoneAddress(host: "10.0.0.2", port: 5))
+        #expect(!model.isOn)
+    }
+}

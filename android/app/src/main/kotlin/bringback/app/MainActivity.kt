@@ -1,6 +1,7 @@
 package bringback.app
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Intent
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null && intent.action == REMOTE) bringback.wantsRemote = true
         val actions = PairingActions(
             scan = { permissions.launch((localNetwork + Manifest.permission.CAMERA).toTypedArray()) },
             scanned = model::scanned,
@@ -97,10 +99,16 @@ class MainActivity : ComponentActivity() {
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == REMOTE) bringback.wantsRemote = true
         if (!BuildConfig.DEBUG) return
         intent.getStringExtra("qr")?.let(model::scanned)
         intent.getStringExtra("mac")?.let {
-            MacFinder.debugAddress = MacAddress(it.substringBefore(':'), it.substringAfter(':').toInt())
+            MacFinder.debugAddress =
+                if (it == "none") {
+                    MacFinder.nowhere
+                } else {
+                    MacAddress(it.substringBefore(':'), it.substringAfter(':').toInt())
+                }
             bringback.connection?.nudge()
         }
     }
@@ -116,6 +124,7 @@ class MainActivity : ComponentActivity() {
             }
             if (isPaired) ConnectionService.start(this@MainActivity)
         }
+        getSystemService(NotificationManager::class.java).cancel(ConnectionService.JOB)
         // The person may come back from Settings.
         isCameraAllowed = isAllowed(Manifest.permission.CAMERA)
     }
@@ -172,4 +181,9 @@ class MainActivity : ComponentActivity() {
 
     private fun openSettings() =
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
+    companion object {
+        /** Opens the app at the remote. */
+        const val REMOTE = "bringback.REMOTE"
+    }
 }

@@ -7,6 +7,8 @@ import java.security.spec.ECGenParameterSpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Timeout
 
@@ -49,6 +51,28 @@ class RemoteTest {
         // It is closed, so this only asks again.
         assertIs<RemoteState.Ready>(remote.command(RemoteAction.LOCK))
         assertEquals("closed", mac.ask("remote")["did"])
+    }
+
+    @Test
+    fun `reads the plan and answers it, only while it is open`() = with { mac, remote ->
+        mac.ask("job awaiting_approval")
+        assertNull(remote.job())
+        val ready = assertIs<RemoteState.Ready>(remote.enroll(keys.public.encoded))
+        remote.open(ready.nonce, keys.private.sign(remote.proof(ready.nonce)))
+        val job = assertNotNull(remote.job())
+        assertEquals(JobState.AWAITING_APPROVAL, job.state)
+        assertEquals("Make notes from the whiteboard", job.plan?.summary)
+        assertEquals(Job.Model("qwen3.5:9b", false), job.plan?.model)
+        assertNotNull(remote.decide(job, true))
+        repeat(2) { mac.ask("remote") }
+        assertEquals("open", mac.ask("remote")["did"])
+        assertEquals("approved plan_test", mac.ask("remote")["did"])
+        mac.ask("job running 2")
+        assertEquals(2, remote.job()?.step)
+        // It runs, so there is nothing left to answer.
+        assertNull(remote.decide(job, false))
+        remote.command(RemoteAction.CLOSE)
+        assertNull(remote.job())
     }
 
     @Test

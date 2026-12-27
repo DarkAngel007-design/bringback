@@ -840,6 +840,8 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **Checked:** On 2026-12-27 with version 2.0.0, outside of the project. Two of our programs found each other by a key alone in about 2.5 seconds, and our TLS ran inside unchanged. A program with another key was refused, and 60 MB arrived intact. A virtual phone with Android 17 found the Mac as well, over a relay first and then directly. Both were on the same network, so a phone on mobile data is still to be tried.
 
+**Built:** Each connection between our two apps becomes one stream in iroh, in both directions, so files, text and the remote all work from anywhere. The phone looks at home first, and only then takes the long way. The Mac answers no iroh key except the one that the paired phone has told it at home. While the person has not unlocked the remote, the phone only hears that a job waits, and never what it is.
+
 **To know when building:** On Android, `IrohAndroid.installAndroidContext` has to run first. Android also blocks the network for an app in the background, so this depends on our connection service. The Swift package needs macOS 14.5, where we said 14.
 
 **Cost:** The free relays are meant for development and hobby use, are limited in speed, and come without any promise. It adds about 13 MB to the phone app. Version 2.0.0 was six days old when we tried it, so the version is pinned.

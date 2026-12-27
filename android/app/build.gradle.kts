@@ -11,6 +11,8 @@ android {
         applicationId = "io.github.darkangel007_design.bringback"
         minSdk = 31
         targetSdk = 37
+        // Every phone with Android 12 has one of these two. The virtual phone on a Mac uses the first.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         versionCode = 1
         versionName = "0.1.0"
     }
@@ -24,7 +26,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
@@ -61,6 +63,8 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
     implementation(libs.zxing)
+    // Pinned, because the Mac has to speak the same version. See decision 053.
+    implementation(libs.iroh)
     debugImplementation(libs.compose.tooling)
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.coroutines.test)

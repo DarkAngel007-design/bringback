@@ -116,6 +116,23 @@ private enum FakeAgent {
         #expect(model.screen == .idle)
     }
 
+    /// The phone answers a plan by its name, so an answer to an older one does nothing.
+    @Test func thePhoneAnswersExactlyThePlanThatWaits() async throws {
+        let model = try model()
+        var heard: [JobNews?] = []
+        model.onNews = { heard.append($0) }
+        try await plan(model)
+        let news = try #require(heard.last ?? nil)
+        #expect(news.state == .awaitingApproval && !news.steps.isEmpty)
+        let plan = try #require(news.plan)
+        #expect(!model.decide("plan_other", isApproved: true))
+        #expect(try !asked().contains { $0.contains("\"type\":\"run\"") })
+        #expect(model.decide(plan, isApproved: true))
+        #expect(!model.decide(plan, isApproved: false))
+        try await wait(model) { if case .done = $0 { true } else { false } }
+        #expect(heard.compactMap { $0?.state }.contains(.running) && heard.last??.state == .done)
+    }
+
     @Test func approvedPlanIsSentBackUnchanged() async throws {
         let model = try model()
         try await plan(model)

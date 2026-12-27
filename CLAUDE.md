@@ -56,7 +56,7 @@ The reasons are in `DECISIONS.md`. Do not change any of these without asking.
 
 ## Supported devices
 
-- **Mac:** Apple Silicon only for the first release, macOS 14 or later. No Intel builds
+- **Mac:** Apple Silicon only for the first release, macOS 14.5 or later. No Intel builds
 - **Android:** Android 12 (API 31) or later
 
 Do not use newer system features without a fallback. Test on the oldest supported version as well as the newest.

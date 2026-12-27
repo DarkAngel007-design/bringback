@@ -22,6 +22,8 @@ public final class LivePhone: Sendable {
         case drag(LiveMessage)
         /// The person has unpaired on the phone.
         case unpaired
+        /// This is the phone's key in iroh.
+        case anywhere(String)
     }
 
     private struct State: Sendable {
@@ -29,6 +31,8 @@ public final class LivePhone: Sendable {
         var address: PhoneAddress?
         var lastAddress: PhoneAddress?
         var hangUp: (@Sendable () -> Void)?
+        var say: (@Sendable (String) -> Void)?
+        var tunnel: (@Sendable (_ source: Int) -> PhoneAddress?)?
         var listeners: [UUID: AsyncStream<Event>.Continuation] = [:]
 
         func tell(_ event: Event) {
@@ -62,14 +66,43 @@ public final class LivePhone: Sendable {
         state.with { $0.lastAddress = nil }
     }
 
+    /// For a phone that comes through a tunnel, which looks as if it were on this Mac. `find` gets the
+    /// port that it seems to come from, and knows the way back if that is the tunnel's.
+    public func throughTunnel(_ find: (@Sendable (_ source: Int) -> PhoneAddress?)?) {
+        state.with { $0.tunnel = find }
+    }
+
+    /// Tells the phone something on the open line. Returns false if there is none.
+    @discardableResult
+    func say(_ type: String, _ body: [String: Any], job: String? = nil) -> Bool {
+        guard let say = state.with({ $0.address == nil ? nil : $0.say }) else { return false }
+        var message: [String: Any] = [
+            "v": 1, "type": type, "id": "msg_" + UUID().uuidString.lowercased(), "body": body
+        ]
+        message["job_id"] = job
+        guard let json = try? JSONSerialization.data(withJSONObject: message),
+              let text = String(bytes: json, encoding: .utf8)
+        else { return false }
+        say(text)
+        return true
+    }
+
+    /// Whether the phone may come from anywhere, and how it finds this Mac.
+    public func sayAnywhere(id: String?) {
+        say("anywhere.reply", id.map { ["state": "on", "id": $0] } ?? ["state": "off"])
+    }
+
     // MARK: Called by the server
 
-    func opened(hangUp: @escaping @Sendable () -> Void) -> UUID {
+    func opened(
+        hangUp: @escaping @Sendable () -> Void, say: @escaping @Sendable (String) -> Void = { _ in }
+    ) -> UUID {
         let id = UUID()
         let older = state.with { state in
             defer {
                 state.line = id
                 state.hangUp = hangUp
+                state.say = say
                 if state.address != nil { state.tell(.gone) }
                 state.address = nil
             }
@@ -80,18 +113,22 @@ public final class LivePhone: Sendable {
     }
 
     /// Returns false if this line does not count any more, or says something out of order.
-    func received(_ message: LiveMessage, on line: UUID, from host: String) -> Bool {
+    func received(_ message: LiveMessage, on line: UUID, from host: String, source: Int = 0) -> Bool {
         state.with { state in
             guard state.line == line else { return false }
             if case .ready(let port) = message {
-                let address = PhoneAddress(host: host, port: port)
+                let address = state.tunnel?(source) ?? PhoneAddress(host: host, port: port)
                 state.address = address
                 state.lastAddress = address
                 state.tell(.here(address))
                 return true
             }
             guard state.address != nil else { return false }
-            state.tell(message == .unpaired ? .unpaired : .drag(message))
+            switch message {
+            case .unpaired: state.tell(.unpaired)
+            case .anywhere(let id): state.tell(.anywhere(id))
+            default: state.tell(.drag(message))
+            }
             return true
         }
     }
@@ -101,6 +138,7 @@ public final class LivePhone: Sendable {
             guard state.line == line else { return }
             state.line = nil
             state.hangUp = nil
+            state.say = nil
             if state.address != nil { state.tell(.gone) }
             state.address = nil
         }

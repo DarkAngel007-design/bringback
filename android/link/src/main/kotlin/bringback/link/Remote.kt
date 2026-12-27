@@ -4,6 +4,7 @@ import java.io.IOException
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -75,6 +76,29 @@ public class Remote(
         return ask("remote.command", Command(token, action.word, value?.coerceIn(0, 100)))
     }
 
+    /** What the agent is doing. Null if there is nothing, or if the remote is not open. */
+    public suspend fun job(): Job? = Job.read(atDesk { get() } ?: return null)
+
+    /** Answers exactly the plan that the person has seen. Returns the job as it is now, or null if that failed. */
+    public suspend fun decide(job: Job, isApproved: Boolean): Job? {
+        val plan = job.plan ?: return null
+        val body = Decision(plan.id, if (isApproved) "approve" else "reject")
+        val message = json.encodeToString(JobMessage(1, "plan.decision", "msg_${UUID.randomUUID()}", job.id, body))
+        return Job.read(atDesk { post(message.toRequestBody(jsonType)) } ?: return null)
+    }
+
+    private suspend fun atDesk(question: Request.Builder.() -> Unit): String? {
+        val token = token ?: return null
+        val address = locate() ?: return null
+        val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port).addPathSegments("v1/job")
+        val request = Request.Builder().url(url.build()).header("Remote-Token", token).apply(question).build()
+        return try {
+            client.ask(request)
+        } catch (_: IOException) {
+            null
+        }
+    }
+
     private suspend inline fun <reified T> ask(type: String, body: T, isPatient: Boolean = false): RemoteState {
         val address = locate() ?: return RemoteState.Away
         val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port).addPathSegments("v1/remote")
@@ -115,6 +139,18 @@ public class Remote(
 
     @Serializable
     private data class Message<T>(val v: Int, val type: String, val id: String, val body: T)
+
+    @Serializable
+    private data class JobMessage(
+        val v: Int,
+        val type: String,
+        val id: String,
+        @SerialName("job_id") val job: String,
+        val body: Decision
+    )
+
+    @Serializable
+    private data class Decision(@SerialName("plan_id") val plan: String, val decision: String)
 
     @Serializable
     private class Nothing

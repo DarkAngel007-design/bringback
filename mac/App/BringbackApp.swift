@@ -1,3 +1,4 @@
+import Anywhere
 import AppModel
 import Core
 import os
@@ -19,7 +20,7 @@ struct BringbackApp: App {
             PanelView(
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
                 presence: delegate.presence, network: delegate.network, clip: delegate.clip,
-                remote: delegate.remote
+                remote: delegate.remote, anywhere: delegate.anywhere
             )
         } label: {
             Image("MenuBar")
@@ -40,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let clip: ClipModel
     let library: LibraryModel
     let remote: RemoteModel
+    let anywhere: AnywhereModel
     private var notch: NotchController?
     private var slide: SlideWindow?
     private var shortcut: SendShortcut?
@@ -74,7 +76,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let remote = RemoteModel(store: KeychainStore(), controls: RealMacControls(), phone: { pairing.phone })
         self.remote = remote
         receiving.remote = remote.gate
-        jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
+        let jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
+        self.jobs = jobs
+        let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
+        receiving.jobs = desk
+        jobs.onNews = { news in Task { await desk.show(news) } }
+        let anywhere = AnywhereModel(
+            tunnel: IrohTunnel(), live: live, store: KeychainStore(), phone: { pairing.phone }
+        )
+        self.anywhere = anywhere
+        receiving.onPort = { anywhere.serverChanged(to: $0) }
+        let events = live.events()
+        Task { for await event in events { if case .here = event { await desk.phoneIsHere() } } }
     }
 
     var windowModels: WindowModels {
@@ -105,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 presence.phoneChanged()
                 sending.phoneChanged()
                 remote.phoneChanged()
+                anywhere.phoneChanged()
                 receiving.phoneChanged(pairing.pair, trust: pairing.trust)
                 followPhone()
             }

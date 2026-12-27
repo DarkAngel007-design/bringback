@@ -2,6 +2,8 @@ package bringback.app
 
 import bringback.app.RemoteModel.Problem
 import bringback.app.RemoteModel.Screen
+import bringback.link.Job
+import bringback.link.JobState
 import bringback.link.RemoteAction
 import bringback.link.RemoteState
 import kotlin.test.Test
@@ -22,6 +24,16 @@ class RemoteModelTest {
         var enrolled: RemoteState = RemoteState.Ready("n")
         var isUnlocked = true
         val said = mutableListOf<String>()
+
+        var job: Job? = null
+        var answersPlan = "plan_1"
+
+        override suspend fun job() = job
+
+        override suspend fun decide(job: Job, isApproved: Boolean): Job? {
+            said += "$isApproved ${job.plan?.id}"
+            return if (job.plan?.id == answersPlan) job.copy(state = JobState.RUNNING, step = 1) else null
+        }
 
         override suspend fun hello() = state
 
@@ -83,6 +95,44 @@ class RemoteModelTest {
         assertEquals(listOf("enroll"), world.said)
         world.enrolled = RemoteState.Refused
         assertEquals(Screen.Locked(Problem.REFUSED), unlocked().screen.value)
+    }
+
+    private fun waiting(plan: String) = Job(
+        "job_1",
+        JobState.AWAITING_APPROVAL,
+        null,
+        null,
+        Job.Plan(plan, "Make notes", listOf("Read", "Write"), Job.Model("m", false))
+    )
+
+    @Test
+    fun `a plan shows only while the remote is open, and exactly that one is answered`() = runTest {
+        world.job = waiting("plan_1")
+        val model = RemoteModel(backgroundScope, world)
+        runCurrent()
+        assertEquals(null, model.job.value)
+        model.unlock()
+        runCurrent()
+        assertEquals("plan_1", model.job.value?.plan?.id)
+        advanceTimeBy(30.seconds)
+        model.decide(model.job.value!!, true)
+        runCurrent()
+        assertEquals(JobState.RUNNING, model.job.value?.state)
+        assertEquals(120, assertIs<Screen.Open>(model.screen.value).left)
+        model.lock()
+        assertEquals(null, model.job.value)
+    }
+
+    @Test
+    fun `a plan that has changed meanwhile is shown again, not approved`() = runTest {
+        world.job = waiting("plan_1")
+        val model = unlocked()
+        world.answersPlan = "plan_2"
+        world.job = waiting("plan_2")
+        model.decide(waiting("plan_1"), true)
+        runCurrent()
+        assertEquals("plan_2", model.job.value?.plan?.id)
+        assertEquals(JobState.AWAITING_APPROVAL, model.job.value?.state)
     }
 
     @Test

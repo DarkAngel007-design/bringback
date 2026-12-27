@@ -3,17 +3,21 @@ import PackageDescription
 
 let package = Package(
     name: "Core",
-    platforms: [.macOS(.v14)],
+    // 14.5 is the oldest that iroh runs on.
+    platforms: [.macOS("14.5")],
     products: [
         .library(name: "Core", targets: ["Core"]),
-        .library(name: "AppModel", targets: ["AppModel"])
+        .library(name: "AppModel", targets: ["AppModel"]),
+        .library(name: "Anywhere", targets: ["Anywhere"])
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.106.1"),
         .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.39.1"),
         .package(url: "https://github.com/apple/swift-certificates.git", from: "1.23.1"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.4.0"),
-        .package(url: "https://github.com/apple/swift-asn1.git", from: "1.8.1")
+        .package(url: "https://github.com/apple/swift-asn1.git", from: "1.8.1"),
+        // Pinned, because both devices have to speak the same version. See decision 053.
+        .package(url: "https://github.com/n0-computer/iroh-ffi.git", exact: "2.0.0")
     ],
     targets: [
         .target(
@@ -32,6 +36,11 @@ let package = Package(
         ),
         // Decides what the app shows. The app itself only draws it.
         .target(name: "AppModel", dependencies: ["Core"]),
+        // Reaches the phone outside of the Wi-Fi. The only part that knows iroh.
+        .target(
+            name: "Anywhere",
+            dependencies: ["AppModel", "Core", .product(name: "IrohLib", package: "iroh-ffi")]
+        ),
         // Reads the text in photos, for the agent. It runs as a program of its own.
         .target(name: "TextReader"),
         .executableTarget(name: "read-text", dependencies: ["TextReader"]),
@@ -41,7 +50,7 @@ let package = Package(
         .target(name: "DocumentWriter", swiftSettings: [.unsafeFlags(["-O"])]),
         .executableTarget(name: "write-pdf", dependencies: ["DocumentWriter"]),
         // A development tool that lets the Python fake phone talk to Core. It is not shipped.
-        .executableTarget(name: "link-check", dependencies: ["Core", "AppModel"]),
+        .executableTarget(name: "link-check", dependencies: ["Core", "AppModel", "Anywhere"]),
         .testTarget(name: "CoreTests", dependencies: ["Core"]),
         .testTarget(name: "DocumentWriterTests", dependencies: ["DocumentWriter"]),
         .testTarget(name: "TextReaderTests", dependencies: ["TextReader"]),

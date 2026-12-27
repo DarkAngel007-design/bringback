@@ -11,6 +11,7 @@ struct PanelView: View {
     let network: NetworkAccess
     let clip: ClipModel
     let remote: RemoteModel
+    let anywhere: AnywhereModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -19,6 +20,7 @@ struct PanelView: View {
             PairingView(pairing: pairing, isHere: presence.isHere)
             if pairing.pair != nil { sendClipboard }
             if remote.isAllowed { remoteRow }
+            if pairing.pair != nil { anywhereRow }
             SendingView(sending: sending)
             ReceivedView(files: receiving.recent)
             if network.isBlocked { blocked }
@@ -43,6 +45,31 @@ struct PanelView: View {
             Button("Turn Off") { remote.turnOff() }
         }
         .controlSize(.small)
+    }
+
+    private var anywhereRow: some View {
+        HStack {
+            Image(systemName: "globe").foregroundStyle(.secondary).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("From anywhere").font(.callout)
+                Text(anywhereText).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Toggle("From anywhere", isOn: Binding { anywhere.isOn } set: { anywhere.turn(on: $0) })
+                .toggleStyle(.switch).labelsHidden()
+        }
+        .controlSize(.small)
+        .help("Your phone can reach this Mac outside of your Wi-Fi. Only that phone, and everything stays encrypted.")
+    }
+
+    private var anywhereText: String {
+        switch anywhere.state {
+        case .off: "Only on the same Wi-Fi"
+        case .waitingForPhone: "Open \(AppInfo.name) on your phone once at home"
+        case .ready: "Your phone can also reach this Mac on the go"
+        case .failed: "No way out right now. Is this Mac online?"
+        }
     }
 
     private var sendClipboard: some View {

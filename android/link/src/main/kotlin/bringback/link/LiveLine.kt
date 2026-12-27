@@ -47,19 +47,24 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
 
     /**
      * Connects, tells the Mac at which [port] we take files, and returns when the line has ended.
-     * [opened] is called once the Mac has let us in. Cancelling hangs up.
+     * [opened] is called once the Mac has let us in, and [news] with what it says from then on. Cancelling hangs up.
      */
-    public suspend fun hold(address: MacAddress, port: Int, opened: () -> Unit): End {
+    public suspend fun hold(address: MacAddress, port: Int, news: (LiveNews) -> Unit = {}, opened: () -> Unit): End {
         val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port).addPathSegments("v1/live")
         return try {
             suspendCancellableCoroutine { waiting ->
-                val listener = Listener(port, opened, waiting)
+                val listener = Listener(port, news, opened, waiting)
                 val opening = client.newWebSocket(Request.Builder().url(url.build()).build(), listener)
                 waiting.invokeOnCancellation { opening.cancel() }
             }
         } finally {
             socket = null
         }
+    }
+
+    /** Ends the line, to open it again in a better place. */
+    public fun hangUp() {
+        socket?.cancel()
     }
 
     /** Returns false if there is no line. Nothing is kept for later, because it would be old by then. */
@@ -82,6 +87,7 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
 
     private inner class Listener(
         private val port: Int,
+        private val news: (LiveNews) -> Unit,
         private val opened: () -> Unit,
         private val waiting: CancellableContinuation<End>
     ) : WebSocketListener() {
@@ -93,6 +99,10 @@ public class LiveLine(identity: PhoneIdentity, mac: Fingerprint) {
             webSocket.send(LiveMessage.Ready(port).encode())
             socket = webSocket
             opened()
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            LiveNews.read(text)?.let(news)
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {

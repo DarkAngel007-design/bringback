@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import bringback.link.JobState
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -64,7 +65,13 @@ fun Home(transfers: Transfers, actions: PairingActions) {
     val scope = rememberCoroutineScope()
     var isMyMacOpen by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(Tab.SEND) }
+    val jobState by app.jobState.collectAsStateWithLifecycle()
     Watching()
+    // A tap on "Your Mac needs your OK".
+    LaunchedEffect(app.wantsRemote) {
+        if (app.wantsRemote) tab = Tab.REMOTE
+        app.wantsRemote = false
+    }
     val showing = when {
         app.picked.isNotEmpty() -> Showing.HOLDING
         files.isNews(app.seen) -> Showing.SENDING
@@ -89,7 +96,7 @@ fun Home(transfers: Transfers, actions: PairingActions) {
             }
             Showing.SENDING -> SendingPage(files) { app.saw(files) }
             Showing.MY_MAC -> MyMac({ isMyMacOpen = false }, actions.unpair)
-            Showing.TABS -> WithTabs(tab, { tab = it }) {
+            Showing.TABS -> WithTabs(tab, jobState == JobState.AWAITING_APPROVAL, { tab = it }) {
                 Swap(tab, "tab") { now ->
                     when (now) {
                         Tab.SEND -> Start(

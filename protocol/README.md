@@ -27,6 +27,8 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `remote.open` | Phone to Mac | My person has unlocked it, and here is the proof |
 | `remote.command` | Phone to Mac | Lock the screen, stay awake, or set the volume |
 | `remote.reply` | Mac to phone | The remote is off, ready, refused or open |
+| `anywhere.hello` | Phone to Mac | This is how you find me from anywhere |
+| `anywhere.reply` | Mac to phone | You may come from anywhere, and find me like this. Or not |
 | `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. The Mac sends it with `POST /v1/unpair` |
 
 ## Pairing
@@ -51,7 +53,7 @@ Both devices work out the six digits themselves and never send them:
 
 The phone opens one WebSocket to the Mac, at `/v1/live`, and keeps it open. Its first message is `phone.ready`. If a second one comes, the Mac keeps the newest. The phone sends a ping every 20 seconds, and the Mac hangs up after 60 seconds of silence.
 
-Messages about jobs and about sliding travel over that WebSocket. Files travel over HTTPS, from the sender to the other device's server:
+Messages about sliding, `job.status` and `anywhere.*` travel over that WebSocket. `job.status` says nothing about what a job is. What a plan says goes only to a phone whose person has unlocked the remote: `GET /v1/job` answers with the current `job.status` and `plan.review`, and `POST /v1/job` takes the `plan.decision`, both with the token of the open remote in the header `Remote-Token`. Files travel over HTTPS, from the sender to the other device's server:
 
 1. `POST /v1/files` with a `file.offer`. The answer is a `file.reply`
 2. If its state is `send`, `PUT /v1/files/<file_id>` with the bytes from `offset` on, and that offset in the header `Upload-Offset`. The answer is a `file.reply` again

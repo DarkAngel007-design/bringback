@@ -15,8 +15,14 @@ struct LiveLine: Sendable {
     let phone: LivePhone
 
     func serve() async {
-        let host = stream.channel.remoteAddress?.ipAddress ?? ""
-        let line = phone.opened { [channel = stream.channel] in channel.close(promise: nil) }
+        let remote = stream.channel.remoteAddress
+        let host = remote?.ipAddress ?? ""
+        let line = phone.opened { [channel = stream.channel] in
+            channel.close(promise: nil)
+        } say: { [channel = stream.channel] text in
+            let frame = WebSocketFrame(fin: true, opcode: .text, data: ByteBuffer(string: text))
+            channel.writeAndFlush(frame, promise: nil)
+        }
         defer { phone.closed(line) }
         // The phone sends a ping every 20 seconds, so this much silence means that it is gone.
         let silence = Watchdog(channel: stream.channel, limit: limits.liveSilence) { [log] in
@@ -27,7 +33,9 @@ struct LiveLine: Sendable {
                 silence.arm()
                 for try await frame in inbound {
                     silence.arm()
-                    guard try await answer(frame, on: line, from: host, to: outbound) else { return }
+                    let source = remote?.port ?? 0
+                    let goesOn = try await answer(frame, on: line, from: host, source: source, to: outbound)
+                    guard goesOn else { return }
                 }
             }
         } catch {
@@ -38,7 +46,7 @@ struct LiveLine: Sendable {
 
     /// Returns false when the line should end.
     private func answer(
-        _ frame: WebSocketFrame, on line: UUID, from host: String,
+        _ frame: WebSocketFrame, on line: UUID, from host: String, source: Int,
         to outbound: NIOAsyncChannelOutboundWriter<WebSocketFrame>
     ) async throws -> Bool {
         switch frame.opcode {
@@ -48,7 +56,7 @@ struct LiveLine: Sendable {
                 try await hangUp(.protocolError, to: outbound)
                 return false
             }
-            let counts = phone.received(message, on: line, from: host)
+            let counts = phone.received(message, on: line, from: host, source: source)
             guard message == .unpaired else { return counts }
             // The phone waits for this, to be sure that we heard it.
             try await hangUp(.normalClosure, to: outbound)

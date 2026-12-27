@@ -48,6 +48,10 @@ public final class ReceiveModel {
     public var onSaved: (@MainActor (URL) -> Void)?
     /// Decides whether the phone may control this Mac.
     public var remote: RemoteGate?
+    /// Shows the agent's job to the phone.
+    public var jobs: JobDesk?
+    /// Told at which port this Mac listens, and nil when it stops.
+    public var onPort: (@MainActor (Int?) -> Void)?
     /// Gets text that the phone sends to the clipboard.
     public var onText: (@MainActor @Sendable (SentText) -> Void)?
 
@@ -121,10 +125,11 @@ public final class ReceiveModel {
             let server = LinkServer(
                 identity: mac, receiver: receiver, live: live,
                 takeText: { [weak self] text in await self?.take(text) },
-                remote: remote, log: log, isTrusted: trust
+                remote: remote, jobs: jobs, log: log, isTrusted: trust
             )
             let port = try await server.start(host: bindTo)
             self.server = server
+            onPort?(port)
             problem = nil
             Task { for await report in reports { show(report) } }
             network.whenExplained { [weak self] in self?.announce(mac.fingerprint, port: port, from: server) }
@@ -151,6 +156,7 @@ public final class ReceiveModel {
     private func stop() async {
         announcement = nil
         arriving = []
+        onPort?(nil)
         do {
             try await server?.cutOff()
         } catch {

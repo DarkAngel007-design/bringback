@@ -1,10 +1,11 @@
 package bringback.app
 
+import bringback.link.Job
 import bringback.link.RemoteAction
 import bringback.link.RemoteState
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.Job as Task
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,12 @@ interface RemoteWorld {
     suspend fun open(nonce: String): RemoteState?
 
     suspend fun command(action: RemoteAction, value: Int? = null): RemoteState
+
+    /** What the agent is doing, while the remote is open. */
+    suspend fun job(): Job?
+
+    /** Null if the answer did not arrive, or if another plan waits by now. */
+    suspend fun decide(job: Job, isApproved: Boolean): Job?
 }
 
 /** Decides what the Remote tab shows. The person has to unlock it each time. */
@@ -44,8 +51,13 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
 
     private val mutableScreen = MutableStateFlow<Screen>(Screen.Locked())
     val screen: StateFlow<Screen> = mutableScreen.asStateFlow()
-    private var work: Job? = null
-    private var clock: Job? = null
+    private val mutableJob = MutableStateFlow<Job?>(null)
+
+    /** Only ever set while the remote is open. */
+    val job: StateFlow<Job?> = mutableJob.asStateFlow()
+    private var work: Task? = null
+    private var clock: Task? = null
+    private var looking: Task? = null
 
     fun unlock() {
         if (mutableScreen.value !is Screen.Locked) return
@@ -71,6 +83,7 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
         clock?.cancel()
         val wasOpen = mutableScreen.value is Screen.Open
         mutableScreen.value = Screen.Locked()
+        forget()
         if (wasOpen) scope.launch { world.command(RemoteAction.CLOSE) }
     }
 
@@ -91,8 +104,36 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
         }
     }
 
+    /** The person has read [job] and decided. */
+    fun decide(job: Job, isApproved: Boolean) {
+        if (mutableScreen.value !is Screen.Open) return
+        scope.launch {
+            val now = world.decide(job, isApproved)
+            // Without an answer, ask what there is now. It may be another plan.
+            mutableJob.value = now ?: world.job()
+            // The Mac counts this as use.
+            if (now != null) mutableScreen.update { if (it is Screen.Open) it.copy(left = LASTS) else it }
+        }
+    }
+
+    private fun look() {
+        if (looking?.isActive == true) return
+        looking = scope.launch {
+            while (true) {
+                mutableJob.value = world.job()
+                delay(2.seconds)
+            }
+        }
+    }
+
+    private fun forget() {
+        looking?.cancel()
+        mutableJob.value = null
+    }
+
     private fun show(state: RemoteState) {
         clock?.cancel()
+        if (state is RemoteState.Open) look() else forget()
         mutableScreen.value = when (state) {
             is RemoteState.Open -> {
                 count()
@@ -114,5 +155,10 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
                 if (left <= 0) return@launch lock()
             }
         }
+    }
+
+    private companion object {
+        /** As long as the Mac waits, see `RemoteGate.patience`. */
+        const val LASTS = 120
     }
 }

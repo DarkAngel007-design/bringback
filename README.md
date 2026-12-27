@@ -18,7 +18,7 @@ This checks every example message in [`protocol/`](protocol/README.md) against i
 
 ### Open the Mac app
 
-You need a Mac with Apple Silicon, macOS 14 or later, and Xcode.
+You need a Mac with Apple Silicon, macOS 14.5 or later, and Xcode.
 
 To try the phone app without a phone, run `./scripts/virtual_phone.sh`. It opens a virtual phone and pairs it with a pretend Mac.
 
@@ -64,7 +64,7 @@ It shows its plan and waits for your yes. Then it writes `notes.pdf` in the curr
 | Folder | What it holds |
 | --- | --- |
 | `protocol/` | Message schemas and examples, shared by all three parts |
-| `mac/` | Mac app in Swift, macOS 14 or later, Apple Silicon only |
+| `mac/` | Mac app in Swift, macOS 14.5 or later, Apple Silicon only |
 | `android/` | Android app in Kotlin, Android 12 or later |
 | `agent/` | The agent, in Python |
 | `scripts/` | The pretend phone and other helpers |
