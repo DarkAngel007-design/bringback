@@ -95,6 +95,61 @@ def test_a_plan_that_breaks_a_rule_is_sent_back(bad: dict[str, Any], reason: str
     assert reason in script.complaint
 
 
+def ask_fast(script: Script, words: str = "I'm going out") -> Plan | Question | CannotDo:
+    return asyncio.run(plan_request(words, script.model, NOW, tries_fast=True))
+
+
+def test_a_simple_plan_needs_no_thinking() -> None:
+    script = Script(GOING_OUT)
+    assert isinstance(ask_fast(script), Plan)
+    assert script.thought == [False]
+
+
+@pytest.mark.parametrize(
+    "hasty",
+    [
+        steps(step("s1", "text_to_phone", text="I'm late")),
+        steps(step("s1", "calendar_on_phone", title="Gym", day="2026-12-29")),
+        {"question": "Which file?"},
+        {"cannot_do": "I have no tool."},
+    ],
+)
+def test_it_thinks_about_everything_else(hasty: dict[str, Any]) -> None:
+    script = Script(hasty, GOING_OUT)
+    answer = ask_fast(script)
+    assert isinstance(answer, Plan)
+    assert [s.tool for s in answer.steps] == ["find_file", "file_to_phone", "lock_mac"]
+    assert script.thought == [False, True]
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "Open the budget, no wait, the invoice",
+        "Lock the Mac at 11 tonight",
+        "Lock the Mac in ten minutes",
+        "Open Mail when the file is here",
+        "open mail actually don't",
+    ],
+)
+def test_it_thinks_about_times_conditions_and_second_thoughts(words: str) -> None:
+    script = Script(GOING_OUT)
+    ask_fast(script, words)
+    assert script.thought == [True]
+
+
+def test_two_bad_fast_plans_are_enough() -> None:
+    twice = steps(step("s1", "lock_mac"), step("s2", "lock_mac"))
+    script = Script(twice, twice, GOING_OUT)
+    assert isinstance(ask_fast(script), Plan)
+    assert script.thought == [False, False, True]
+
+
+def test_a_step_without_settings_may_leave_them_out() -> None:
+    bare = {"steps": [{"id": "s1", "tool": "lock_mac"}]}
+    assert isinstance(ask(Script(bare)), Plan)
+
+
 def test_today_without_a_time_is_not_the_past() -> None:
     today = steps(step("s1", "calendar_on_phone", title="Gym", day="2026-12-27"))
     assert isinstance(ask(Script(today)), Plan)

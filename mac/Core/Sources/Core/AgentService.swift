@@ -58,6 +58,15 @@ public actor AgentService {
         try ask(.ask(job: job, words: words), about: job)
     }
 
+    /// Starts the program if it does not run yet, which takes a second or two.
+    public func startEarly() throws { if running == nil { _ = try start() } }
+
+    /// The person is about to ask for something, so the model should be loaded. There is no answer.
+    public func warm() throws {
+        let line = try AgentRequest.warm(job: "job_warm").line()
+        try (running ?? start()).input.write(contentsOf: line)
+    }
+
     /// Runs a plan that the person approved. The files must be the ones it was made for.
     public func run(job: String, plan: AgentPlan, files: [URL], folder: URL) throws -> AsyncStream<AgentEvent> {
         try ask(.run(job: job, plan: plan, files: files, folder: folder), about: job)

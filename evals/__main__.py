@@ -46,7 +46,7 @@ async def try_one(case: Case, name: str) -> Outcome:
     start = time.monotonic()
     right = False
     try:
-        answer = await plan_request(case.say, model, NOW)
+        answer = await plan_request(case.say, model, NOW, tries_fast=name not in CLAUDES)
         right = is_right(case, answer)
         said = _say(answer)
     except ToolError as error:

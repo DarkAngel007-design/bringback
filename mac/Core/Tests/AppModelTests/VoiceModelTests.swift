@@ -3,72 +3,6 @@
 import Foundation
 import Testing
 
-@Suite struct WakeNameTests {
-    @Test(arguments: [
-        ("Hey, bring back.", ""), ("Hey bring back, put the receipt on my phone.", "put the receipt on my phone."),
-        (" Okay, bring back open Spotify", "open Spotify"), ("Hey Bringback, lock the Mac", "lock the Mac"),
-        ("He agreed. Hey, bring back, open Safari.", "open Safari."),
-        ("Hey bring back, open Mail. Hey, bring back, open Notes.", "open Notes.")
-    ])
-    func theNameIsFound(text: String, words: String) { #expect(WakeName.words(in: text) == words) }
-
-    @Test(arguments: [
-        "Please bring back the book tomorrow and open Spotify.", "We should bring back the old design.", "Hey",
-        "Bring back the old design.", "They, bring back", "Hey, bring backup", "I said okay bring back the car", ""
-    ])
-    func otherWordsAreNotTheName(text: String) { #expect(WakeName.words(in: text) == nil) }
-}
-
-/// Stands in for the microphone.
-@MainActor private final class FakeEars: Ears {
-    var isAvailable = true
-    var isAllowed = true
-    private(set) var isListening = false
-    private(set) var starts = 0
-    private var speech: AsyncThrowingStream<Heard, any Error>.Continuation?
-
-    func askForMicrophone() async -> Bool { isAllowed }
-
-    func listen() -> AsyncThrowingStream<Heard, any Error> {
-        let (stream, continuation) = AsyncThrowingStream<Heard, any Error>.makeStream()
-        speech = continuation
-        starts += 1
-        isListening = true
-        continuation.onTermination = { _ in Task { @MainActor in self.isListening = false } }
-        return stream
-    }
-
-    /// As macOS does it: the same piece again and again, with more words each time, and then once more.
-    func say(_ text: String) {
-        let words = text.split(separator: " ")
-        for count in 1...words.count { begin(words.prefix(count).joined(separator: " ")) }
-        speech?.yield(Heard(text, isFinal: true))
-    }
-
-    func begin(_ text: String) { speech?.yield(Heard(text, isFinal: false)) }
-    func end(_ text: String) { speech?.yield(Heard(text, isFinal: true)) }
-    func fail() { speech?.finish(throwing: CocoaError(.fileNoSuchFile)) }
-}
-
-/// Stands in for the Mac, and writes down what it was asked to do.
-@MainActor private final class FakeHands: Hands {
-    struct Refused: Error {}
-
-    let apps = ["Mail", "Microsoft Word", "Spotify"]
-    var isWorking = true
-    private(set) var did: [String] = []
-
-    private func work(_ what: String) throws {
-        guard isWorking else { throw Refused() }
-        did.append(what)
-    }
-
-    func open(app: String) async throws { try work("open \(app)") }
-    func open(link: URL) throws { try work("open \(link)") }
-    func sendToPhone(_ text: String) async -> Bool { (try? work("send \(text)")) != nil }
-    func lock() { try? work("lock") }
-}
-
 @MainActor @Suite(.timeLimit(.minutes(1))) final class VoiceModelTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "Voice \(UUID())")
     private let suite = "voice \(UUID())"
@@ -272,9 +206,9 @@ import Testing
     }
 
     @Test func oneStepThatMattersHoldsBackTheWholePlan() async throws {
-        let steps = #"{"tool":"open_app","args":{"name":"Word"}},{"tool":"file_to_phone","args":{}}"#
+        let steps = #"{"tool":"open_app","args":{"name":"Word"}},{"tool":"calendar_on_phone","args":{}}"#
         let model = try await model(ask: Self.planned(steps))
-        ears.say("Hey, bring back, open Word and put the receipt on my phone.")
+        ears.say("Hey, bring back, open Word and add dentist to my calendar.")
         try await until { model.screen == .plan(["The plan"]) }
         try await Task.sleep(for: .milliseconds(100))
         #expect(hands.did.isEmpty)
@@ -292,65 +226,85 @@ import Testing
     }
 }
 
-@Suite struct QuickWordsTests {
-    private static let apps = [
-        "GitHub Desktop", "Mail", "Microsoft Excel", "Microsoft Word", "Notes", "Spotify", "System Settings", "WhatsApp"
-    ]
-
-    @Test(arguments: [
-        ("Open Spotify.", "Spotify"), ("open what's app", "WhatsApp"), ("Please launch Word", "Microsoft Word"),
-        ("Can you open the Notes app, please?", "Notes"), ("start up settings", "System Settings")
-    ])
-    func appsAreFound(words: String, app: String) {
-        #expect(QuickWords.actions(for: words, apps: Self.apps) == [.openApp(app)])
+/// Files, and thinking ahead.
+extension VoiceModelTests {
+    private func file(_ name: String, age: TimeInterval = 0) -> FoundFile {
+        FoundFile(url: URL(filePath: "/Users/me/Documents/\(name)"), date: Date(timeIntervalSince1970: 9_000 - age))
     }
 
-    @Test(arguments: [
-        ("Open YouTube.", "https://www.youtube.com"), ("open example.org", "https://example.org"),
-        ("open the GitHub", "https://github.com")
-    ])
-    func sitesAreFound(words: String, link: String) {
-        let apps = Self.apps.filter { $0 != "GitHub Desktop" }
-        #expect(QuickWords.actions(for: words, apps: apps) == URL(string: link).map { [.openLink($0)] })
+    @Test func aFileLeavesTheMacOnlyAfterAYes() async throws {
+        hands.files = [file("Fee_Receipt 2026.pdf"), file("fees.txt")]
+        let model = try await model()
+        ears.say("Hey, bring back, put the fee receipt on my phone and lock the Mac.")
+        try await until { if case .review = model.screen { true } else { false } }
+        guard case .review(let review) = model.screen else { return }
+        #expect(review.needsYes)
+        #expect(review.sentences == ["Put “Fee_Receipt 2026.pdf” on your phone", "Lock the Mac"])
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(hands.did.isEmpty && asked().isEmpty)
+        model.approve()
+        model.approve()
+        try await until { self.hands.did.count == 2 }
+        #expect(hands.did == ["send Fee_Receipt 2026.pdf", "lock"])
     }
 
-    @Test func severalClearThingsAreDoneInOrder() {
-        let actions = QuickWords.actions(for: "Open Spotify, open Mail and then lock the Mac.", apps: Self.apps)
-        #expect(actions == nil, "a comma alone is not clear enough")
-        #expect(
-            QuickWords.actions(for: "Open Spotify, and then lock the Mac.", apps: Self.apps)
-                == [.openApp("Spotify"), .lockMac]
-        )
+    @Test func noMeansNo() async throws {
+        hands.files = [file("fee receipt.pdf")]
+        let model = try await model()
+        ears.say("Hey, bring back, send the fee receipt to my phone.")
+        try await until { if case .review = model.screen { true } else { false } }
+        model.dismiss()
+        model.approve()
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(hands.did.isEmpty && model.screen == .idle)
     }
 
-    @Test(arguments: ["Lock the Mac.", "lock my screen", "Please lock this computer"])
-    func lockingIsFound(words: String) { #expect(QuickWords.actions(for: words, apps: []) == [.lockMac]) }
-
-    @Test(arguments: [
-        "Open Spotify and send it to Bob", "open Microsoft", "open report.pdf", "open my notes about the Mac", "open",
-        "don't open Spotify", "lock the door", "Spotify", "open the file notes", ""
-    ])
-    func everythingElseGoesToTheModel(words: String) {
-        #expect(QuickWords.actions(for: words, apps: Self.apps) == nil)
+    @Test func theOnlyFileOpensAtOnceAndOneOfSeveralIsChosen() async throws {
+        hands.files = [file("timetable.png")]
+        let model = try await model()
+        ears.say("Hey, bring back, open my timetable.")
+        try await until { self.hands.did == ["open timetable.png"] }
+        let (old, new) = (file("report old.docx", age: 500), file("report new.docx"))
+        hands.files = [old, new]
+        ears.say("Hey, bring back, open the report.")
+        try await until { if case .review = model.screen { true } else { false } }
+        guard case .review(let review) = model.screen else { return }
+        #expect(!review.needsYes && review.choices[0].files == [new, old] && review.choices[0].chosen == new)
+        model.choose(file("another.docx"), for: review.choices[0].id)
+        model.choose(old, for: review.choices[0].id)
+        model.approve()
+        try await until { self.hands.did.last == "open report old.docx" }
     }
-}
 
-@Suite struct QuickActionTests {
-    private func actions(_ steps: String) -> [QuickAction]? {
-        AgentPlan(json: Data("{\"steps\":[\(steps)]}".utf8)).quickActions
+    @Test func withoutSuchANameTheModelDecides() async throws {
+        let steps = #"{"id":"s1","tool":"find_file","args":{"words":"rent"}},"#
+            + #"{"id":"s2","tool":"open_file","inputs":["s1"],"args":{}}"#
+        let model = try await model(ask: Self.planned(steps))
+        ears.say("Hey, bring back, open that thing about the flat.")
+        try await until { model.screen == .failed(.noFile("rent")) }
+        #expect(asked().count == 1)
+        // The words are only somewhere in the text, so it is a guess, and he looks at it first.
+        hands.textOf = file("scan.pdf")
+        ears.say("Hey, bring back, open that thing about the flat.")
+        try await until { if case .review = model.screen { true } else { false } }
+        #expect(hands.did.isEmpty)
     }
 
-    @Test(arguments: [
-        "", #"{"tool":"find_file","args":{"words":"x"}}"#, #"{"tool":"calendar_on_phone","args":{}}"#,
-        #"{"tool":"open_file","args":{}}"#, #"{"tool":"new_tool","args":{}}"#, #"{"args":{"name":"Mail"}}"#,
-        #"{"tool":"open_link","args":{"url":"file:///etc/passwd"}}"#, #"{"tool":"open_app","args":{}}"#,
-        #"{"tool":"open_link","args":{"url":"javascript:alert(1)"}}"#
-    ])
-    func onlyHarmlessStepsAreQuick(steps: String) { #expect(actions(steps) == nil) }
-
-    @Test func aLongPlanIsShownFirst() {
-        let lock = #"{"tool":"lock_mac","args":{}}"#
-        #expect(actions([lock, lock].joined(separator: ",")) == [.lockMac, .lockMac])
-        #expect(actions(Array(repeating: lock, count: 6).joined(separator: ",")) == nil)
+    @Test func itThinksAheadButWaitsForThePause() async throws {
+        let steps = #"{"tool":"lock_mac","args":{}}"#
+        var pauses = VoiceModel.Pauses()
+        pauses.more = .milliseconds(500)
+        let agent = AgentService(program: try FakeAgent.program(in: folder, ask: Self.planned(steps)))
+        let model = VoiceModel(ears: ears, hands: hands, agent: agent, defaults: defaults, pauses: pauses)
+        await model.turn(on: true)
+        try await until { self.ears.isListening }
+        ears.say("Hey, bring back, I'm leaving.")
+        try await until { self.asked() == ["I'm leaving."] }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(model.screen == .hearing("I'm leaving.") && hands.did.isEmpty)
+        // He was not finished, so the first answer counts for nothing.
+        ears.say("But not yet.")
+        try await until { self.hands.did == ["lock"] }
+        #expect(asked() == ["I'm leaving.", "I'm leaving. But not yet."])
     }
 }

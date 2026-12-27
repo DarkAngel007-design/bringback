@@ -976,6 +976,8 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **Cost:** The Mac stays awake while it watches, also on battery. Closing the lid makes it sleep, so that alert may arrive only once it is awake again. People who live with the owner may be in a photo, so they should know.
 
+**The owner is no alert:** After his first days with it, the owner asked why he got a photo of himself each time he unlocked his own Mac. Now a finger on the sensor, or an Apple Watch, causes no alert. macOS does not tell apps how a Mac was unlocked. So the app looks at how many keys were pressed in the last minute, and never at which. A password takes at least four. Somebody who touches the Mac or opens the lid may be the owner on the way to the sensor, so that photo waits 20 seconds and is deleted if a finger follows. A typed password still causes an alert, because somebody else could know it. So does a wrong one, and pulling the charger, both at once.
+
 **Changed in 060:** Whoever closes See and Control after unlocking the Mac is asked whether it should lock. In every other case it still locks.
 
 ---
@@ -1046,11 +1048,15 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 ## 065: Do harmless things right away, and ask only when it matters
 **Status:** Decided by the owner on 2026-12-27, after his first try: "if I want to open something, you just open it right away"
 
-**What:** A spoken request runs without a yes if every step is one of these: open an app, open a web page, put a text on the person's own phone, lock the Mac. Everything else shows its plan and waits: a file that leaves the Mac, a calendar entry, and any plan with more than five steps. One such step holds back the whole plan.
+**What:** A spoken request runs without a yes if every step is one of these: open an app, open a web page or a file, put a text on the person's own phone, lock the Mac. Everything else shows its plan and waits: a file that leaves the Mac, a calendar entry, and any plan with more than five steps. One such step holds back the whole plan.
 
 **Who decides:** Code does, from a fixed list in `QuickAction.swift`. The model still only proposes. It cannot mark a step as harmless, so a mistake or a trick in some text cannot skip the question. A new tool asks first until somebody adds it to the list.
 
 **No model for the simplest requests:** "Open Spotify", "lock the Mac" and "open WhatsApp and lock the Mac" are understood by plain code that knows the names of the apps. With computer voices, that took about one second after the last word, and about nine with the model on the first real try. Everything that is not completely clear goes to the model.
+
+**For later:** "Lock the Mac at 11 tonight" once gave a plan to lock it now. So a plan from the model always asks if the person named a time or a condition.
+
+**Made-up pages:** In one test, Qwen opened a web address that nobody had said. So a page from the model opens at once only if its name was in the person's words, and otherwise asks.
 
 **Who does it:** The Mac app, and not the agent. Only the app has the permissions and talks to the phone (rule 2), and it checks each step again, so only web pages can be opened as links.
 
@@ -1059,6 +1065,23 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 **Cost:** Anyone near the Mac, or a video, can say the name and open an app or a web page, or lock the Mac. None of that changes or sends away anything. There is no Undo for these, because there is nothing to take back.
 
 **Revisit if:** Something on the list turns out to do harm, or he is asked too often.
+
+---
+
+## 066: Find files by voice, and answer faster
+**Status:** Asked for by the owner on 2026-12-27
+
+**Finding:** The app looks in Desktop, Documents and Downloads, and macOS asks once for each. Spotlight searches all of it, and the app looks into the top folders by itself, because Spotlight needed minutes to notice new files. Every word has to be in the name. If there is no such name, it looks for the words in the text of the files, and then always asks. The search took about 0.1 seconds.
+
+**Before a file is used:** The person sees its real name, folder and date, and chooses if several fit. Only documents, pictures, sound, video and archives count. Programs, scripts and web pages do not, because opening one can run something. The app checks the file again right before it is used, after following links. Opening the only file that fits happens at once. Putting a file on the phone always needs a yes, as the safety rules say.
+
+**Faster:** Three things. "Put the fee receipt on my phone" is understood by code, if there is such a file. Qwen first answers without thinking, and that counts only for simple steps. For calendar entries, texts, questions, refusals and changes of mind it thinks, because it made its mistakes there. And the model starts when the person pauses, and not once the pause is over. The answer waits for the end of the pause.
+
+**Other options:** A smaller model, which would need its own tests. No thinking at all: 17 of 20 practice requests were right, with wrong days in the calendar.
+
+**Cost:** After a request, the model stays loaded for half an hour and takes about 8 GB of memory. Folders other than the three are not searched yet.
+
+**Revisit if:** He keeps files somewhere else, or 8 GB is too much for the Macs of other people.
 
 ---
 

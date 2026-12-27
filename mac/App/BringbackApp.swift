@@ -105,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking)
         guarding = Self.makeGuard(live: live, pairing: pairing, remote: remote, control: control)
         let agent = AgentService(program: Self.agent, log: { Self.logger.info("\($0)") })
-        voice = VoiceModel(ears: MacEars(), hands: MacHands { await clip.send($0) }, agent: agent)
+        voice = Self.makeVoice(agent: agent, clip: clip, sending: sending)
         let jobs = JobModel(agent: agent)
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
@@ -131,6 +131,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         receiving.giveScreen = { await control.screen($0) }
         receiving.unlock = { await unlocking.unlock($0) }
         receiving.desk = { try await desk.answer($0) }
+    }
+
+    private static func makeVoice(agent: AgentService, clip: ClipModel, sending: SendModel) -> VoiceModel {
+        let hands = MacHands(textToPhone: { await clip.send($0) }, fileToPhone: { sending.add([$0]) })
+        return VoiceModel(ears: MacEars(), hands: hands, agent: agent)
     }
 
     private static func makeGuard(

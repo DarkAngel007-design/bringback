@@ -10,6 +10,7 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.profiles import ModelProfile
 
 
 class Script:
@@ -17,11 +18,13 @@ class Script:
         self.answers = list(answers)
         self.asked: list[list[ModelMessage]] = []
         self.schemas: list[str] = []
-        self.model = FunctionModel(self._respond)
+        self.thought: list[object] = []
+        self.model = FunctionModel(self._respond, profile=ModelProfile(supports_thinking=True))
 
     def _respond(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         assert info.function_tools == [], "a model must never get a tool that does anything"
         self.asked.append(messages)
+        self.thought.append(info.model_request_parameters.thinking)
         self.schemas.append(str([tool.parameters_json_schema for tool in info.output_tools]))
         answer = self.answers.pop(0)
         # With several kinds of answer there is one output tool each. Take the one that fits.

@@ -148,10 +148,25 @@ OPEN = {"steps": [{"id": "s1", "tool": "open_app", "inputs": [], "args": {"name"
 def test_spoken_words_get_an_answer(
     answer: dict[str, Any], kind: str, field: str, text: object
 ) -> None:
-    script = Script(answer)
+    # A question or a no is thought about once more.
+    script = Script(answer, answer)
     (said,) = talk(script, {"type": "ask", "job_id": "job_1", "words": "open Spotify"})
     assert (said["type"], said[field]) == (kind, text)
     assert script.question == "open Spotify"
+
+
+@pytest.mark.parametrize("error", [None, OSError("closed")])
+def test_warming_up_says_nothing(monkeypatch: pytest.MonkeyPatch, error: OSError | None) -> None:
+    calls = []
+
+    def warm() -> None:
+        calls.append(1)
+        if error:
+            raise error
+
+    monkeypatch.setattr(service, "warm_up", warm)
+    assert talk(Script(), {"type": "warm", "job_id": "job_1"}) == []
+    assert calls == [1]
 
 
 def test_a_spoken_plan_cannot_run_yet(photo: Path) -> None:

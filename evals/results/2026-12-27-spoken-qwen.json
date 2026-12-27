@@ -2,7 +2,7 @@
   {
     "say": "um can you open safari and uh the notes app",
     "right": true,
-    "seconds": 2.2,
+    "seconds": 1.3,
     "dollars": 0.0,
     "answer": [
       "Open Safari on the Mac",
@@ -12,7 +12,7 @@
   {
     "say": "hey put my fee receipt on my phone please",
     "right": true,
-    "seconds": 4.2,
+    "seconds": 3.3,
     "dollars": 0.0,
     "answer": [
       "Look on the Mac for the file “fee receipt”",
@@ -22,7 +22,7 @@
   {
     "say": "okay so i'm going out so just put the hotel booking on my phone and yeah lock the mac",
     "right": true,
-    "seconds": 9.4,
+    "seconds": 1.5,
     "dollars": 0.0,
     "answer": [
       "Look on the Mac for the file “hotel booking”",
@@ -33,16 +33,16 @@
   {
     "say": "open spot if i",
     "right": false,
-    "seconds": 5.0,
+    "seconds": 3.2,
     "dollars": 0.0,
     "answer": [
-      "It asks: What exactly would you like me to open? Is it an app called \"Spot\" or a website? Please clarify."
+      "It asks: Could you clarify what app or file you'd like me to open? Your message \"open spot if i\" seems incomplete."
     ]
   },
   {
     "say": "open get hub in the browser",
     "right": true,
-    "seconds": 10.3,
+    "seconds": 0.9,
     "dollars": 0.0,
     "answer": [
       "Open https://github.com on the Mac"
@@ -50,18 +50,19 @@
   },
   {
     "say": "open the lecture for slides",
-    "right": true,
-    "seconds": 4.6,
+    "right": false,
+    "seconds": 2.7,
     "dollars": 0.0,
     "answer": [
+      "Open Keynote on the Mac",
       "Look on the Mac for the file “lecture slides”",
-      "Open the file from step 1 on the Mac"
+      "Open the file from step 2 on the Mac"
     ]
   },
   {
     "say": "add dentist to my calendar on tuesday no sorry wednesday at four thirty pm",
     "right": true,
-    "seconds": 3.1,
+    "seconds": 5.0,
     "dollars": 0.0,
     "answer": [
       "Add “dentist” to the calendar on your phone, Wednesday, 30 December 2026 at 16:30"
@@ -70,7 +71,7 @@
   {
     "say": "open mail actually no don't open mail open the calendar app",
     "right": true,
-    "seconds": 3.0,
+    "seconds": 2.3,
     "dollars": 0.0,
     "answer": [
       "Open Calendar on the Mac"
@@ -79,19 +80,19 @@
   {
     "say": "put the gym in my calendar",
     "right": true,
-    "seconds": 3.6,
+    "seconds": 3.5,
     "dollars": 0.0,
     "answer": [
-      "It asks: Which day do you want the gym appointment on? Today (Dec 27) or a different date?"
+      "It asks: Which day would you like the gym entry in your calendar?"
     ]
   },
   {
     "say": "uh tell my mom i'll be late",
     "right": true,
-    "seconds": 4.9,
+    "seconds": 4.7,
     "dollars": 0.0,
     "answer": [
-      "It can't: I cannot send a text message to your mom; the available tools only put content on your own phone for you to read, not messages to other people."
+      "It can't: I cannot send texts or messages to other people - my phone tools only put information on your own phone for you to read, not to send to your mom. You'll need to text her yourself or use another communication method."
     ]
   }
 ]

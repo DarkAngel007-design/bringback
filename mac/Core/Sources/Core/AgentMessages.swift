@@ -25,6 +25,7 @@ enum AgentRequest {
     case plan(job: String, instruction: String, files: [URL])
     case ask(job: String, words: String)
     case run(job: String, plan: AgentPlan, files: [URL], folder: URL)
+    case warm(job: String)
     case cancel(job: String)
 
     /// One line of JSON.
@@ -40,6 +41,8 @@ enum AgentRequest {
                 "type": "run", "job_id": job, "files": files.map(\.path), "folder": folder.path,
                 "plan": try JSONSerialization.jsonObject(with: plan.json)
             ]
+        case .warm(let job):
+            values = ["type": "warm", "job_id": job]
         case .cancel(let job):
             values = ["type": "cancel", "job_id": job]
         }

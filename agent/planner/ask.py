@@ -3,9 +3,13 @@
 The model gets the sentence and the forms in `actions.py`. It has nothing else: no files, no tools
 that do anything, no internet. Its answer is a plan, a question or "I can't". Code then checks the
 plan and sends it back with the reason if a rule is broken, twice at most.
+
+A local model first answers without thinking, which takes a third of the time. That answer counts
+only if it is a plan of simple steps. For everything else it has made mistakes, so it thinks.
 """
 
 import datetime as dt
+import re
 
 from pydantic import Field
 from pydantic_ai import Agent, ModelRetry, RunContext
@@ -19,6 +23,8 @@ from agent.planner.planner import PlanError, plan_type
 from agent.planner.step import Strict
 
 LONGEST = 2000
+NO_ANSWER = "The model did not answer. Check that Ollama is open."
+NO_PLAN = "No sensible plan came out. Try saying it in other words."
 
 INSTRUCTIONS = """\
 You plan small jobs on a person's own Mac and Android phone. You get what the person said. Answer
@@ -30,6 +36,20 @@ with the steps that do it, using only the tools you are given.
 - People rarely know the exact name of a file. Search with the words they used. Do not ask for it.
 - Ask a question only if a step is impossible without the answer, such as the day of an event.
 - If the person changes their mind in the sentence, only the last wish counts."""
+
+
+# Without thinking, Qwen got every plan right that has only these steps. It put wrong days into the
+# calendar, and took a message for somebody else for a text for the person. See `evals/README.md`.
+SIMPLE = {"open_app", "open_link", "find_file", "open_file", "file_to_phone", "lock_mac"}
+
+# Somebody who changes their mind, or wants it at another time or only in some case. In a hurry,
+# Qwen took the first wish and not the last, and locked the Mac now and not at eleven.
+NEEDS_THOUGHT = re.compile(
+    r"\b(no|not|don't|wait|sorry|actually|instead|rather|i mean|scratch that"
+    r"|tonight|tomorrow|later|when|whenever|once|until|every|if|unless|after|before"
+    r"|at \w+|in \w+ (minutes?|hours?|days?))\b",
+    re.IGNORECASE,
+)
 
 
 class Question(Strict):
@@ -61,23 +81,45 @@ def check_actions(plan: Plan, now: dt.datetime) -> list[str]:
     return problems
 
 
-async def plan_request(words: str, model: Model, now: dt.datetime) -> Plan | Question | CannotDo:
+async def plan_request(
+    words: str, model: Model, now: dt.datetime, *, tries_fast: bool = False
+) -> Plan | Question | CannotDo:
     """Ask the model for a plan. A plan that is returned has passed every check.
 
-    `now` is the time on the person's clock, without a time zone.
+    `now` is the time on the person's clock, without a time zone. `tries_fast` is for local models.
     """
     if not words.strip():
         raise PlanError("Say what should happen.")
     if len(words) > LONGEST:
         raise PlanError(f"That is too long. Use up to {LONGEST} characters.")
 
+    if tries_fast and not NEEDS_THOUGHT.search(words):
+        try:
+            answer = await _ask(words, model, now, thinks=False)
+        except UnexpectedModelBehavior:
+            answer = None
+        except ModelAPIError as error:
+            raise PlanError(NO_ANSWER) from error
+        if isinstance(answer, Plan) and all(step.tool in SIMPLE for step in answer.steps):
+            return answer
+    try:
+        return await _ask(words, model, now, thinks=True)
+    except ModelAPIError as error:
+        raise PlanError(NO_ANSWER) from error
+    except UnexpectedModelBehavior as error:
+        raise PlanError(NO_PLAN) from error
+
+
+async def _ask(
+    words: str, model: Model, now: dt.datetime, *, thinks: bool
+) -> Plan | Question | CannotDo:
     planner = Agent(
         model,
         output_type=[plan_type(ACTIONS), Question, CannotDo],
         instructions=f"{INSTRUCTIONS}\n\n{_calendar(now)}",
-        # Without thinking, Qwen said that it had no tool for things it has a tool for.
-        model_settings=ModelSettings(thinking=True, max_tokens=3000, timeout=120),
-        retries=2,
+        model_settings=ModelSettings(thinking=thinks, max_tokens=3000, timeout=120),
+        # Two fast tries still take less time than thinking once.
+        retries=2 if thinks else 1,
     )
 
     @planner.output_validator
@@ -89,14 +131,9 @@ async def plan_request(words: str, model: Model, now: dt.datetime) -> Plan | Que
             raise ModelRetry("\n".join(problems))
         return plan
 
-    try:
-        answer = (await planner.run(words)).output
-    except ModelAPIError as error:
-        raise PlanError("The model did not answer. Check that Ollama is open.") from error
-    except UnexpectedModelBehavior as error:
-        raise PlanError("No sensible plan came out. Try saying it in other words.") from error
+    answer = (await planner.run(words)).output
     if not isinstance(answer, Plan | Question | CannotDo):
-        raise PlanError("No sensible plan came out. Try saying it in other words.")
+        raise PlanError(NO_PLAN)
     return answer
 
 

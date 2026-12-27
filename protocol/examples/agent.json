@@ -54,6 +54,10 @@
       "job_id": "job_01",
       "type": "ask",
       "words": "open Spotify"
+    },
+    {
+      "job_id": "job_01",
+      "type": "warm"
     }
   ],
   "from_agent": [

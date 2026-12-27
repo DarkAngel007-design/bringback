@@ -6,7 +6,7 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Added
 
-- Say "Hey Bringback, open Spotify" to the Mac, and it opens right away. It also opens web pages, puts a text on your phone and locks the Mac. For anything else it shows a plan at the notch, and does not carry it out yet. A switch in the menu bar panel turns it on. It needs macOS 26
+- Say "Hey Bringback, open Spotify" to the Mac, and it opens right away. It also opens web pages, puts a text on your phone and locks the Mac. It finds your files too, opens them, and puts them on your phone after your yes. For calendar entries it only shows a plan so far. A switch in the menu bar panel turns it on. It needs macOS 26
 - Ask the agent for something on the Mac and the phone in your own words, and see its plan. It does not carry it out yet
 - 50 test requests that count how often the plans are right, for Qwen on the Mac or for Claude through your own Claude Code
 - When a file arrives, the Mac shows a preview at the notch, with Ask the Agent, Open and Show in Finder
@@ -17,7 +17,7 @@ Versions follow [semantic versioning](https://semver.org).
 - Slide a photo up on the phone, and it comes out of the notch on the Mac, which turns liquid for it
 - Unpairing on one device unpairs the other at the same moment, if both are on
 - Files dropped on the notch for the phone are pulled into it
-- Watch the Mac while it is locked, and get a photo on the phone when somebody uses it
+- Watch the Mac while it is locked, and get a photo on the phone when somebody uses it. Unlocking it with your own finger causes no alert
 - Choose whether the Mac stays unlocked when leaving See and Control
 - Unlock a locked Mac from the phone, with the password kept on the phone behind a finger
 - See and Control has large buttons for the open apps, the menus, shortcuts and all Mac keys, and a closer look

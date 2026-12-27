@@ -54,6 +54,18 @@ def _add_our_entry() -> None:
         raise ModelAPIError(OUR_ENTRY, f"Ollama could not prepare it: {error}") from error
 
 
+def warm_up() -> None:
+    """Load the model, and keep it for half an hour. Loading takes several seconds."""
+    _add_our_entry()
+    request = Request(  # noqa: S310 always this Mac
+        f"{OLLAMA}/api/generate",
+        json.dumps({"model": OUR_ENTRY, "keep_alive": "30m"}).encode(),
+        {"Content-Type": "application/json"},
+    )
+    with urlopen(request, timeout=60) as answer:  # noqa: S310
+        answer.read()
+
+
 def local_model() -> Model:
     """The model on this Mac. Nothing leaves the computer."""
     provider = OllamaProvider(base_url=f"{OLLAMA}/v1")

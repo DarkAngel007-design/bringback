@@ -18,10 +18,11 @@ from pathlib import Path
 from typing import Annotated, Literal, TextIO
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic_ai.exceptions import ModelAPIError
 from pydantic_ai.models import Model
 
 from agent.files import JobFile, collect
-from agent.model import local_model
+from agent.model import local_model, warm_up
 from agent.planner.ask import Question, plan_request
 from agent.planner.describe import describe, unused
 from agent.planner.plan import CannotDo, Plan, check_plan
@@ -54,6 +55,12 @@ class AskRequest(Message):
     words: str
 
 
+class WarmRequest(Message):
+    """The person is about to ask for something, so the model should be ready. It has no answer."""
+
+    type: Literal["warm"]
+
+
 class RunRequest(Message):
     """`files` must be the same as when the plan was made. New files go into `folder`."""
 
@@ -68,7 +75,7 @@ class CancelRequest(Message):
 
 
 type Request = Annotated[
-    PlanRequest | AskRequest | RunRequest | CancelRequest,
+    PlanRequest | AskRequest | WarmRequest | RunRequest | CancelRequest,
     Field(discriminator="type"),
 ]
 
@@ -117,7 +124,9 @@ class Failed(Message):
 
 type Answer = Planned | Declined | Asked | Started | Done | Failed
 
-REQUEST: TypeAdapter[PlanRequest | AskRequest | RunRequest | CancelRequest] = TypeAdapter(Request)
+REQUEST: TypeAdapter[PlanRequest | AskRequest | WarmRequest | RunRequest | CancelRequest] = (
+    TypeAdapter(Request)
+)
 ANSWER: TypeAdapter[Answer] = TypeAdapter(Annotated[Answer, Field(discriminator="type")])
 
 
@@ -137,10 +146,19 @@ class Service:
                 continue
             if earlier := self._jobs.pop(request.job_id, None):
                 earlier.cancel()
-            if not isinstance(request, CancelRequest):
+            if isinstance(request, WarmRequest):
+                self._jobs[request.job_id] = asyncio.create_task(self._warm())
+            elif not isinstance(request, CancelRequest):
                 self._jobs[request.job_id] = asyncio.create_task(self._answer(request))
         for job in self._jobs.values():
             job.cancel()
+
+    async def _warm(self) -> None:
+        try:
+            await asyncio.to_thread(warm_up)
+        except (OSError, ModelAPIError) as error:
+            # The question itself comes next, and tells the person what is wrong.
+            print(f"Could not warm up: {type(error).__name__}", file=sys.stderr, flush=True)
 
     async def _answer(self, request: PlanRequest | AskRequest | RunRequest) -> None:
         job_id = request.job_id
@@ -174,7 +192,7 @@ class Service:
         )
 
     async def _ask(self, request: AskRequest) -> Answer:
-        plan = await plan_request(request.words, self._model, dt.datetime.now())
+        plan = await plan_request(request.words, self._model, dt.datetime.now(), tries_fast=True)
         if isinstance(plan, CannotDo):
             return Declined(job_id=request.job_id, reason=plan.cannot_do)
         if isinstance(plan, Question):

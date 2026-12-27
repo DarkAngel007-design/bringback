@@ -13,6 +13,8 @@ actor AlertPost {
     private let folder: URL
     private let send: Send
     private var isSending = false
+    /// These wait a moment, because the next thing may show that it was the owner. They are saved, but not sent.
+    private var held: Set<String> = []
 
     init(folder: URL, send: @escaping Send) {
         self.folder = folder
@@ -20,7 +22,8 @@ actor AlertPost {
     }
 
     /// Saved first, because whoever takes the Mac may close it in the next moment.
-    func add(_ alert: GuardAlert) throws {
+    func add(_ alert: GuardAlert, isHeld: Bool = false) throws {
+        if isHeld { held.insert(alert.id) }
         try FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
         )
@@ -30,13 +33,24 @@ actor AlertPost {
         for old in waiting().dropLast(Self.most) { try? FileManager.default.removeItem(at: old) }
     }
 
+    /// It was not the owner, or nobody can tell any more.
+    func release(_ id: String) { held.remove(id) }
+
+    /// It was the owner. The photos of just now are deleted, and never leave this Mac.
+    func dropHeld() {
+        for file in waiting() where isHeld(file) { try? FileManager.default.removeItem(at: file) }
+        held = []
+    }
+
+    private func isHeld(_ file: URL) -> Bool { held.contains { file.lastPathComponent.contains($0) } }
+
     /// The oldest first. Stops at the first that does not arrive, and returns how many still wait.
     @discardableResult
     func flush(now: Date = .now) async -> Int {
-        guard !isSending else { return waiting().count }
+        guard !isSending else { return waiting().count { !isHeld($0) } }
         isSending = true
         defer { isSending = false }
-        while let next = waiting().first {
+        while let next = waiting().first(where: { !isHeld($0) }) {
             do {
                 if let date = Self.date(of: next), now.timeIntervalSince(date) < Self.lasts {
                     try await send(Data(contentsOf: next))
@@ -44,7 +58,7 @@ actor AlertPost {
                 try FileManager.default.removeItem(at: next)
             } catch { break }
         }
-        return waiting().count
+        return waiting().count { !isHeld($0) }
     }
 
     /// The phone that they were for is not paired any more.

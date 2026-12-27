@@ -24,6 +24,8 @@ struct VoiceView: View {
             }
         case .doing(let text):
             row("arrow.up.forward.app", text, isQuiet: false, isMoving: false)
+        case .review(let review):
+            VoiceReviewView(review: review, voice: voice)
         case .plan(let sentences):
             VStack(alignment: .leading, spacing: 10) {
                 Text("This is the plan").font(.callout.weight(.medium))
@@ -61,6 +63,74 @@ struct VoiceView: View {
             Spacer(minLength: 0)
         }
     }
+}
+
+/// What waits for a yes, with the real files, so that nobody sends the wrong one.
+private struct VoiceReviewView: View {
+    let review: VoiceReview
+    let voice: VoiceModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(review.needsYes ? "Shall I do this?" : "Which one do you mean?").font(.callout.weight(.medium))
+            if review.sentences.count > 1 || review.choices.isEmpty { PlanSteps(sentences: review.sentences) }
+            ForEach(review.choices) { choice in
+                VStack(spacing: 2) {
+                    ForEach(choice.files, id: \.self) { file in
+                        FileRow(file: file, isChosen: file == choice.chosen, isOnly: choice.files.count == 1) {
+                            voice.choose(file, for: choice.id)
+                        }
+                    }
+                }
+            }
+            HStack {
+                Button("Cancel") { voice.dismiss() }
+                Spacer()
+                Button(yes) { voice.approve() }.buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    /// Says what happens, if it is only one thing.
+    private var yes: String {
+        guard review.sentences.count == 1, let step = review.steps.last else { return "Go Ahead" }
+        return switch step {
+        case .fileToPhone: "Put on Phone"
+        case .openFile: "Open"
+        default: "Go Ahead"
+        }
+    }
+}
+
+private struct FileRow: View {
+    let file: FoundFile
+    let isChosen: Bool
+    let isOnly: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            HStack(spacing: 8) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
+                    .resizable().frame(width: 26, height: 26).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(file.name).font(.callout).lineLimit(1).truncationMode(.middle)
+                    Text("\(place) · \(file.date.formatted(date: .abbreviated, time: .omitted))")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if isChosen, !isOnly { Image(systemName: "checkmark").foregroundStyle(.secondary) }
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(.white.opacity(isChosen ? 0.14 : 0), in: .rect(cornerRadius: 8))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .help(file.url.path)
+    }
+
+    private var place: String { file.url.deletingLastPathComponent().lastPathComponent }
 }
 
 /// The switch for calling the agent by its name, in the panel.

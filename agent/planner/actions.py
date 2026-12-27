@@ -96,14 +96,14 @@ class OpenFile(FileAction):
     """Opens a file on the Mac."""
 
     tool: Literal["open_file"]
-    args: NoArgs
+    args: NoArgs = NoArgs()
 
 
 class FileToPhone(FileAction):
     """Puts a file from the Mac on the person's own phone."""
 
     tool: Literal["file_to_phone"]
-    args: NoArgs
+    args: NoArgs = NoArgs()
 
 
 class TextToPhone(Action):
@@ -126,7 +126,7 @@ class LockMac(Action):
     can_undo = False
 
     tool: Literal["lock_mac"]
-    args: NoArgs
+    args: NoArgs = NoArgs()
 
 
 # The tools that a request to the two devices can use.

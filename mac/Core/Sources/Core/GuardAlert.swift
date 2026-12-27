@@ -8,7 +8,7 @@ public struct GuardAlert: Equatable, Sendable {
         case unplugged
         case lidOpened = "lid_opened"
         case lidClosed = "lid_closed"
-        /// With the right password or a finger, at the Mac itself.
+        /// With the right password, at the Mac itself. A finger is the owner's, and no alert.
         case unlocked
     }
 

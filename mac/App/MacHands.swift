@@ -1,11 +1,18 @@
 import AppKit
 import AppModel
 
-/// Opens apps and web pages on this Mac, and locks it. None of it needs a permission.
+/// Opens apps, web pages and documents on this Mac, and locks it. Only the documents need a permission.
 struct MacHands: Hands {
     enum Trouble: Error { case refused }
 
-    let toPhone: @MainActor (String) async -> Bool
+    let textToPhone: @MainActor (String) async -> Bool
+    let fileToPhone: @MainActor (URL) -> Void
+    private let files = MacFiles()
+
+    init(textToPhone: @escaping @MainActor (String) async -> Bool, fileToPhone: @escaping @MainActor (URL) -> Void) {
+        self.textToPhone = textToPhone
+        self.fileToPhone = fileToPhone
+    }
 
     var apps: [String] { Self.places.keys.sorted() }
 
@@ -18,9 +25,20 @@ struct MacHands: Hands {
         guard NSWorkspace.shared.open(link) else { throw Trouble.refused }
     }
 
-    func sendToPhone(_ text: String) async -> Bool { await toPhone(text) }
+    func sendToPhone(_ text: String) async -> Bool { await textToPhone(text) }
 
     func lock() { RealMacControls().lock() }
+
+    func find(_ words: String) async -> FoundFiles { await files.find(words) }
+
+    func open(file: URL) throws {
+        guard MacFiles.mayUse(file), NSWorkspace.shared.open(file) else { throw Trouble.refused }
+    }
+
+    func sendToPhone(file: URL) throws {
+        guard MacFiles.mayUse(file) else { throw Trouble.refused }
+        fileToPhone(file)
+    }
 
     /// Looked up each time, because apps come and go. Some are in a folder of their own.
     private static var places: [String: URL] {

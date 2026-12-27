@@ -53,7 +53,7 @@ private let examples = URL(filePath: #filePath)
         let mine: [AgentRequest] = [
             .plan(job: "job_01", instruction: "make notes", files: files),
             .run(job: "job_01", plan: plan, files: files, folder: URL(filePath: "/tmp/job_01")), .cancel(job: "job_01"),
-            .ask(job: "job_01", words: "open Spotify")
+            .ask(job: "job_01", words: "open Spotify"), .warm(job: "job_01")
         ]
         #expect(mine.count == asked.count)
         for (request, example) in zip(mine, asked) {

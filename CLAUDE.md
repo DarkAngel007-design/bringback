@@ -104,7 +104,7 @@ One job: intake, plan, validate, approve, run, check, deliver.
 - A replan after a failed check needs a new approval if its steps differ from the approved ones
 - Pin the exact Pydantic AI version, because it releases often. Set `PYDANTIC_AI_NO_VERSION_CHECK=1` and `PYDANTIC_AI_NO_BANNER=1` so offline mode makes no outside calls
 - First tools: `ocr_image` (the model looks at the photo, with Apple Vision as the second reader), `copy_page` (a page as it looks, with typed words in their places), `write_notes` (a model call with no tools), `make_pdf`, `make_word`, `extract_fields`, `append_csv`, `make_excel`, `convert_file`, `find_files`
-- Tools for the two devices (062): `open_app`, `open_link`, `find_file`, `open_file`, `file_to_phone`, `text_to_phone`, `calendar_on_phone`, `lock_mac`. The Mac app runs `open_app`, `open_link`, `text_to_phone` and `lock_mac` right away, without a yes (065). The others are only planned so far
+- Tools for the two devices (062): `open_app`, `open_link`, `find_file`, `open_file`, `file_to_phone`, `text_to_phone`, `calendar_on_phone`, `lock_mac`. The Mac app runs all but `calendar_on_phone`, which is only planned so far. `file_to_phone` needs a yes, and the others run right away (065, 066)
 
 ### Safety rules
 

@@ -22,7 +22,9 @@ final class RealMacSenses: MacSenses {
         if wrongPasswords == nil || idle < 15 { wrongPasswords = LockScreen.wrongPasswords }
         return GuardSample(
             isLocked: LockScreen.isLocked, idle: idle, hasPower: hasPower, isLidOpen: isLidOpen,
-            wrongPasswords: wrongPasswords, isPhoneInside: isPhoneInside()
+            wrongPasswords: wrongPasswords, isPhoneInside: isPhoneInside(),
+            // Only how many, to tell a typed password from a finger.
+            keys: Int(CGEventSource.counterForEventType(.hidSystemState, eventType: .keyDown))
         )
     }
 

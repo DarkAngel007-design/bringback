@@ -29,20 +29,23 @@ public final class GuardModel {
     private let post: AlertPost
     private let defaults: UserDefaults
     private let pause: Duration
+    private let ownerNeeds: Duration
     private let logger = Logger(subsystem: AppInfo.name, category: "guard")
     private var watching: Task<Void, Never>?
     private var following: Task<Void, Never>?
 
     public static var folder: URL { URL.applicationSupportDirectory.appending(path: "\(AppInfo.name)/alerts") }
 
-    /// `pause` is the time between two looks.
+    /// `pause` is the time between two looks, and `ownerNeeds` the time from a touch to the finger on the sensor.
     public init(
         senses: any MacSenses, live: LivePhone, folder: URL = GuardModel.folder, defaults: UserDefaults = .standard,
-        pause: Duration = .seconds(1), pair: @escaping @MainActor () -> (mac: DeviceIdentity, phone: PairedPhone)?
+        pause: Duration = .seconds(1), ownerNeeds: Duration = .seconds(20),
+        pair: @escaping @MainActor () -> (mac: DeviceIdentity, phone: PairedPhone)?
     ) {
         self.senses = senses
         self.defaults = defaults
         self.pause = pause
+        self.ownerNeeds = ownerNeeds
         post = AlertPost(folder: folder) { message in
             guard let pair = await pair(), let place = live.address else { throw LinkError.closedEarly }
             try await LinkClient(identity: pair.mac).send(alert: message, to: place, expecting: pair.phone.fingerprint)
@@ -94,7 +97,11 @@ public final class GuardModel {
             var watchman = Watchman()
             while !Task.isCancelled {
                 guard let self else { return }
-                if let what = watchman.look(at: self.senses.sample(), date: .now) { await self.report(what) }
+                switch watchman.look(at: self.senses.sample(), date: .now) {
+                case .alert(let what): await self.report(what)
+                case .owner: await self.ownerIsHere()
+                case nil: break
+                }
                 try? await Task.sleep(for: pause)
             }
         }
@@ -109,6 +116,13 @@ public final class GuardModel {
         senses.stayAwake(false)
     }
 
+    /// Unlocked with a finger. Whoever touched the Mac a moment ago was the same person.
+    private func ownerIsHere() async {
+        logger.info("Unlocked by its owner")
+        await post.dropHeld()
+        waiting = await post.flush()
+    }
+
     private func report(_ what: GuardAlert.What) async {
         let date = Date.now
         logger.info("Noticed \(what.rawValue, privacy: .public)")
@@ -120,11 +134,20 @@ public final class GuardModel {
                 if !senses.mayPhotograph { problem = .mayNotPhotograph }
             }
         }
-        do { try await post.add(GuardAlert(what, at: date, photo: photo)) } catch {
+        let alert = GuardAlert(what, at: date, photo: photo)
+        // The owner also touches the Mac before unlocking it. Everything else is told at once.
+        let isHeld = what == .touched || what == .lidOpened
+        do { try await post.add(alert, isHeld: isHeld) } catch {
             logger.error("Could not save an alert: \(error)")
         }
         // Watching goes on in the meantime.
-        Task { await deliver() }
+        Task { [ownerNeeds] in
+            if isHeld {
+                try? await Task.sleep(for: ownerNeeds)
+                await post.release(alert.id)
+            }
+            await deliver()
+        }
     }
 
     private func deliver() async {
