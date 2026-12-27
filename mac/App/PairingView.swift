@@ -135,6 +135,7 @@ struct CompareView: View {
             .accessibilityLabel(code.map(String.init).joined(separator: " "))
         Text("If your phone shows other digits or an error, cancel.")
             .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        fromAnywhere
         // Neither button answers to Return, so nobody confirms by accident.
         HStack {
             Button("Cancel") { Task { await pairing.cancel() } }
@@ -142,6 +143,18 @@ struct CompareView: View {
             Button("They Match") { Task { await pairing.confirm() } }.buttonStyle(.borderedProminent)
         }
         .controlSize(.large)
+    }
+
+    private var fromAnywhere: some View {
+        Toggle(isOn: Binding { pairing.isAllowedFromAnywhere } set: { pairing.isAllowedFromAnywhere = $0 }) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Also reach this Mac when you're out").font(.callout)
+                Text("Goes over the internet, always encrypted. The Mac has to be awake.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .toggleStyle(.checkbox)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

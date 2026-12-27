@@ -828,7 +828,7 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 ## 053: Reach the Mac from anywhere with iroh
 **Status:** Accepted by the owner on 2026-12-27, for the time until a release. Before a release, decide again between a relay of our own, a paid plan of iroh, and Tailscale
 
-**What:** Outside the home Wi-Fi, the two devices find each other with iroh, a library that connects devices by their keys. It tries a direct connection first. If that fails, a relay passes the traffic on. Our own TLS with the saved keys runs inside of it, unchanged, so neither iroh nor a relay is trusted with anything. It is off until the person turns it on at the Mac.
+**What:** Outside the home Wi-Fi, the two devices find each other with iroh, a library that connects devices by their keys. It tries a direct connection first. If that fails, a relay passes the traffic on. Our own TLS with the saved keys runs inside of it, unchanged, so neither iroh nor a relay is trusted with anything. Pairing asks at the Mac whether the phone may do this, with yes already chosen, and a switch in the menu bar panel changes it later. The owner first had it off until it was turned on, but then one finds out when it is too late, away from the Mac.
 
 **What it changes:** Version 1 was to have no relay. A relay cannot read anything, but it sees that the two talk, when, how much, and from which addresses. There are still no accounts.
 

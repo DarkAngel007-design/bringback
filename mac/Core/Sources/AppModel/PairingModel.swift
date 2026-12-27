@@ -28,6 +28,11 @@ public final class PairingModel {
     /// The paired phone. Kept here as well as in `phones`, because the app watches it for changes.
     public private(set) var phone: PairedPhone?
 
+    /// The person's answer while pairing: may the new phone also come from outside of the Wi-Fi?
+    public var isAllowedFromAnywhere = true
+    /// Called with that answer once a phone is paired, and not if pairing ends in any other way.
+    @ObservationIgnored public var onPaired: ((_ isAllowedFromAnywhere: Bool) -> Void)?
+
     /// The name of a phone that has just unpaired by itself, for a short message.
     public var lastLeft: String?
 
@@ -97,6 +102,7 @@ public final class PairingModel {
     public func showCode() async {
         await stopPairing()
         guard let identity, let phones else { return await load() }
+        isAllowedFromAnywhere = true
         let session = PairingSession(
             identity: identity,
             phones: phones,
@@ -191,7 +197,10 @@ public final class PairingModel {
     private func show(_ event: PairingSession.Event) {
         switch event {
         case .compare(let name, let code): screen = .compare(name: name, code: code, until: deadline)
-        case .ended(.paired), .ended(.declined): goHome()
+        case .ended(.paired):
+            goHome()
+            onPaired?(isAllowedFromAnywhere)
+        case .ended(.declined): goHome()
         case .ended(.expired): screen = .notice(.expired)
         case .ended(.notSaved): screen = .notice(.phoneNotSaved)
         }

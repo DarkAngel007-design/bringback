@@ -86,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         self.anywhere = anywhere
         receiving.onPort = { anywhere.serverChanged(to: $0) }
+        pairing.onPaired = { anywhere.paired(isAllowed: $0) }
         let events = live.events()
         Task { for await event in events { if case .here = event { await desk.phoneIsHere() } } }
     }

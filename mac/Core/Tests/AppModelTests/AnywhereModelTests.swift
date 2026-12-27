@@ -53,6 +53,39 @@ private final class FakeTunnel: Tunnel {
         #expect(!model.isOn)
     }
 
+    /// The answer while pairing counts for the new phone, whatever was set for the one before.
+    @Test func pairingSetsItForTheNewPhone() async throws {
+        var paired = PairedPhone(fingerprint: Fingerprint(publicKey: [1]), name: "Old")
+        let model = AnywhereModel(tunnel: tunnel, live: live, store: store, defaults: defaults, phone: { paired })
+        model.serverChanged(to: 5000)
+        model.paired(isAllowed: true)
+        let said = Locked<[String]>([])
+        let old = live.opened {} say: { text in said.with { $0.append(text) } }
+        _ = live.received(.ready(port: 1), on: old, from: "10.0.0.2")
+        _ = live.received(.anywhere(id), on: old, from: "10.0.0.2")
+        try await wait { model.state == .ready }
+        let heard = said.with { $0.count }
+
+        // The app hears of the new phone after the answer, while the old one is still on the line.
+        paired = PairedPhone(fingerprint: Fingerprint(publicKey: [2]), name: "New")
+        model.paired(isAllowed: true)
+        model.phoneChanged()
+        try await wait { model.state == .waitingForPhone && !tunnel.isOpen.with { $0 } }
+        #expect(model.isOn && said.with { $0.count } == heard)
+
+        let new = live.opened {}
+        _ = live.received(.ready(port: 1), on: new, from: "10.0.0.3")
+        _ = live.received(.anywhere(String(repeating: "c", count: 64)), on: new, from: "10.0.0.3")
+        try await wait { model.state == .ready }
+        #expect(tunnel.did.with { $0.last } == "open for cc to 5000")
+
+        paired = PairedPhone(fingerprint: Fingerprint(publicKey: [3]), name: "Third")
+        model.paired(isAllowed: false)
+        model.phoneChanged()
+        try await wait { model.state == .off }
+        #expect(!model.isOn)
+    }
+
     /// The phone had left the Wi-Fi before the switch was turned on, so it could not find this Mac.
     @Test func itIsNotReadyBeforeThePhoneKnowsTheWay() async throws {
         let paired = PairedPhone(fingerprint: Fingerprint(publicKey: [1]), name: "Pixel 8")

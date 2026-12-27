@@ -14,7 +14,7 @@ public protocol Tunnel: Sendable {
     func back(from source: Int) -> PhoneAddress?
 }
 
-/// Lets the paired phone reach this Mac from anywhere, once the person at the Mac has turned it on.
+/// Lets the paired phone reach this Mac from anywhere, if the person at the Mac allows it. Pairing asks for that.
 ///
 /// The tunnel only carries what the two say to each other anyway. That stays encrypted with the keys
 /// from pairing, and the server still refuses everyone else.
@@ -75,6 +75,20 @@ public final class AnywhereModel {
         self.isOn = isOn
         defaults.set(isOn, forKey: Self.key)
         tellPhone()
+        update()
+    }
+
+    /// Call when a phone was paired just now, with what the person at the Mac has answered.
+    public func paired(isAllowed: Bool) {
+        guard isAllowed, let now = phone(), var keys = load() ?? fresh() else { return turn(on: false) }
+        // The same phone may still be on the line. Another one hears of it when it says hello.
+        if keys.paired == now.fingerprint { return turn(on: true) }
+        keys.phone = nil
+        keys.paired = now.fingerprint
+        keys.isToldToPhone = nil
+        guard save(keys) else { return turn(on: false) }
+        isOn = true
+        defaults.set(true, forKey: Self.key)
         update()
     }
 

@@ -113,6 +113,26 @@ private final class TestStore: SecretStore, @unchecked Sendable {
         #expect(try PairedPhones(store: store).current?.fingerprint == phone.fingerprint)
     }
 
+    @Test func theAnswerAboutAnywhereCountsOnceAPhoneIsPaired() async throws {
+        let model = model()
+        var answers: [Bool] = []
+        model.onPaired = { answers.append($0) }
+        await model.load()
+        for answer in [false, true] {
+            await model.showCode()
+            // It is asked anew each time, with yes chosen.
+            #expect(model.isAllowedFromAnywhere)
+            _ = try await scan(model, with: .generate(), name: "Pixel 8")
+            try await wait(model) { if case .compare = $0 { true } else { false } }
+            model.isAllowedFromAnywhere = answer
+            await model.confirm()
+            try await wait(model) { if case .paired = $0 { true } else { false } }
+        }
+        await model.showCode()
+        await model.cancel()
+        #expect(answers == [false, true])
+    }
+
     /// Sending and receiving start and stop because of this, so a missed change means neither works.
     @Test func everyChangeOfPhoneCanBeNoticed() async throws {
         let model = model()
