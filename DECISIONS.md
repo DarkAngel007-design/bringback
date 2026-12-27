@@ -66,6 +66,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 049 | Sliding a photo to the Mac | Proposed | Chunk 2 |
 | 050 | Copy and links between the two clipboards | Proposed | Chunk 2 |
 | 051 | A real window for the Mac app | Accepted | Chunk 2 |
+| 052 | The phone as a locked remote | Accepted | Chunk 2 |
 
 ---
 
@@ -803,6 +804,23 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 **Other options:** Only a list, only a conversation, or only a small window. The owner tried them as a working sample and wanted all of them in one.
 
 **Cost:** More views to keep working. Text that is sent is now stored on the Mac, where it was not before.
+
+---
+
+## 052: The phone as a locked remote
+**Status:** Accepted by the owner on 2026-12-27. The encryption is part of the review in 016
+
+**What:** A tab on the phone that can lock the Mac, keep it awake and set its volume. Approving the agent's plans comes next. There are only these fixed commands. Nothing can run a program, type, move the mouse or unlock the Mac.
+
+**The lock:** Being paired is not enough. The first time, the person at the Mac has to allow it. The phone then makes a second key in the Android Keystore, which signs only once for each finger or PIN. To open the remote, the phone signs a new random number from the Mac, together with the Mac's own fingerprint. The Mac checks that, and then takes commands for two minutes after the last one. It closes by itself, so this does not depend on the phone app behaving. The app also closes it as soon as it is no longer in front.
+
+**Face unlock:** Android lets only its strongest class of sensors use such a key. On the owner's Samsung the finger counts, and the face does not. The PIN always works.
+
+**Locking the screen** uses a function of macOS that is not documented, because there is no public one. If it goes away, the display is turned off instead.
+
+**Other options:** Only an unlock screen in the app, which a changed app could skip. A signature for each command, which would ask for the finger each time. Full mouse and keyboard, which would give whoever holds the unlocked phone the whole Mac.
+
+**Cost:** It works on the same Wi-Fi only, and only while the Mac is awake.
 
 ---
 

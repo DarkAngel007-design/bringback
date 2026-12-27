@@ -26,7 +26,7 @@ In:
 
 Out:
 - Automatic clipboard sync from Android (Android only lets the focused app or keyboard read the clipboard)
-- Notification or screen mirroring, accounts, cloud relay, general control of the Mac
+- Notification or screen mirroring, accounts, cloud relay, general control of the Mac. A few fixed buttons behind a lock are in, see decision 052
 
 ## Architecture
 
@@ -88,7 +88,7 @@ Every message after pairing uses one envelope:
 { "v": 1, "type": "job.create", "id": "msg_01", "job_id": "job_01", "body": {} }
 ```
 
-Types in version 1: `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result`, `error`, `phone.ready`, `drag.start`, `drag.move`, `drag.end`, `pair.end`, `text.send`.
+Types in version 1: `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result`, `error`, `phone.ready`, `drag.start`, `drag.move`, `drag.end`, `pair.end`, `text.send`, `remote.hello`, `remote.enroll`, `remote.open`, `remote.command`, `remote.reply`.
 
 JSON Schemas in `protocol/` are the source of truth. Swift, Kotlin and Python must all validate against the same example messages.
 

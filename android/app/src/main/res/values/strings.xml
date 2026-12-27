@@ -42,6 +42,24 @@
         <item quantity="one">From your Mac, and %d more</item>
         <item quantity="other">From your Mac, and %d more</item>
     </plurals>
+    <string name="tab_send">Send</string>
+    <string name="tab_remote">Remote</string>
+    <string name="remote_title">Your Mac,\nin your hand.</string>
+    <string name="remote_text">Lock your Mac, keep it awake and set its volume. It opens with your finger or your PIN, and locks again by itself.</string>
+    <string name="remote_unlock">Unlock Remote</string>
+    <string name="remote_unlock_text">So that nobody else controls your Mac</string>
+    <string name="remote_asking">Click Allow on your Mac. It asks at the top of the screen, only this once.</string>
+    <string name="remote_refused">Your Mac did not allow it. Unlock again to ask once more.</string>
+    <string name="remote_not_unlocked">It stayed locked. Try again with your finger or your PIN.</string>
+    <string name="remote_no_lock">Your phone has no screen lock. Set a PIN or a fingerprint first, so that nobody else controls your Mac.</string>
+    <string name="remote_set_lock">Set a Screen Lock</string>
+    <string name="remote_open">All yours.</string>
+    <string name="remote_lock">Lock the remote now</string>
+    <string name="remote_time">Locks in %1$d:%2$02d</string>
+    <string name="remote_lock_mac">Lock Mac</string>
+    <string name="remote_awake">Keep Mac awake</string>
+    <string name="remote_volume">Volume of your Mac</string>
+    <string name="remote_no_volume">Your Mac’s speakers have no volume to set.</string>
     <string name="history">History</string>
     <string name="history_empty">Nothing yet. Whatever you send or get shows up here, with the date and time.</string>
     <string name="history_sent">Sent to your Mac</string>

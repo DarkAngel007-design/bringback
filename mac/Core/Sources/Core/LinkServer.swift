@@ -28,6 +28,7 @@ public actor LinkServer {
     /// The main server, for the paired phone. It takes files if there is a `receiver`, and answers
     /// `GET /v1/hello`, which proves the link works. With `live`, the phone can keep a line open.
     ///
+    /// `remote` decides about the phone as a remote. Without it, there is none.
     /// `takeText` gets what the phone sends to the clipboard. Without it, text is refused.
     ///
     /// `log` receives short messages about refused connections. They never hold keys or content.
@@ -36,6 +37,7 @@ public actor LinkServer {
         receiver: FileReceiver? = nil,
         live: LivePhone? = nil,
         takeText: (@Sendable (SentText) async -> Void)? = nil,
+        remote: RemoteGate? = nil,
         log: @escaping @Sendable (String) -> Void = { _ in },
         isTrusted: @escaping TrustCheck
     ) {
@@ -47,6 +49,9 @@ public actor LinkServer {
                 else { return LinkReply(status: 400) }
                 await takeText(sent)
                 return LinkReply(status: 200, json: ["v": 1])
+            }
+            if let remote, request.method == "POST", request.path == "/v1/remote" {
+                return await remote.answer(request.body.message(), from: request.device, mac: identity.fingerprint)
             }
             return await receiver?.answer(request) ?? LinkReply(status: 404)
         }

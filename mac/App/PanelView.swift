@@ -10,6 +10,7 @@ struct PanelView: View {
     let presence: PresenceModel
     let network: NetworkAccess
     let clip: ClipModel
+    let remote: RemoteModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -17,6 +18,7 @@ struct PanelView: View {
             header
             PairingView(pairing: pairing, isHere: presence.isHere)
             if pairing.pair != nil { sendClipboard }
+            if remote.isAllowed { remoteRow }
             SendingView(sending: sending)
             ReceivedView(files: receiving.recent)
             if network.isBlocked { blocked }
@@ -25,6 +27,22 @@ struct PanelView: View {
         .frame(width: 300)
         // Tries again if the Keychain could not be read when the app opened.
         .task { await pairing.load() }
+    }
+
+    private var remoteRow: some View {
+        HStack {
+            Image(systemName: "av.remote")
+                .foregroundStyle(remote.isOpen ? .green : .secondary).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Remote").font(.callout)
+                Text(remote.isOpen ? "Open on your phone" : remote.isKeptAwake ? "Keeps this Mac awake" : "Locked")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if remote.isKeptAwake { Button("Let Sleep") { remote.stayAwake(false) } }
+            Button("Turn Off") { remote.turnOff() }
+        }
+        .controlSize(.small)
     }
 
     private var sendClipboard: some View {

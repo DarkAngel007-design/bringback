@@ -1,0 +1,275 @@
+import Crypto
+import Foundation
+
+/// What the phone may do on this Mac. There is no way to run anything else.
+public enum RemoteAction: Equatable, Sendable {
+    case status, lock
+    case awake(Bool)
+    /// From 0 to 100.
+    case volume(Int)
+}
+
+public struct RemoteStatus: Equatable, Sendable {
+    /// Nil if the speakers have no volume to set.
+    public let volume: Int?
+    public let isAwake: Bool
+
+    public init(volume: Int?, isAwake: Bool) {
+        self.volume = volume
+        self.isAwake = isAwake
+    }
+}
+
+/// Decides whether the paired phone may control this Mac right now.
+///
+/// Being paired is not enough. The phone also has to sign something new with a key that works only
+/// right after its person has unlocked it, with a finger or the PIN. That opens the remote for a
+/// short time, and this Mac closes it again by itself.
+public actor RemoteGate {
+    /// What the gate needs from the app.
+    public struct Hooks: Sendable {
+        let ask: @Sendable () async -> Bool
+        let act: @Sendable (RemoteAction) async -> RemoteStatus
+        let openUntil: @Sendable (Date?) async -> Void
+
+        /// `ask` asks the person at this Mac. `openUntil` is told whenever the remote opens, goes on or closes.
+        public init(
+            ask: @escaping @Sendable () async -> Bool,
+            act: @escaping @Sendable (RemoteAction) async -> RemoteStatus,
+            openUntil: @escaping @Sendable (Date?) async -> Void
+        ) {
+            self.ask = ask
+            self.act = act
+            self.openUntil = openUntil
+        }
+    }
+
+    private struct Allowed: Codable {
+        let phone: Fingerprint
+        let key: Data
+    }
+
+    private struct Session {
+        let token: [UInt8]
+        var end: Date
+    }
+
+    private static let item = "remote-key"
+    /// Closed after this long without a command.
+    static let patience: TimeInterval = 120
+
+    private let store: any SecretStore
+    private let hooks: Hooks
+    private let log: @Sendable (String) -> Void
+    private let now: @Sendable () -> Date
+    private var allowed: Allowed?
+    private var isLoaded = false
+    private var isAsking = false
+    private var nonce: (value: String, end: Date)?
+    private var session: Session?
+
+    public init(
+        store: any SecretStore, hooks: Hooks,
+        log: @escaping @Sendable (String) -> Void = { _ in }, now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        self.store = store
+        self.hooks = hooks
+        self.log = log
+        self.now = now
+    }
+
+    /// Whether this phone may open the remote.
+    public func allows(_ phone: Fingerprint) -> Bool {
+        load()
+        return allowed?.phone == phone
+    }
+
+    /// Forgets the key, unless it belongs to this phone.
+    public func keepOnly(_ phone: Fingerprint?) async throws {
+        load()
+        if let phone, allowed?.phone == phone { return }
+        try await turnOff()
+    }
+
+    public func turnOff() async throws {
+        load()
+        // Closed first, so that a Keychain that says no does not leave the remote open.
+        nonce = nil
+        allowed = nil
+        await close()
+        try store.remove(Self.item)
+    }
+
+    func answer(_ json: Data?, from phone: Fingerprint, mac: Fingerprint) async -> LinkReply {
+        guard let json, let message = RemoteMessage(json: json) else { return LinkReply(status: 400) }
+        load()
+        switch message {
+        case .hello:
+            return idle(phone)
+        case .enroll(let key):
+            return await enroll(key, for: phone)
+        case .open(let answered, let signature):
+            return await open(answered, signature, from: phone, mac: mac)
+        case .command(let token, let action):
+            return await obey(action, token, from: phone)
+        }
+    }
+
+    private func load() {
+        guard !isLoaded else { return }
+        do {
+            allowed = try store.read(Self.item).map { try JSONDecoder().decode(Allowed.self, from: $0) }
+            isLoaded = true
+        } catch {
+            // Stays off, and the next question tries again.
+            log("Could not read the key of the remote: \(error)")
+        }
+    }
+
+    private func enroll(_ key: Data, for phone: Fingerprint) async -> LinkReply {
+        if allowed?.phone == phone, allowed?.key == key { return idle(phone) }
+        guard !isAsking else { return reply(["state": "refused"]) }
+        isAsking = true
+        let isWelcome = await hooks.ask()
+        isAsking = false
+        guard isWelcome else { return reply(["state": "refused"]) }
+        do {
+            let new = Allowed(phone: phone, key: key)
+            try store.write(Self.item, JSONEncoder().encode(new))
+            await close()
+            allowed = new
+        } catch {
+            log("Could not save the key of the remote: \(error)")
+            return reply(["state": "off"])
+        }
+        return idle(phone)
+    }
+
+    private func open(
+        _ answered: String, _ signature: Data, from phone: Fingerprint, mac: Fingerprint
+    ) async -> LinkReply {
+        let expected = nonce
+        // It works once, also if the signature is wrong.
+        nonce = nil
+        guard let allowed, allowed.phone == phone, let expected, expected.value == answered, now() < expected.end,
+              let key = try? P256.Signing.PublicKey(derRepresentation: allowed.key),
+              let signed = try? P256.Signing.ECDSASignature(derRepresentation: signature),
+              key.isValidSignature(signed, for: Self.proof(mac: mac, nonce: answered))
+        else {
+            log("Refused to open the remote")
+            return idle(phone)
+        }
+        let token = Self.random()
+        session = Session(token: Array(token.utf8), end: now().addingTimeInterval(Self.patience))
+        await hooks.openUntil(session?.end)
+        return await status(after: .status, extra: ["token": token])
+    }
+
+    private func obey(_ action: RemoteAction?, _ token: String, from phone: Fingerprint) async -> LinkReply {
+        guard allowed?.phone == phone, let open = session, now() < open.end,
+              // Takes equally long for every wrong token.
+              SHA256.hash(data: Array(token.utf8)) == SHA256.hash(data: open.token)
+        else {
+            if let end = session?.end, now() >= end { await close() }
+            return idle(phone)
+        }
+        guard let action else {
+            await close()
+            return idle(phone)
+        }
+        session?.end = now().addingTimeInterval(Self.patience)
+        await hooks.openUntil(session?.end)
+        return await status(after: action)
+    }
+
+    private func close() async {
+        guard session != nil else { return }
+        session = nil
+        await hooks.openUntil(nil)
+    }
+
+    private func status(after action: RemoteAction, extra: [String: Any] = [:]) async -> LinkReply {
+        let status = await hooks.act(action)
+        var body: [String: Any] = ["state": "open", "seconds": Int(Self.patience), "awake": status.isAwake]
+        if let volume = status.volume { body["volume"] = min(max(volume, 0), 100) }
+        return reply(body.merging(extra) { $1 })
+    }
+
+    /// Not open. If this phone may open it, it gets something new to sign.
+    private func idle(_ phone: Fingerprint) -> LinkReply {
+        guard allowed?.phone == phone else { return reply(["state": "off"]) }
+        let new = Self.random()
+        nonce = (new, now().addingTimeInterval(Self.patience))
+        return reply(["state": "ready", "nonce": new])
+    }
+
+    private func reply(_ body: [String: Any]) -> LinkReply {
+        LinkReply(status: 200, json: [
+            "v": 1, "type": "remote.reply", "id": "msg_" + UUID().uuidString.lowercased(), "body": body
+        ])
+    }
+
+    /// Names this Mac, so that another one cannot pass the answer on.
+    static func proof(mac: Fingerprint, nonce: String) -> Data {
+        Data("bringback remote 1\n\(mac)\n\(nonce)".utf8)
+    }
+
+    private static func random() -> String {
+        var generator = SystemRandomNumberGenerator()
+        return (0..<32).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max, using: &generator)) }.joined()
+    }
+}
+
+/// What the phone says. See `protocol/schemas/remote.*`.
+enum RemoteMessage: Equatable {
+    case hello
+    case enroll(Data)
+    case open(nonce: String, signature: Data)
+    /// Without an action, the phone closes the remote.
+    case command(token: String, RemoteAction?)
+
+    /// Refuses anything the schemas refuse.
+    init?(json: Data) {
+        guard let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+              Set(object.keys) == ["v", "type", "id", "body"], object["v"] as? Int == 1,
+              let id = object["id"] as? String, FileOffer.isID(id, prefix: "msg_"),
+              let body = object["body"] as? [String: Any]
+        else { return nil }
+        let keys = Set(body.keys)
+        switch object["type"] as? String {
+        case "remote.hello" where keys.isEmpty:
+            self = .hello
+        case "remote.enroll" where keys == ["key"]:
+            guard let key = Self.data(body["key"]), (try? P256.Signing.PublicKey(derRepresentation: key)) != nil
+            else { return nil }
+            self = .enroll(key)
+        case "remote.open" where keys == ["nonce", "signature"]:
+            guard let nonce = Self.hex(body["nonce"]), let signature = Self.data(body["signature"]) else { return nil }
+            self = .open(nonce: nonce, signature: signature)
+        case "remote.command" where keys.isSubset(of: ["token", "action", "value"]):
+            guard let token = Self.hex(body["token"]), let action = body["action"] as? String else { return nil }
+            let value = body["value"] as? Int
+            switch (action, body["value"] == nil) {
+            case ("close", true): self = .command(token: token, nil)
+            case ("status", true): self = .command(token: token, .status)
+            case ("lock", true): self = .command(token: token, .lock)
+            case ("awake_on", true): self = .command(token: token, .awake(true))
+            case ("awake_off", true): self = .command(token: token, .awake(false))
+            case ("volume", false):
+                guard let value, (0...100).contains(value) else { return nil }
+                self = .command(token: token, .volume(value))
+            default: return nil
+            }
+        default:
+            return nil
+        }
+    }
+
+    private static func hex(_ value: Any?) -> String? {
+        (value as? String).flatMap { Fingerprint(hex: $0) == nil ? nil : $0 }
+    }
+
+    private static func data(_ value: Any?) -> Data? {
+        (value as? String).flatMap { (60...200).contains($0.utf8.count) ? Data(base64Encoded: $0) : nil }
+    }
+}

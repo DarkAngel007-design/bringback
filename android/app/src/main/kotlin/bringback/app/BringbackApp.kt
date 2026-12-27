@@ -18,6 +18,9 @@ import bringback.link.FileSource
 import bringback.link.Fingerprint
 import bringback.link.LiveLine
 import bringback.link.PreparedFile
+import bringback.link.Remote
+import bringback.link.RemoteAction
+import bringback.link.RemoteState
 import bringback.link.SentText
 import bringback.link.TextSender
 import bringback.link.TransferException
@@ -63,6 +66,9 @@ class BringbackApp : Application() {
 
     /** What the person has put away with Hide or Done. The home screen shows the rest in large. */
     var seen by mutableStateOf(emptySet<Pair<Long, Boolean>>())
+
+    /** Also outlives a turn of the phone, but it locks when the person leaves. */
+    val remote by lazy { RemoteModel(scope, RealRemoteWorld(this)) }
 
     /** What was sent and is off the home screen, because the person has seen that it is there. */
     var putAway by mutableStateOf(emptySet<Long>())
@@ -135,6 +141,8 @@ class BringbackApp : Application() {
     fun forgetMac() {
         ConnectionService.stop(this)
         pairedMac.forget()
+        // The next Mac asks its own person, about a new key.
+        RemoteKey(this).forget()
         arrivals.forget()
     }
 
@@ -155,6 +163,37 @@ class BringbackApp : Application() {
 }
 
 val Context.bringback: BringbackApp get() = applicationContext as BringbackApp
+
+/** The remote over the secure link, with its own key in the Keystore. */
+private class RealRemoteWorld(private val app: BringbackApp) : RemoteWorld {
+    private val key = RemoteKey(app)
+    private var remote: Pair<Fingerprint, Remote>? = null
+
+    override val hasScreenLock get() = key.hasScreenLock
+
+    override suspend fun hello() = with { it.hello() }
+
+    override suspend fun enroll() = with { it.enroll(withContext(Dispatchers.IO) { key.load() }) }
+
+    override suspend fun open(nonce: String): RemoteState? = with { remote ->
+        key.sign(remote.proof(nonce))?.let { remote.open(nonce, it) } ?: RemoteState.Ready(nonce)
+    }
+
+    override suspend fun command(action: RemoteAction, value: Int?) = with { it.command(action, value) }
+
+    private suspend fun with(work: suspend (Remote) -> RemoteState): RemoteState {
+        val (identity, mac) = try {
+            withContext(Dispatchers.IO) { KeystoreIdentity.load() to app.pairedMac.load() }
+        } catch (_: IOException) {
+            return RemoteState.Away
+        }
+        if (mac == null) return RemoteState.Away
+        val now = remote?.takeIf { it.first == mac.key }?.second ?: Remote(identity, mac.key) {
+            app.connection?.address ?: MacFinder(app).find(mac.key, mac.host, isThorough = false)
+        }.also { remote = mac.key to it }
+        return work(now)
+    }
+}
 
 /** What to tell the person after text was sent. */
 fun TextSender.End.words(text: SentText): Int = when (this) {

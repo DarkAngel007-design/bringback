@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "type": "remote.reply",
+  "id": "msg_01HZR",
+  "body": {
+    "state": "open",
+    "token": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+    "seconds": 120,
+    "volume": 40,
+    "awake": false
+  }
+}

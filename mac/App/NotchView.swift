@@ -9,6 +9,7 @@ struct NotchModels {
     let network: NetworkAccess
     let jobs: JobModel
     let clip: ClipModel
+    let remote: RemoteModel
 }
 
 /// What grows out of the notch. It is empty unless there is something to show.
@@ -24,11 +25,15 @@ struct NotchView: View {
     @State private var retired: SendModel.Headline?
     /// Set for a moment after pairing, so the person sees that it worked.
     @State private var justPaired: String?
+    /// Set for a moment when the phone opens the remote, so that nobody uses it unseen.
+    @State private var showsRemote = false
 
     private enum Content: Equatable {
         case compare(name: String, code: String, until: Date)
         case paired(String)
         case left(String)
+        case askRemote(String)
+        case remoteOpen
         case sending(SendModel.Headline)
         case receiving(ReceiveModel.Headline)
         case drop
@@ -46,9 +51,11 @@ struct NotchView: View {
         }
         if let justPaired { return .paired(justPaired) }
         if let left = pairing.lastLeft { return .left(left) }
+        if let phone = models.remote.asking { return .askRemote(phone) }
         if shape.swallows > 0 { return nil }
         if sending.isDragging { return .drop }
         if models.jobs.screen != .idle { return .job }
+        if showsRemote { return .remoteOpen }
         if let clip = models.clip.headline { return .clip(clip) }
         let outgoing = sending.headline == retired ? nil : sending.headline
         if let outgoing, outgoing.needsPerson { return .sending(outgoing) }
@@ -71,6 +78,11 @@ struct NotchView: View {
         .onChange(of: isTyping) { onTyping(isTyping) }
         .onChange(of: pairing.screen) { before, now in celebrate(before, now) }
         .task(id: sending.headline) { await retireWhenOld() }
+        .task(id: models.remote.isOpen) {
+            showsRemote = models.remote.isOpen
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { showsRemote = false }
+        }
         .task(id: pairing.lastLeft) { await forgetWhoLeft() }
         .task(id: justPaired) {
             try? await Task.sleep(for: .seconds(2.5))
@@ -99,6 +111,11 @@ struct NotchView: View {
             case .left(let name):
                 Label("\(name) has unpaired", systemImage: "link.badge.minus")
                     .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+            case .askRemote(let phone):
+                AskRemote(phone: phone, remote: models.remote)
+            case .remoteOpen:
+                Label("Remote opened on your phone", systemImage: "av.remote")
+                    .font(.callout.weight(.medium)).lineLimit(1)
             case .sending(let headline):
                 NotchContent(headline: headline, sending: sending, network: models.network)
             case .receiving(let headline):
@@ -131,6 +148,33 @@ struct NotchView: View {
         guard let headline = sending.headline, case .waiting = headline else { return }
         try? await Task.sleep(for: .seconds(4))
         if !Task.isCancelled { retired = headline }
+    }
+}
+
+/// Only the person at this Mac can let a phone control it.
+private struct AskRemote: View {
+    let phone: String
+    let remote: RemoteModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "av.remote").font(.title3).foregroundStyle(.secondary).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Let “\(phone)” control this Mac?").font(.callout.weight(.medium))
+                    Text("It can lock the screen, keep the Mac awake and set the volume, each time after a "
+                        + "fingerprint or PIN on the phone.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Spacer()
+                Button("Don't Allow") { remote.answer(false) }
+                Button("Allow") { remote.answer(true) }.buttonStyle(.borderedProminent)
+            }
+            .controlSize(.small)
+        }
     }
 }
 

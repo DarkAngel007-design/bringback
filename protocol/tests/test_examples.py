@@ -33,6 +33,11 @@ EXPECTED_FAILURES = {
     "drag.move": ("$.body.out", "maximum"),  # further away than there is
     "drag.end": ("$.body", "required"),  # does not say whether it was dropped
     "text.send": ("$.body.text", "pattern"),  # would open something that is not a web page
+    "remote.hello": ("$.body", "additionalProperties"),  # tries to talk its way in
+    "remote.enroll": ("$.body.key", "pattern"),  # is not a key
+    "remote.open": ("$.body", "required"),  # has no signature
+    "remote.command": ("$.body.action", "enum"),  # wants more than there is
+    "remote.reply": ("$.body", "required"),  # says ready, but not what to sign
     "pair.end": ("$.body", "additionalProperties"),  # tries to unpair somebody else
 }
 ENVELOPE_TYPES = sorted(EXPECTED_FAILURES)

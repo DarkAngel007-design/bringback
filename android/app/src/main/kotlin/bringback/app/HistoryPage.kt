@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,18 +61,17 @@ fun HistoryPage(open: (Arrived) -> Unit, close: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 12.dp),
+                Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 24.dp),
                 Arrangement.SpaceBetween,
                 Alignment.CenterVertically
             ) {
-                IconButton(close) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
+                Text(
+                    stringResource(R.string.history),
+                    Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.headlineLarge
+                )
                 if (all.isNotEmpty()) Clear(history)
             }
-            Text(
-                stringResource(R.string.history),
-                Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 20.dp).semantics { heading() },
-                style = MaterialTheme.typography.headlineLarge
-            )
             if (all.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
                     Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.titleLarge)

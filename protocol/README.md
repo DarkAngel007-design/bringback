@@ -22,6 +22,11 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `drag.move` | Phone to Mac | It is here now, and this far on its way to you |
 | `drag.end` | Phone to Mac | The finger let go, and it was dropped or not |
 | `text.send` | Either way | Put this text into your clipboard. If it is a link, open it too. Sent with `POST /v1/text` |
+| `remote.hello` | Phone to Mac | May this phone control you? This and the next three are sent with `POST /v1/remote` |
+| `remote.enroll` | Phone to Mac | Here is the key that opens the remote. Ask your person |
+| `remote.open` | Phone to Mac | My person has unlocked it, and here is the proof |
+| `remote.command` | Phone to Mac | Lock the screen, stay awake, or set the volume |
+| `remote.reply` | Mac to phone | The remote is off, ready, refused or open |
 | `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. The Mac sends it with `POST /v1/unpair` |
 
 ## Pairing

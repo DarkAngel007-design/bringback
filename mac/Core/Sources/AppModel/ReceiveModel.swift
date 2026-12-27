@@ -46,6 +46,8 @@ public final class ReceiveModel {
 
     /// Called once for each file that has arrived.
     public var onSaved: (@MainActor (URL) -> Void)?
+    /// Decides whether the phone may control this Mac.
+    public var remote: RemoteGate?
     /// Gets text that the phone sends to the clipboard.
     public var onText: (@MainActor @Sendable (SentText) -> Void)?
 
@@ -119,7 +121,7 @@ public final class ReceiveModel {
             let server = LinkServer(
                 identity: mac, receiver: receiver, live: live,
                 takeText: { [weak self] text in await self?.take(text) },
-                log: log, isTrusted: trust
+                remote: remote, log: log, isTrusted: trust
             )
             let port = try await server.start(host: bindTo)
             self.server = server

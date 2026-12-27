@@ -18,7 +18,8 @@ struct BringbackApp: App {
         MenuBarExtra {
             PanelView(
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
-                presence: delegate.presence, network: delegate.network, clip: delegate.clip
+                presence: delegate.presence, network: delegate.network, clip: delegate.clip,
+                remote: delegate.remote
             )
         } label: {
             Image("MenuBar")
@@ -38,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let jobs: JobModel
     let clip: ClipModel
     let library: LibraryModel
+    let remote: RemoteModel
     private var notch: NotchController?
     private var slide: SlideWindow?
     private var shortcut: SendShortcut?
@@ -69,6 +71,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sending.onSent = { library.add($0, .sent) }
         receiving.onSaved = { library.add($0, .received) }
         clip.onText = { library.add($0, $1) }
+        let remote = RemoteModel(store: KeychainStore(), controls: RealMacControls(), phone: { pairing.phone })
+        self.remote = remote
+        receiving.remote = remote.gate
         jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
     }
 
@@ -78,7 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let models = NotchModels(
-            pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs, clip: clip
+            pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs, clip: clip,
+            remote: remote
         )
         let slide = SlideWindow(presence: presence)
         self.slide = slide
@@ -98,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor [self] in
                 presence.phoneChanged()
                 sending.phoneChanged()
+                remote.phoneChanged()
                 receiving.phoneChanged(pairing.pair, trust: pairing.trust)
                 followPhone()
             }

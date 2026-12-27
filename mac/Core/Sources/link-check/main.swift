@@ -7,6 +7,8 @@
 //   serve                        start the main server and report its port
 //   send <port> <fingerprint> <path>   send a file to a device on this Mac
 //   live                         wait for the next thing the phone says on its open line
+//   remote [yes|no]              what the remote did, or whether the person lets a phone be one
+//   remote-off                   forget the phone as a remote
 //   text                         wait for text from the phone
 //   say <text>                   put text into the phone's clipboard
 //   unpair                       tell the phone that it is not paired any more, and forget it
@@ -58,6 +60,18 @@ let phones = try PairedPhones(store: MemoryStore())
 var receiver: FileReceiver?
 let live = LivePhone()
 let liveEvents = live.events()
+// Stands in for the person at the Mac and for its speakers.
+let remoteLog = AsyncStream<String>.makeStream()
+nonisolated(unsafe) var welcomesRemote = true
+let gate = RemoteGate(store: MemoryStore(), hooks: .init(
+    ask: { welcomesRemote },
+    act: { action in
+        remoteLog.continuation.yield("\(action)")
+        if case .volume(let volume) = action { return RemoteStatus(volume: volume, isAwake: false) }
+        return RemoteStatus(volume: 30, isAwake: action == .awake(true))
+    },
+    openUntil: { remoteLog.continuation.yield($0 == nil ? "closed" : "open") }
+))
 let (takenTexts, texts) = AsyncStream<SentText>.makeStream()
 var announcement: AnyObject?
 var session: PairingSession?
@@ -78,8 +92,8 @@ try report([
         return ["key": phones.current?.fingerprint.description ?? "", "name": phones.current?.name ?? ""]
     case ("serve", _):
         let server = LinkServer(
-            identity: identity, receiver: receiver, live: live, takeText: { texts.yield($0) }, log: log,
-            isTrusted: { phones.contains($0) }
+            identity: identity, receiver: receiver, live: live, takeText: { texts.yield($0) }, remote: gate,
+            log: log, isTrusted: { phones.contains($0) }
         )
         return ["port": try await server.start()]
     case ("receive", _):
@@ -124,6 +138,12 @@ try report([
     case "live":
         for await event in liveEvents { return describe(live: event) }
         return ["event": "none"]
+    case "remote":
+        // The next thing that the remote did. "remote no" makes the person refuse from now on.
+        if words.count > 1 { welcomesRemote = words[1] == "yes"; break }
+        for await line in remoteLog.stream { return ["did": line] }
+    case "remote-off":
+        try await gate.turnOff()
     case "text":
         for await sent in takenTexts { return ["text": sent.text, "opens": sent.opens ? "yes" : "no"] }
     case "say":

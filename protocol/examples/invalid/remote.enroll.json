@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "remote.enroll",
+  "id": "msg_01HZR",
+  "body": {
+    "key": "not a key at all, not a key at all, not a key at all, not a key at all, "
+  }
+}

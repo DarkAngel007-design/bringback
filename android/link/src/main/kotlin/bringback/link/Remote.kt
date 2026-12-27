@@ -1,0 +1,145 @@
+package bringback.link
+
+import java.io.IOException
+import java.util.Base64
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+/** What the Mac says about the remote. See `protocol/schemas/remote.reply.schema.json`. */
+public sealed interface RemoteState {
+    /** The Mac has not allowed this phone to be a remote. */
+    public data object Off : RemoteState
+
+    /** The person at the Mac said no, or nobody answered. */
+    public data object Refused : RemoteState
+
+    /** It opens once [nonce] is signed. */
+    public data class Ready(val nonce: String) : RemoteState
+
+    /** It closes after so many [seconds] without a command. Without a [volume], there is none to set. */
+    public data class Open(val seconds: Int, val volume: Int?, val isAwake: Boolean) : RemoteState
+
+    /** The Mac cannot be reached. */
+    public data object Away : RemoteState
+
+    /** The Mac has an older version of the app, without a remote. */
+    public data object OldMac : RemoteState
+}
+
+public enum class RemoteAction(internal val word: String) {
+    STATUS("status"),
+    LOCK("lock"),
+    AWAKE("awake_on"),
+    SLEEP("awake_off"),
+    VOLUME("volume"),
+    CLOSE("close")
+}
+
+/** Speaks with the paired Mac about being its remote. It holds the key to the open remote, and nothing else. */
+public class Remote(
+    identity: PhoneIdentity,
+    private val mac: Fingerprint,
+    private val locate: suspend () -> MacAddress?
+) {
+    private val client = LinkTls.client(identity, mac).newBuilder()
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .build()
+
+    /** The person at the Mac gets a minute to answer. */
+    private val patient = client.newBuilder().readTimeout(75, TimeUnit.SECONDS).build()
+
+    private var token: String? = null
+
+    public suspend fun hello(): RemoteState = ask("remote.hello", Nothing())
+
+    /** Asks the person at the Mac to let this phone be a remote. [key] is the public key that opens it. */
+    public suspend fun enroll(key: ByteArray): RemoteState = ask("remote.enroll", Enroll(encode(key)), isPatient = true)
+
+    /** What has to be signed for this [nonce], to show that the person has unlocked the remote. */
+    public fun proof(nonce: String): ByteArray = "bringback remote 1\n$mac\n$nonce".encodeToByteArray()
+
+    public suspend fun open(nonce: String, signature: ByteArray): RemoteState =
+        ask("remote.open", Open(nonce, encode(signature)))
+
+    /** [value] goes with the volume only. */
+    public suspend fun command(action: RemoteAction, value: Int? = null): RemoteState {
+        val token = token ?: return hello()
+        if (action == RemoteAction.CLOSE) this.token = null
+        return ask("remote.command", Command(token, action.word, value?.coerceIn(0, 100)))
+    }
+
+    private suspend inline fun <reified T> ask(type: String, body: T, isPatient: Boolean = false): RemoteState {
+        val address = locate() ?: return RemoteState.Away
+        val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port).addPathSegments("v1/remote")
+        val message = json.encodeToString(Message(1, type, "msg_${UUID.randomUUID()}", body))
+        val request = Request.Builder().url(url.build()).post(message.toRequestBody(jsonType)).build()
+        val answer = try {
+            (if (isPatient) patient else client).ask(request)
+        } catch (_: IOException) {
+            return RemoteState.Away
+        }
+        return read(answer) ?: RemoteState.OldMac
+    }
+
+    private fun read(text: String): RemoteState? {
+        val message = try {
+            strictJson.decodeFromString<Message<Reply>>(text)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        val body = message.body
+        if (message.v != 1 || message.type != "remote.reply") return null
+        body.token?.let { token = it }
+        if (body.state != "open") token = null
+        return when (body.state) {
+            "off" -> RemoteState.Off
+            "refused" -> RemoteState.Refused
+            "ready" -> body.nonce?.takeIf(hex::matches)?.let(RemoteState::Ready)
+            "open" -> if (body.seconds == null || body.awake == null) {
+                null
+            } else {
+                RemoteState.Open(body.seconds, body.volume?.coerceIn(0, 100), body.awake)
+            }
+            else -> null
+        }
+    }
+
+    private fun encode(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
+
+    @Serializable
+    private data class Message<T>(val v: Int, val type: String, val id: String, val body: T)
+
+    @Serializable
+    private class Nothing
+
+    @Serializable
+    private data class Enroll(val key: String)
+
+    @Serializable
+    private data class Open(val nonce: String, val signature: String)
+
+    @Serializable
+    private data class Command(val token: String, val action: String, val value: Int? = null)
+
+    @Serializable
+    private data class Reply(
+        val state: String,
+        val nonce: String? = null,
+        val token: String? = null,
+        val seconds: Int? = null,
+        val volume: Int? = null,
+        val awake: Boolean? = null
+    )
+
+    private companion object {
+        val json = Json(strictJson) { explicitNulls = false }
+        val hex = Regex("[0-9a-f]{64}")
+    }
+}

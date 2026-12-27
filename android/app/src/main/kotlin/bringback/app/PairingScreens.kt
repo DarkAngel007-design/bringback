@@ -20,7 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +59,7 @@ class PairingActions(
 @Composable
 fun PairingScreen(screen: Screen, transfers: Transfers, isCameraAllowed: Boolean, actions: PairingActions) {
     // The moment after the digits were compared is a small celebration, and only then.
-    var hasCompared by remember { mutableStateOf(false) }
+    var hasCompared by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(screen) {
         if (screen is Screen.Compare) {
             hasCompared = true

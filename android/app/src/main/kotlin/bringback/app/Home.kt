@@ -54,7 +54,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-private enum class Showing { HOME, HOLDING, SENDING, MY_MAC, HISTORY }
+private enum class Showing { HOLDING, SENDING, MY_MAC, TABS }
 
 /** The screens of a paired phone: pick something to send, see how it is going, or part ways. */
 @Composable
@@ -63,14 +63,13 @@ fun Home(transfers: Transfers, actions: PairingActions) {
     val files = transfers.sent
     val scope = rememberCoroutineScope()
     var isMyMacOpen by rememberSaveable { mutableStateOf(false) }
-    var isHistoryOpen by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(Tab.SEND) }
     Watching()
     val showing = when {
         app.picked.isNotEmpty() -> Showing.HOLDING
         files.isNews(app.seen) -> Showing.SENDING
         isMyMacOpen -> Showing.MY_MAC
-        isHistoryOpen -> Showing.HISTORY
-        else -> Showing.HOME
+        else -> Showing.TABS
     }
     Swap(showing, "home") {
         when (it) {
@@ -90,18 +89,25 @@ fun Home(transfers: Transfers, actions: PairingActions) {
             }
             Showing.SENDING -> SendingPage(files) { app.saw(files) }
             Showing.MY_MAC -> MyMac({ isMyMacOpen = false }, actions.unpair)
-            Showing.HISTORY -> HistoryPage(actions.open) { isHistoryOpen = false }
-            Showing.HOME -> Start(
-                transfers,
-                actions,
-                openMac = { isMyMacOpen = true },
-                openHistory = { isHistoryOpen = true },
-                openFiles = { app.seen = emptySet() }
-            )
+            Showing.TABS -> WithTabs(tab, { tab = it }) {
+                Swap(tab, "tab") { now ->
+                    when (now) {
+                        Tab.SEND -> Start(
+                            transfers,
+                            actions,
+                            openMac = { isMyMacOpen = true },
+                            openFiles = { app.seen = emptySet() }
+                        )
+                        Tab.REMOTE -> RemotePage(app.remote) { tab = Tab.SEND }
+                        Tab.HISTORY -> HistoryPage(actions.open) { tab = Tab.SEND }
+                    }
+                }
+            }
         }
     }
-    if (showing == Showing.HOME) TidyUp(transfers)
-    Landing(transfers.arrived, isAllowed = showing == Showing.HOME)
+    val isHome = showing == Showing.TABS && tab == Tab.SEND
+    if (isHome) TidyUp(transfers)
+    Landing(transfers.arrived, isAllowed = isHome)
 }
 
 /** Files that are over stay on the home screen just long enough to be seen. Then they are in the history. */
@@ -125,29 +131,12 @@ private fun TidyUp(transfers: Transfers) {
 private val LONG_ENOUGH = 8.seconds
 
 @Composable
-private fun Start(
-    transfers: Transfers,
-    actions: PairingActions,
-    openMac: () -> Unit,
-    openHistory: () -> Unit,
-    openFiles: () -> Unit
-) {
+private fun Start(transfers: Transfers, actions: PairingActions, openMac: () -> Unit, openFiles: () -> Unit) {
     val putAway = LocalContext.current.bringback.putAway
     Stage(
         above = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    PairedChip(openMac)
-                    Panel(Modifier.popIn(), CircleShape, openHistory) {
-                        Box(Modifier.size(48.dp), Alignment.Center) {
-                            Icon(
-                                painterResource(R.drawable.ic_history),
-                                stringResource(R.string.history),
-                                Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
+                PairedChip(openMac)
                 Text(
                     stringResource(R.string.home_title),
                     Modifier.popIn(1).semantics { heading() },

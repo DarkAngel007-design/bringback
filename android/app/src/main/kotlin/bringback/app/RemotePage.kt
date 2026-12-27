@@ -1,0 +1,226 @@
+package bringback.app
+
+import android.content.Intent
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import bringback.app.RemoteModel.Problem
+import bringback.app.RemoteModel.Screen
+import bringback.link.RemoteAction
+import kotlin.math.roundToInt
+
+/** The Mac in the hand, after a finger or the PIN. */
+@Composable
+fun RemotePage(model: RemoteModel, close: () -> Unit) {
+    val screen by model.screen.collectAsStateWithLifecycle()
+    BackHandler(onBack = close)
+    // Locked again at the first sign of leaving. Android says "stopped" up to a second later, and whoever
+    // comes back in that time would find it open. The question for the finger covers this screen too, so
+    // not while it is still locked.
+    LifecycleResumeEffect(model) {
+        onPauseOrDispose { if (model.screen.value is Screen.Open) model.lock() }
+    }
+    when (val now = screen) {
+        is Screen.Open -> Controls(now, model)
+        is Screen.Locked -> Locked(now.problem, null, model::unlock)
+        is Screen.Working -> Locked(null, now) { }
+    }
+}
+
+@Composable
+private fun Locked(problem: Problem?, working: Screen.Working?, unlock: () -> Unit) {
+    Stage(
+        above = {
+            Text(
+                stringResource(R.string.remote_title),
+                Modifier.padding(top = 12.dp).popIn().semantics { heading() },
+                style = MaterialTheme.typography.headlineLarge
+            )
+        },
+        below = {
+            Column(Modifier.popIn(2), Arrangement.spacedBy(14.dp)) {
+                Text(
+                    stringResource(
+                        when {
+                            working?.isAsking == true -> R.string.remote_asking
+                            problem != null -> problem.words()
+                            else -> R.string.remote_text
+                        }
+                    ),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                val context = LocalContext.current
+                if (problem == Problem.NO_SCREEN_LOCK) {
+                    BigButton(stringResource(R.string.remote_set_lock)) {
+                        context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                    }
+                } else {
+                    BigButton(stringResource(R.string.remote_unlock), unlock)
+                }
+            }
+        }
+    ) {
+        Box(Modifier.popIn(1)) {
+            WaveButton(stringResource(R.string.remote_unlock), 220.dp, unlock) {
+                val ink = MaterialTheme.berry.onColor
+                if (working != null) {
+                    CircularProgressIndicator(Modifier.size(72.dp), ink, 6.dp)
+                } else {
+                    Icon(painterResource(R.drawable.ic_finger), null, Modifier.size(116.dp), ink)
+                }
+            }
+        }
+    }
+}
+
+private fun Problem.words() = when (this) {
+    Problem.NO_SCREEN_LOCK -> R.string.remote_no_lock
+    Problem.REFUSED -> R.string.remote_refused
+    Problem.AWAY -> R.string.text_away
+    Problem.OLD_MAC -> R.string.line_old
+    Problem.NOT_UNLOCKED -> R.string.remote_not_unlocked
+}
+
+@Composable
+private fun Controls(open: Screen.Open, model: RemoteModel) {
+    val feel = LocalHapticFeedback.current
+    fun press(action: RemoteAction, value: Int? = null) {
+        feel.performHapticFeedback(HapticFeedbackType.Confirm)
+        model.press(action, value)
+    }
+    Stage(
+        above = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Time(open.left, model::lock)
+                Text(
+                    stringResource(R.string.remote_open),
+                    Modifier.popIn().semantics { heading() },
+                    style = MaterialTheme.typography.headlineLarge
+                )
+            }
+        },
+        below = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Panel(Modifier.popIn(2).fillMaxWidth()) {
+                    Row(
+                        Modifier.heightIn(min = 72.dp).padding(horizontal = 18.dp),
+                        Arrangement.spacedBy(14.dp),
+                        Alignment.CenterVertically
+                    ) {
+                        Icon(painterResource(R.drawable.ic_awake), null, Modifier.size(28.dp))
+                        Text(stringResource(R.string.remote_awake), Modifier.weight(1f), style = typeOfRow())
+                        val name = stringResource(R.string.remote_awake)
+                        Switch(
+                            open.isAwake,
+                            { press(if (it) RemoteAction.AWAKE else RemoteAction.SLEEP) },
+                            Modifier.semantics { contentDescription = name },
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = MaterialTheme.berry.wave,
+                                checkedThumbColor = MaterialTheme.berry.onColor
+                            )
+                        )
+                    }
+                }
+                Panel(Modifier.popIn(3).fillMaxWidth()) {
+                    Row(
+                        Modifier.heightIn(min = 72.dp).padding(horizontal = 18.dp),
+                        Arrangement.spacedBy(14.dp),
+                        Alignment.CenterVertically
+                    ) {
+                        Icon(painterResource(R.drawable.ic_volume), null, Modifier.size(28.dp))
+                        val volume = open.volume
+                        if (volume == null) {
+                            Text(stringResource(R.string.remote_no_volume), style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            Volume(volume) { press(RemoteAction.VOLUME, it) }
+                        }
+                    }
+                }
+            }
+        }
+    ) {
+        Column(Modifier.popIn(1), horizontalAlignment = Alignment.CenterHorizontally) {
+            WaveButton(stringResource(R.string.remote_lock_mac), 200.dp, { press(RemoteAction.LOCK) }) {
+                Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(88.dp), MaterialTheme.berry.onColor)
+            }
+            Text(stringResource(R.string.remote_lock_mac), Modifier.padding(top = 10.dp), style = typeOfRow())
+        }
+    }
+}
+
+@Composable
+private fun typeOfRow() = MaterialTheme.typography.titleMedium
+
+/** How long it stays open. A tap locks it at once. */
+@Composable
+private fun Time(left: Int, lock: () -> Unit) {
+    val name = stringResource(R.string.remote_lock)
+    Panel(Modifier.semantics { contentDescription = name }, CircleShape, lock) {
+        Row(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+            Arrangement.spacedBy(8.dp),
+            Alignment.CenterVertically
+        ) {
+            Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(20.dp))
+            Text(
+                stringResource(R.string.remote_time, left / 60, left % 60),
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+    }
+}
+
+@Composable
+private fun Volume(volume: Int, set: (Int) -> Unit) {
+    // Follows the finger, and the Mac hears of it when the finger lets go.
+    var at by remember(volume) { mutableFloatStateOf(volume.toFloat()) }
+    val name = stringResource(R.string.remote_volume)
+    Slider(
+        at,
+        { at = it },
+        Modifier.semantics { contentDescription = name },
+        onValueChangeFinished = { set(at.roundToInt()) },
+        valueRange = 0f..100f,
+        colors = SliderDefaults.colors(
+            thumbColor = MaterialTheme.berry.wave,
+            activeTrackColor = MaterialTheme.berry.wave
+        )
+    )
+}
