@@ -527,11 +527,7 @@ class ConnectionService : Service() {
 
 /** What to call this state, in a few words. */
 fun StayConnected.State?.words(isWaiting: Boolean): Int = when (this) {
-    is StayConnected.State.Here -> when {
-        isWaiting -> R.string.line_waiting
-        address.isFar -> R.string.line_far
-        else -> R.string.line_here
-    }
+    is StayConnected.State.Here -> if (isWaiting) R.string.line_waiting else R.string.line_here
     StayConnected.State.Away -> R.string.line_away
     StayConnected.State.Looking, null -> R.string.line_looking
     is StayConnected.State.Trouble -> when (why) {

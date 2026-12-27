@@ -1132,6 +1132,17 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **Revisit if:** The voice from anywhere breaks up on a slow connection.
 
+## 070: Public before the release
+**Status:** Accepted by the owner on 2026-12-28
+
+**What:** The repository is public from now on, so that a few people can build the apps and say what they find. This is a beta, not the release in chunk 6.
+
+**Why:** Feedback from others matters more now than a finished app. In a public repository the checks of GitHub cost nothing either (045).
+
+**Other options:** Invite the testers to a private repository. On a personal account they could then change the code as well.
+
+**Cost:** The review of pairing, encryption and unlocking (016) has not happened yet, and everyone can read that code now. The README and `SECURITY.md` say so, and ask testers to keep sensitive Macs out of it. What was public once cannot be taken back.
+
 ---
 
 ## Still open

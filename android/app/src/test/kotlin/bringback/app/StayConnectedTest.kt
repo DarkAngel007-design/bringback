@@ -93,4 +93,11 @@ class StayConnectedTest {
         assertEquals(State.Trouble(LiveLine.End.BLOCKED), connection.state.value)
         assertEquals(3, world.searches.size)
     }
+
+    @Test
+    fun `says the same wherever the phone is`() {
+        val atHome = StayConnected.State.Here(place)
+        val farAway = StayConnected.State.Here(MacAddress(Anywhere.HERE, 1234))
+        assertEquals(atHome.words(isWaiting = false), farAway.words(isWaiting = false))
+    }
 }

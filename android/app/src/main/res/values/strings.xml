@@ -25,8 +25,7 @@
     <string name="compare_yes">If it does, click They Match on your Mac.</string>
     <string name="compare_no">If it does not, click Cancel there. Another device may be trying to connect.</string>
 
-    <string name="line_here">Connected to your Mac</string>
-    <string name="line_far">Connected from anywhere</string>
+    <string name="line_here">Connected</string>
     <string name="job_waits">Your Mac needs your OK</string>
     <string name="job_done">Your Mac has finished</string>
     <string name="job_failed">Your Mac could not finish</string>

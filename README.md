@@ -4,7 +4,28 @@ You send it, it brings back the result.
 
 Bringback makes a Mac and an Android phone act as one device, with an agent on the Mac that does work on whatever you send. Share three whiteboard photos from the phone, type "make notes", approve the plan, and get a clean PDF back on the phone.
 
-**Status:** early. There is nothing to download yet, but both apps can be built from here. They pair, stay connected, and send files both ways. The agent already makes notes and copies pages from photos dropped on the Mac. Starting it from the phone comes next.
+**Status:** beta, for testers. There is nothing to download yet, but both apps can be built from here. Sharing between the two devices and controlling the Mac from the phone are ready to try. The agent and "Hey Bringback" are at an early stage: they work for some requests, and can be slow or misunderstand you.
+
+> [!WARNING]
+> Nobody with experience in security has reviewed the pairing, the encryption or the unlocking yet. If you allow it, a paired phone can see, control and unlock your Mac. Please don't use Bringback on a Mac with work or other sensitive data, and don't save your Mac's password on the phone until that review is done.
+
+## Test the beta
+
+You need a Mac with Apple Silicon, macOS 14.5 or later and Xcode, and a phone with Android 12 or later. Build both apps as described under [Open the Mac app](#open-the-mac-app) and [Android app](#android-app), and pair them. Then try these:
+
+| Try | What should happen |
+| --- | --- |
+| Drag a file to the notch on the Mac, or to the top of the screen | It arrives in `Downloads/Bringback` on the phone |
+| Share a photo on the phone and choose **Bringback** | It arrives on the Mac, with a preview at the notch |
+| Tap **Photos** in the phone app, pick one and slide it up | It comes out of the notch |
+| Copy text on one device and send it to the other | It is on the other clipboard |
+| Open **Remote** on the phone | You can lock the Mac, keep it awake and set its volume |
+| Open **See and Control** in Remote | You see the Mac's screen, with a trackpad and a keyboard |
+| Turn Wi-Fi off on one device, and on again | Both connect again on their own |
+
+The Mac asks before it allows any of the remote features. macOS and Android ask for some permissions the first time.
+
+**Tell us what you find** by [opening an issue](https://github.com/DarkAngel007-design/bringback/issues/new/choose). Say what you did, what you expected and what happened, with your macOS and Android versions. A screenshot helps, but check that it shows nothing private. For a security problem, follow [`SECURITY.md`](SECURITY.md) instead.
 
 ## Try what exists
 
@@ -92,7 +113,7 @@ uv run python -m evals practice qwen
 
 ## How it is written
 
-The project owner builds the agent. The Swift and Kotlin code, and the first version of the protocol, are written with Claude, an AI model.
+The code is written with Claude, an AI model. The project owner decides what gets built and how it should work and feel, and tries it on real devices.
 
 ## License
 
