@@ -3,7 +3,7 @@
     uv run python -m evals practice qwen
     uv run python -m evals hard qwen opus
 
-There are three sets: practice, unseen and hard. See `requests.py`.
+There are four sets: practice, unseen, hard and spoken. See `requests.py`.
 The models are qwen, on this Mac, and opus, sonnet and haiku through your own Claude Code. The
 result is shown here and saved in `evals/results`.
 """
@@ -24,9 +24,9 @@ from agent.planner.describe import describe
 from agent.planner.plan import CannotDo, Plan
 from agent.tools.helper import ToolError
 from evals.check import is_right
-from evals.requests import HARD, NOW, PRACTICE, UNSEEN, Case
+from evals.requests import HARD, NOW, PRACTICE, SPOKEN, UNSEEN, Case
 
-SETS = {"practice": PRACTICE, "unseen": UNSEEN, "hard": HARD}
+SETS = {"practice": PRACTICE, "unseen": UNSEEN, "hard": HARD, "spoken": SPOKEN}
 CLAUDES = {"opus": OPUS, "sonnet": SONNET, "haiku": HAIKU}
 RESULTS = Path(__file__).parent / "results"
 

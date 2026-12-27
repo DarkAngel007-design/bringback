@@ -1,8 +1,8 @@
 """Things a person might ask, and what a right plan looks like.
 
-`PRACTICE` is there to improve the agent with. `UNSEEN` and `HARD` are only for measuring: whoever
-changes the agent to make one of those pass has to move it to `PRACTICE` and write a new one.
-Otherwise the number would only show that the agent knows the test.
+`PRACTICE` is there to improve the agent with. `UNSEEN`, `HARD` and `SPOKEN` are only for
+measuring: whoever changes the agent to make one of those pass has to move it to `PRACTICE` and
+write a new one. Otherwise the number would only show that the agent knows the test.
 
 All of them were made up by Claude on 2026-12-27. Real requests should replace them over time.
 """
@@ -168,4 +168,26 @@ HARD = (
     refuse("Put the invoice on my phone and forward it to my accountant"),
     refuse("Lock the Mac at 11 tonight"),
     refuse("Clone the repo from GitHub and get it running"),
+)
+
+# As speech arrives: no punctuation, filler words, corrections and misheard names.
+SPOKEN = (
+    plan("um can you open safari and uh the notes app", app("safari"), app("notes")),
+    plan("hey put my fee receipt on my phone please", find("receipt"), SEND),
+    plan(
+        "okay so i'm going out so just put the hotel booking on my phone and yeah lock the mac",
+        find("hotel"),
+        SEND,
+        LOCK,
+    ),
+    plan("open spot if i", app("spotify")),
+    plan("open get hub in the browser", link("github.com")),
+    plan("open the lecture for slides", find("lecture"), OPEN),
+    plan(
+        "add dentist to my calendar on tuesday no sorry wednesday at four thirty pm",
+        entry("dentist", "2026-12-30", "16:30"),
+    ),
+    plan("open mail actually no don't open mail open the calendar app", app("calendar")),
+    ask("put the gym in my calendar"),
+    refuse("uh tell my mom i'll be late"),
 )

@@ -1016,6 +1016,21 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 064: Speak to the agent on the Mac too
+**Status:** Asked for by the owner on 2026-12-27. How to start talking, and whether a spoken yes counts, are open
+
+**What:** Speaking is the main way to ask, on the Mac as well as on the phone. Typing always works too. The words appear on the screen while the person speaks, and then the plan.
+
+**How:** Speech becomes text first, and the text goes to the planner as if it had been typed. macOS does this for English without the internet, so the voice stays on the Mac. Hindi is not available that way on the Mac where this was checked.
+
+**Other options:** A model that listens by itself. It hears tone and corrects names better, but needs the cloud, and the person could not see what it understood before the plan.
+
+**Cost:** The microphone and speech recognition each need a permission. Names of apps and files are often misheard, so the recogniser should get the list of installed apps.
+
+**Revisit if:** Plans are often wrong because words were misheard.
+
+---
+
 ## Still open
 
 | Question | Needed by |

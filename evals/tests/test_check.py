@@ -7,7 +7,7 @@ import pytest
 from agent.planner.ask import Question
 from agent.planner.plan import CannotDo, Plan
 from evals.check import is_right
-from evals.requests import HARD, PRACTICE, UNSEEN, app, ask, plan, refuse
+from evals.requests import HARD, PRACTICE, SPOKEN, UNSEEN, app, ask, plan, refuse
 
 
 def opened(*names: str) -> Plan:
@@ -47,5 +47,5 @@ def test_refusing_and_asking_are_different_answers() -> None:
 
 
 def test_no_request_is_in_two_sets() -> None:
-    said = [case.say for case in (*PRACTICE, *UNSEEN, *HARD)]
-    assert len(said) == len(set(said)) == 40
+    said = [case.say for case in (*PRACTICE, *UNSEEN, *HARD, *SPOKEN)]
+    assert len(said) == len(set(said)) == 50
