@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let control: ControlModel
     let savedPhones: SavedPhones
     private let turns: PhoneTurns
+    private let macDesk = MacDesk()
     private let screenWindow: ScreenWindow
     private var notch: NotchController?
     private var slide: SlideWindow?
@@ -98,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         control = Self.makeControl(live: live, pairing: pairing, secrets: secrets)
         receiving.control = control.remote.gate
         receiving.giveScreen = { [control] in await control.screen($0) }
+        receiving.desk = { [macDesk] in try await macDesk.answer($0) }
         let jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
@@ -139,6 +141,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if let file = UserDefaults.standard.string(forKey: "checkDesk") {
+            Task {
+                await macDesk.check(writingTo: URL(filePath: file))
+                exit(0)
+            }
+            return
+        }
+        #endif
         let models = NotchModels(
             pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs, clip: clip,
             remote: remote, control: control.remote

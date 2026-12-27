@@ -1,0 +1,28 @@
+{
+  "v": 1,
+  "type": "desk.state",
+  "id": "msg_01HZX8DESK",
+  "body": {
+    "app": "Notes",
+    "menus": [
+      {
+        "title": "File",
+        "path": [
+          2
+        ],
+        "enabled": true,
+        "items": [
+          {
+            "title": "New Note",
+            "path": [
+              2,
+              0
+            ],
+            "enabled": true,
+            "keys": "⌘N"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -69,6 +69,25 @@ class ControlTest {
     }
 
     @Test
+    fun `lists apps and menus, and chooses only what is still there`() = with { mac, control, address ->
+        val desk = Desk(phone, mac.key)
+        assertEquals(null, desk.apps(address, "0".repeat(64)))
+        val token = control.unlock()
+        val (app, apps) = assertNotNull(desk.apps(address, token))
+        assertEquals("Notes", app)
+        assertEquals(listOf("Notes" to true, "Mail" to false), apps.map { it.name to it.isFront })
+        assertEquals(listOf(1, 2, 3), apps.first().icon?.map { it.toInt() })
+        val file = assertNotNull(desk.menus(address, token)).items.first()
+        assertEquals("File", file.title)
+        assertEquals(listOf("New Note" to "⌘N", "Share" to null), file.items?.map { it.title to it.keys })
+        assertEquals(listOf(true, false), file.items?.map { it.isEnabled })
+        assertTrue(desk.open(address, token, apps.last()))
+        val new = assertNotNull(file.items).first()
+        assertTrue(desk.choose(address, token, new))
+        assertEquals(false, desk.choose(address, token, new.copy(title = "Delete Everything")))
+    }
+
+    @Test
     fun `the key for the remote does not open control`() = with { mac, control, address ->
         val ready = assertIs<RemoteState.Ready>(control.enroll(keys.public.encoded))
         val remote = Remote(phone, mac.key) { address }
@@ -96,6 +115,8 @@ class ControlTest {
             ControlInput.RightClick to "rightClick",
             ControlInput.Press to "press",
             ControlInput.Release to "release",
+            ControlInput.With(setOf(ControlInput.Held.COMMAND), ControlInput.Text("c")) to
+                "holding(Set([Core.ControlInput.Held.command]), Core.ControlInput.text(\"c\"))",
             ControlInput.Text("Grüße 👋") to "text(\"Grüße 👋\")"
         ) + ControlInput.Key.entries.map { ControlInput.KeyPress(it) to null } +
             ControlInput.What.entries.map { ControlInput.Gesture(it) to null }

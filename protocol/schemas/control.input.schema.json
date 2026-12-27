@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bringback.invalid/protocol/v1/control.input.schema.json",
   "title": "A finger or a key, for the Mac",
-  "description": "Phone to Mac, on the open line, with the token from the remote.reply that opened control at POST /v1/control. x and y go with move and scroll as points, and with at as shares of the main display, from its top left corner. text goes with text only, key with key only, and gesture with gesture only.",
+  "description": "Phone to Mac, on the open line, with the token from the remote.reply that opened control at POST /v1/control. x and y go with move and scroll as points, and with at as shares of the main display, from its top left corner. text goes with text only, key with key only, and gesture with gesture only. with names the keys that are held meanwhile, and goes with click, text and key.",
   "type": "object",
   "properties": {
     "v": {
@@ -59,7 +59,26 @@
             "left",
             "right",
             "up",
-            "down"
+            "down",
+            "space",
+            "forward_delete",
+            "home",
+            "end",
+            "page_up",
+            "page_down",
+            "f1",
+            "f2",
+            "f3",
+            "f4",
+            "f5",
+            "f6",
+            "f7",
+            "f8",
+            "f9",
+            "f10",
+            "f11",
+            "f12",
+            "play_pause"
           ]
         },
         "gesture": {
@@ -73,6 +92,20 @@
             "zoom_in",
             "zoom_out"
           ]
+        },
+        "with": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "command",
+              "option",
+              "control",
+              "shift"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true
         }
       },
       "required": [
@@ -223,6 +256,24 @@
               "y": false,
               "text": false,
               "key": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "with"
+            ]
+          },
+          "then": {
+            "properties": {
+              "do": {
+                "enum": [
+                  "click",
+                  "text",
+                  "key"
+                ]
+              }
             }
           }
         }

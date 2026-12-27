@@ -26,6 +26,9 @@ public sealed interface ControlInput {
 
     public data class KeyPress(val key: Key) : ControlInput
 
+    /** A [Click], [Text] or [KeyPress], while these are held. */
+    public data class With(val held: Set<Held>, val input: ControlInput) : ControlInput
+
     /** What macOS does for several fingers on its own trackpad. */
     public data class Gesture(val what: What) : ControlInput
 
@@ -48,7 +51,34 @@ public sealed interface ControlInput {
         LEFT("left"),
         RIGHT("right"),
         UP("up"),
-        DOWN("down")
+        DOWN("down"),
+        SPACE("space"),
+        FORWARD_DELETE("forward_delete"),
+        HOME("home"),
+        END("end"),
+        PAGE_UP("page_up"),
+        PAGE_DOWN("page_down"),
+        F1("f1"),
+        F2("f2"),
+        F3("f3"),
+        F4("f4"),
+        F5("f5"),
+        F6("f6"),
+        F7("f7"),
+        F8("f8"),
+        F9("f9"),
+        F10("f10"),
+        F11("f11"),
+        F12("f12"),
+        PLAY_PAUSE("play_pause")
+    }
+
+    /** In the order in which a Mac shows them. */
+    public enum class Held(internal val word: String) {
+        CONTROL("control"),
+        OPTION("option"),
+        SHIFT("shift"),
+        COMMAND("command")
     }
 }
 
@@ -60,7 +90,8 @@ internal data class InputBody(
     val y: Double? = null,
     val text: String? = null,
     val key: String? = null,
-    val gesture: String? = null
+    val gesture: String? = null,
+    val with: List<String>? = null
 )
 
 internal fun ControlInput.body(token: String): InputBody = when (this) {
@@ -73,6 +104,7 @@ internal fun ControlInput.body(token: String): InputBody = when (this) {
     ControlInput.Release -> InputBody(token, "up")
     is ControlInput.Text -> InputBody(token, "text", text = text)
     is ControlInput.Gesture -> InputBody(token, "gesture", gesture = what.word)
+    is ControlInput.With -> input.body(token).copy(with = held.map { it.word }.ifEmpty { null })
     is ControlInput.KeyPress -> InputBody(token, "key", key = key.word)
 }
 

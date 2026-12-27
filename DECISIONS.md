@@ -931,6 +931,21 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 059: Large buttons in place of tiny targets
+**Status:** The owner said on 2026-12-27 that a whole Mac on a phone is too small to hit anything, and left the way to Claude. How it feels on a real phone is still to be seen
+
+**The problem:** A button on the Mac is about 20 points high. On a phone held upright, that is less than two millimetres. Buttons for keys alone do not solve that, so there is less to aim at in the first place.
+
+**What:** The phone shows the open apps of the Mac as large pictures, and the menus of the app in front as a list with rows for a thumb. Next to that are one tap for what people do all the time, ⌘ ⌥ ⌃ ⇧ that stay on for the next tap or letter, and all keys around the letters. For what still needs aiming, the picture starts twice as large when the phone is upright, follows the pointer, and shows a ring around it.
+
+**How:** macOS shows the menus of other apps to whoever may move the pointer, so it needs no new permission. The phone asks with `POST /v1/desk` and the token of the open control. The Mac chooses something in a menu only if what the person has seen is still at that place. The Apple menu is left out, because it can shut down the Mac.
+
+**Other options:** Making a click jump to the nearest button, which would sometimes press what nobody meant. A page of numbers over everything that can be clicked, which has to be learned.
+
+**Cost:** Some apps, mostly those made with web technology, fill a menu only when it is opened, so a few items may be missing.
+
+---
+
 ## Still open
 
 | Question | Needed by |

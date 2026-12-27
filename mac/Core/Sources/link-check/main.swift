@@ -151,7 +151,7 @@ let displays = Displays()
         identity: identity, receiver: receiver, live: live, takeText: { texts.yield($0) }, remote: gate, jobs: desk,
         pictures: PictureDesk(
             takeScreen: { await screens.take($0) }, giveDisplay: { await displays.give($0) },
-            control: controlGate, giveScreen: { await displays.give($0) }
+            control: controlGate, giveScreen: { await displays.give($0) }, desk: { try pretendDesk($0) }
         ),
         turns: turns, log: log, isTrusted: { phones.contains($0) }
     )
@@ -323,7 +323,9 @@ func nextLine() async -> String? {
 }
 
 @MainActor func answer(_ words: [String]) async throws -> [String: Any] {
-    ["use", "waiting"].contains(words.first) ? try await runTurns(words) : try await run(words)
+    if words.first == "desk" { hasManyApps = words.last == "many" }
+    if words.first == "desk" { return ["ok": true] }
+    return ["use", "waiting"].contains(words.first) ? try await runTurns(words) : try await run(words)
 }
 
 while let line = await nextLine() {

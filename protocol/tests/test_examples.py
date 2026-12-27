@@ -47,6 +47,9 @@ EXPECTED_FAILURES = {
     "touch.input": ("$.body.y", "maximum"),  # a finger next to the phone
     "phone.turn": ("$.body.state", "enum"),  # neither in use nor waiting
     "phone.take": ("$.body", "additionalProperties"),  # tries to speak for another phone
+    "desk.ask": ("$.body.want", "enum"),  # wants to look around
+    "desk.do": ("$.body.app", "minimum"),  # an app that cannot be
+    "desk.state": ("$.body.menus[0]", "required"),  # does not say how to choose it
     "pair.end": ("$.body", "additionalProperties"),  # tries to unpair somebody else
 }
 ENVELOPE_TYPES = sorted(EXPECTED_FAILURES)

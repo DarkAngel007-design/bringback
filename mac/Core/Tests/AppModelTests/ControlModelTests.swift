@@ -116,6 +116,10 @@ private struct NoScreen: ScreenSource {
         (["do": "at", "x": 0.5, "y": 1], .place(across: 0.5, down: 1)),
         (["do": "at", "x": 0.5, "y": 1.1], nil), (["do": "move", "x": 1], nil),
         (["do": "click", "x": 1, "y": 1], nil), (["do": "key", "key": "escape"], .key(.escape)),
+        (["do": "text", "text": "c", "with": ["command", "shift"]], .holding([.command, .shift], .text("c"))),
+        (["do": "key", "key": "f5", "with": ["control"]], .holding([.control], .key(.f5))),
+        (["do": "move", "x": 1, "y": 1, "with": ["command"]], nil), (["do": "click", "with": ["fn"]], nil),
+        (["do": "click", "with": [String]()], nil), (["do": "click", "with": ["shift", "shift"]], nil),
         (["do": "gesture", "gesture": "next_space"], .gesture(.nextSpace)), (["do": "gesture"], nil),
         (["do": "key", "key": "power"], nil), (["do": "text", "text": ""], nil), (["do": "run"], nil)
     ] as [([String: any Sendable], ControlInput?)])

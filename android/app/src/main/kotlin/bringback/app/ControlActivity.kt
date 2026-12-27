@@ -2,6 +2,7 @@ package bringback.app
 
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,8 +14,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import bringback.link.ControlInput
+import bringback.link.Desk
 import bringback.link.DisplayLine
 import bringback.link.LiveMessage
+import bringback.link.MacAddress
 import bringback.link.PhoneIdentity
 import bringback.link.Remote
 import bringback.link.RemoteAction
@@ -52,7 +55,7 @@ class ControlActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
         }
         setContent {
-            BringbackTheme { ControlPage(state, ::say, ::line, ::unlock, ::finish) }
+            BringbackTheme { ControlPage(state, ::say, ::line, tools, ::unlock, ::finish) }
         }
         unlock()
     }
@@ -99,6 +102,30 @@ class ControlActivity : ComponentActivity() {
         bringback.pairedMac.load()?.let { DisplayLine(KeystoreIdentity.load(), it.key) }
     } catch (_: IOException) {
         null
+    }
+
+    private val tools = object : DeskTools {
+        override suspend fun apps() = ask { address, token -> apps(address, token)?.second }
+
+        override suspend fun menus() = ask { address, token -> menus(address, token) }
+
+        override fun open(app: Desk.App) = tellIfNot { address, token -> open(address, token, app) }
+
+        override fun choose(item: Desk.Item) = tellIfNot { address, token -> choose(address, token, item) }
+
+        private suspend fun <T> ask(question: suspend Desk.(MacAddress, String) -> T?): T? {
+            val open = state as? State.Open ?: return null
+            val (identity, mac) = load() ?: return null
+            return Desk(identity, mac.key).question(MacAddress(open.address, open.port), open.token)
+        }
+
+        private fun tellIfNot(action: suspend Desk.(MacAddress, String) -> Boolean) {
+            lifecycleScope.launch {
+                if (ask(action) != true) {
+                    Toast.makeText(this@ControlActivity, R.string.desk_changed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun say(input: ControlInput) {

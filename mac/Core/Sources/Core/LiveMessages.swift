@@ -20,6 +20,17 @@ public struct Drag: Equatable, Sendable {
 public enum ControlInput: Equatable, Sendable {
     public enum Key: String, Sendable {
         case `return`, delete, escape, tab, left, right, up, down // swiftlint:disable:this identifier_name
+        case space, home, end
+        case forwardDelete = "forward_delete"
+        case pageUp = "page_up"
+        case pageDown = "page_down"
+        case f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12 // swiftlint:disable:this identifier_name
+        case playPause = "play_pause"
+    }
+
+    /// Keys that are held while something else is pressed.
+    public enum Held: String, CaseIterable, Sendable {
+        case command, option, control, shift
     }
 
     /// What macOS does for several fingers on its own trackpad.
@@ -45,6 +56,8 @@ public enum ControlInput: Equatable, Sendable {
     case text(String)
     case key(Key)
     case gesture(Gesture)
+    /// A click, text or a key, while these are held.
+    indirect case holding(Set<Held>, ControlInput)
 }
 
 /// What the phone says on its open line. See `protocol/schemas/phone.ready.schema.json` and `drag.*`.
@@ -171,6 +184,15 @@ public enum LiveMessage: Equatable, Sendable {
             guard let token = fields["token"] as? String, Fingerprint(hex: token) != nil,
                   let action = fields["do"] as? String
             else { return nil }
+            guard fields["with"] == nil else {
+                guard ["click", "text", "key"].contains(action), let names = fields["with"] as? [String],
+                      !names.isEmpty, Set(names).count == names.count,
+                      case let held = names.compactMap(ControlInput.Held.init), held.count == names.count
+                else { return nil }
+                let rest = Body(fields: fields.filter { $0.key != "with" })
+                guard case .input(_, let input) = rest.input else { return nil }
+                return .input(token: token, .holding(Set(held), input))
+            }
             let input: ControlInput? = switch (action, Set(fields.keys).subtracting(["token", "do"])) {
             case ("move", ["x", "y"]): pair(in: -10_000...10_000).map(ControlInput.move)
             case ("at", ["x", "y"]): pair(in: 0...1).map(ControlInput.place)

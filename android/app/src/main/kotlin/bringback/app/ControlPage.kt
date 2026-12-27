@@ -4,24 +4,31 @@ import android.graphics.SurfaceTexture
 import android.util.Log
 import android.view.Surface
 import android.view.TextureView
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,15 +41,19 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -52,8 +63,10 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -82,12 +95,13 @@ fun ControlPage(
     state: State,
     say: (ControlInput) -> Unit,
     line: () -> DisplayLine?,
+    tools: DeskTools,
     unlock: () -> Unit,
     close: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when (state) {
-            is State.Open -> Desk(state, say, line, close)
+            is State.Open -> Workplace(state, say, line, tools, close)
             is State.Opening -> Waiting(if (state.isAsking) R.string.control_asking else null, null, close)
             is State.Locked -> Waiting(state.text, unlock, close)
         }
@@ -124,6 +138,16 @@ private class Look {
     /** Width over height, once the Mac has sent its first picture. */
     var shape by mutableFloatStateOf(1.6f)
 
+    /** Closer step by step, and then back to everything. */
+    fun closer() {
+        zoom = when {
+            zoom < 1.95f -> 2f
+            zoom < 2.95f -> 3f
+            zoom < 3.95f -> 4f
+            else -> 1f
+        }
+    }
+
     /** The whole display inside of [room], before any zoom. */
     fun fit(room: Size): Size {
         val width = min(room.width, room.height * shape)
@@ -141,59 +165,198 @@ private class Look {
     }
 }
 
+/** What is open below the picture, or next to it. */
+private enum class Drawer { APPS, MENU, KEYS, TYPE }
+
 @Composable
-private fun Desk(open: State.Open, say: (ControlInput) -> Unit, line: () -> DisplayLine?, close: () -> Unit) {
-    val look = remember { Look() }
-    var showsScreen by remember { mutableStateOf(true) }
-    var isTyping by remember { mutableStateOf(false) }
-    // Pointer and keyboard may work all the same.
-    var isAllowed by remember { mutableStateOf(true) }
-    Column(Modifier.fillMaxSize().displayCutoutPadding().imePadding()) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-            val room = with(LocalDensity.current) { Size(maxWidth.toPx(), maxHeight.toPx()) }
-            if (showsScreen && isAllowed) {
-                Picture(open, look, room, line) { end ->
-                    if (end == DisplayLine.End.NOT_ALLOWED) isAllowed = false else close()
-                }
-            } else {
-                Text(
-                    stringResource(
-                        if (showsScreen) R.string.control_not_allowed else R.string.control_pad,
-                        stringResource(R.string.app_name)
-                    ),
-                    Modifier.padding(40.dp),
-                    color = Color.White.copy(alpha = 0.6f),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyLarge
-                )
+private fun Workplace(
+    open: State.Open,
+    say: (ControlInput) -> Unit,
+    line: () -> DisplayLine?,
+    tools: DeskTools,
+    close: () -> Unit
+) {
+    val held = remember { HeldKeys() }
+    val press: (ControlInput) -> Unit = { say(held.with(it)) }
+    var showsScreen by rememberSaveable { mutableStateOf(true) }
+    var drawer by rememberSaveable { mutableStateOf<Drawer?>(null) }
+    BackHandler(drawer != null) { drawer = null }
+    BoxWithConstraints(Modifier.fillMaxSize().displayCutoutPadding().imePadding()) {
+        val isWide = maxWidth > maxHeight
+        // Upright, a whole Mac is as wide as a thumb is long. So it starts closer, and follows the pointer.
+        val look = remember { Look().apply { if (!isWide) zoom = 2f } }
+        val view: @Composable (Modifier) -> Unit = { Screen(it, open, look, showsScreen, line, press, close) }
+        val tabs: @Composable (Boolean) -> Unit = { isGrid ->
+            Tabs(isGrid, look, showsScreen, drawer, { showsScreen = !showsScreen }) {
+                drawer =
+                    it.takeIf { drawer != it }
             }
-            Fingers(look, room, showsScreen && isAllowed, say)
         }
-        if (isTyping) Keyboard(say)
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
-        ) {
-            Round(R.drawable.ic_close, R.string.control_close, false, close)
-            Round(R.drawable.ic_laptop, R.string.control_screen, showsScreen) {
-                showsScreen = true
-                isAllowed = true
+        if (isWide) {
+            Row {
+                view(Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.width(268.dp).fillMaxHeight().padding(10.dp), Arrangement.spacedBy(10.dp)) {
+                    tabs(true)
+                    val content = Modifier.weight(1f)
+                    if (drawer == null) {
+                        Box(content.verticalScroll(rememberScrollState())) { Actions(held, true, press) }
+                    } else {
+                        Box(content) { Inside(drawer, held, tools, press) { drawer = null } }
+                    }
+                }
             }
-            Round(R.drawable.ic_pointer, R.string.control_trackpad, !showsScreen) { showsScreen = false }
-            Round(R.drawable.ic_keyboard, R.string.control_keyboard, isTyping) { isTyping = !isTyping }
+        } else {
+            val most = maxHeight * 0.46f
+            Column {
+                view(Modifier.weight(1f).fillMaxWidth())
+                if (drawer != null) {
+                    Box(Modifier.fillMaxWidth().heightIn(max = most).padding(12.dp, 10.dp, 12.dp, 0.dp)) {
+                        Inside(drawer, held, tools, press) { drawer = null }
+                    }
+                }
+                Box(Modifier.padding(top = 10.dp)) { Actions(held, false, press) }
+                tabs(false)
+            }
         }
     }
 }
 
 @Composable
-private fun Round(icon: Int, name: Int, isOn: Boolean, onClick: () -> Unit) {
-    val text = stringResource(name)
-    val berry = MaterialTheme.berry
-    val fill = if (isOn) berry.wave else Color.White.copy(alpha = 0.12f)
-    Panel(Modifier.semantics { contentDescription = text }, CircleShape, onClick) {
-        Box(Modifier.size(52.dp).background(fill), Alignment.Center) {
-            Icon(painterResource(icon), null, Modifier.size(24.dp), if (isOn) berry.onColor else Color.White)
+private fun Inside(
+    drawer: Drawer?,
+    held: HeldKeys,
+    tools: DeskTools,
+    press: (ControlInput) -> Unit,
+    close: () -> Unit
+) {
+    when (drawer) {
+        Drawer.APPS -> OpenApps(tools, close)
+        Drawer.MENU -> AppMenus(tools, close)
+        Drawer.KEYS -> Box(Modifier.verticalScroll(rememberScrollState())) { MacKeys(held, press) }
+        Drawer.TYPE -> Keyboard(held, press)
+        null -> Unit
+    }
+}
+
+/** The Mac itself, or an empty trackpad. */
+@Composable
+private fun Screen(
+    modifier: Modifier,
+    open: State.Open,
+    look: Look,
+    showsScreen: Boolean,
+    line: () -> DisplayLine?,
+    say: (ControlInput) -> Unit,
+    close: () -> Unit
+) {
+    // Pointer and keyboard may work all the same.
+    var isAllowed by remember(showsScreen) { mutableStateOf(true) }
+    val hasScreen = showsScreen && isAllowed
+    BoxWithConstraints(modifier.clipToBounds(), Alignment.Center) {
+        val room = with(LocalDensity.current) { Size(maxWidth.toPx(), maxHeight.toPx()) }
+        if (hasScreen) {
+            Picture(open, look, room, line) { end ->
+                if (end == DisplayLine.End.NOT_ALLOWED) isAllowed = false else close()
+            }
+            PointerRing(look, room)
+        } else {
+            Text(
+                stringResource(
+                    if (showsScreen) R.string.control_not_allowed else R.string.control_pad,
+                    stringResource(R.string.app_name)
+                ),
+                Modifier.padding(40.dp),
+                color = Color.White.copy(alpha = 0.6f),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyLarge
+            )
         }
+        Fingers(look, room, hasScreen, say)
+        val name = stringResource(R.string.control_close)
+        Panel(
+            Modifier.align(Alignment.TopStart).padding(10.dp).semantics { contentDescription = name },
+            CircleShape,
+            close
+        ) {
+            Box(Modifier.size(48.dp).background(KEY.copy(alpha = 0.8f)), Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_close), null, Modifier.size(22.dp), Color.White)
+            }
+        }
+    }
+}
+
+/** The Mac's own pointer is tiny on a phone. This shows where it is. */
+@Composable
+private fun PointerRing(look: Look, room: Size) {
+    val color = MaterialTheme.berry.wave
+    Canvas(Modifier.fillMaxSize()) {
+        val fit = look.fit(room)
+        val shift = look.shift(room)
+        val at = Offset(
+            center.x + shift.x + (look.pointer.x - 0.5f) * fit.width * look.zoom,
+            center.y + shift.y + (look.pointer.y - 0.5f) * fit.height * look.zoom
+        )
+        drawCircle(Color.Black.copy(alpha = 0.5f), 17.dp.toPx(), at, style = Stroke(5.dp.toPx()))
+        drawCircle(color, 17.dp.toPx(), at, style = Stroke(2.5.dp.toPx()))
+    }
+}
+
+/** What to open, with words, because pictures alone would have to be learned. */
+@Composable
+private fun Tabs(
+    isGrid: Boolean,
+    look: Look,
+    showsScreen: Boolean,
+    drawer: Drawer?,
+    changeScreen: () -> Unit,
+    open: (Drawer) -> Unit
+) {
+    val zoom: @Composable (Modifier) -> Unit = { modifier ->
+        val text = stringResource(R.string.tab_zoom, look.zoom)
+        // Not as if it were open, or it would draw the eye away from what is.
+        Tab(R.drawable.ic_zoom, text, false, modifier) { look.closer() }
+    }
+    val pad: @Composable (Modifier) -> Unit = {
+        Tab(R.drawable.ic_pointer, stringResource(R.string.tab_pad), !showsScreen, it, changeScreen)
+    }
+    val rest = listOf(
+        Triple(Drawer.APPS, R.drawable.ic_apps, R.string.tab_apps),
+        Triple(Drawer.MENU, R.drawable.ic_menu, R.string.tab_menu),
+        Triple(Drawer.KEYS, R.drawable.ic_command, R.string.tab_keys),
+        Triple(Drawer.TYPE, R.drawable.ic_keyboard, R.string.tab_type)
+    ).map { (which, icon, name) ->
+        @Composable { modifier: Modifier ->
+            Tab(icon, stringResource(name), drawer == which, modifier) { open(which) }
+        }
+    }
+    val all = listOf(rest[0], rest[1], rest[2], rest[3], zoom, pad)
+    if (isGrid) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (row in all.chunked(3)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (tab in row) tab(Modifier.weight(1f)) }
+            }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(4.dp)) {
+            for (tab in all) tab(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Tab(icon: Int, name: String, isOn: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val berry = MaterialTheme.berry
+    val ink = if (isOn) berry.onColor else Color.White
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(if (isOn) berry.wave else Color.Transparent)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { selected = isOn }
+            .padding(vertical = 8.dp),
+        Arrangement.spacedBy(3.dp),
+        Alignment.CenterHorizontally
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(24.dp), ink)
+        Text(name, color = ink, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 
@@ -361,6 +524,8 @@ private fun Fingers(look: Look, room: Size, hasScreen: Boolean, say: (ControlInp
 
             private fun tap(input: ControlInput) {
                 feel.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                // Somebody may have moved the Mac's own mouse. It has to happen where the ring is.
+                if (hasScreen && input !is ControlInput.Gesture) say(ControlInput.Place(look.pointer.x, look.pointer.y))
                 say(input)
             }
         }
@@ -382,22 +547,24 @@ private fun Fingers(look: Look, room: Size, hasScreen: Boolean, say: (ControlInp
 }
 
 @Composable
-private fun Keyboard(say: (ControlInput) -> Unit) {
+private fun Keyboard(held: HeldKeys, say: (ControlInput) -> Unit) {
     var value by remember { mutableStateOf(TextFieldValue(START, TextRange(START.length))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val name = stringResource(R.string.control_keyboard)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         BasicTextField(
             value,
             { new ->
+                // With ⌘, a letter is a command and no text, so it does not stay in the field.
+                val isCommand = held.now.isNotEmpty() && new.text != value.text
                 typed(value.text, new.text).forEach(say)
                 // After the return key, or once even the start was deleted, it begins anew.
-                val isOver = '\n' in new.text || !new.text.startsWith(START)
+                val isOver = isCommand || '\n' in new.text || !new.text.startsWith(START)
                 value = if (isOver) TextFieldValue(START, TextRange(START.length)) else new
             },
             Modifier.fillMaxWidth().focusRequester(focus)
-                .background(Color.White.copy(alpha = 0.12f), MaterialTheme.shapes.medium)
+                .background(KEY, MaterialTheme.shapes.medium)
                 .padding(14.dp)
                 .semantics { contentDescription = name },
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
@@ -406,30 +573,20 @@ private fun Keyboard(say: (ControlInput) -> Unit) {
             // It types on the Mac, so the phone should neither change nor remember it.
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false)
         )
-        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-            for ((key, label) in keys) {
-                Panel(shape = CircleShape, onClick = { say(ControlInput.KeyPress(key)) }) {
-                    Text(
-                        label,
-                        Modifier.background(Color.White.copy(alpha = 0.12f)).padding(18.dp, 12.dp),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
+        HeldRow(held)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            for ((key, label) in nextToLetters) Cap(label, Modifier.weight(1f)) { say(ControlInput.KeyPress(key)) }
         }
     }
 }
 
-private val keys = listOf(
+private val nextToLetters = listOf(
     Key.ESCAPE to "esc",
     Key.TAB to "tab",
     Key.LEFT to "←",
     Key.DOWN to "↓",
     Key.UP to "↑",
-    Key.RIGHT to "→",
-    Key.DELETE to "⌫",
-    Key.RETURN to "⏎"
+    Key.RIGHT to "→"
 )
 
 private const val SCROLL = 1.6f
