@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -122,5 +123,17 @@ private fun PasswordField(password: String, change: (String) -> Unit, send: () -
             }
             field()
         }
+    )
+}
+
+/** Asked when the person closes the page after it has unlocked the Mac. [leave] gets whether it stays unlocked. */
+@Composable
+fun LeaveQuestion(stay: () -> Unit, leave: (Boolean) -> Unit) {
+    AlertDialog(
+        stay,
+        confirmButton = { BigButton(stringResource(R.string.remote_lock_mac)) { leave(false) } },
+        dismissButton = { QuietButton(stringResource(R.string.leave_unlocked)) { leave(true) } },
+        title = { Text(stringResource(R.string.leave_title)) },
+        text = { Text(stringResource(R.string.leave_text)) }
     )
 }

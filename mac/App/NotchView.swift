@@ -358,6 +358,7 @@ extension URL {
     static let localNetworkSettings = privacySettings("LocalNetwork")
     static let screenRecordingSettings = privacySettings("ScreenCapture")
     static let accessibilitySettings = privacySettings("Accessibility")
+    static let cameraSettings = privacySettings("Camera")
 
     private static func privacySettings(_ page: String) -> URL {
         let privacy = "x-apple.systempreferences:com.apple.preference.security"

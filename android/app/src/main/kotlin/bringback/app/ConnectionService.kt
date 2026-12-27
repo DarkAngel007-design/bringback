@@ -32,6 +32,7 @@ import androidx.core.net.toUri
 import bringback.link.Arrival
 import bringback.link.FileReceiver
 import bringback.link.Fingerprint
+import bringback.link.GuardAlert
 import bringback.link.JobState
 import bringback.link.LiveLine
 import bringback.link.LiveMessage
@@ -103,7 +104,9 @@ class ConnectionService : Service() {
         notifications.createNotificationChannels(
             listOf(
                 NotificationChannel(LINE, getString(R.string.channel_line), NotificationManager.IMPORTANCE_MIN),
-                NotificationChannel(ARRIVED, getString(R.string.channel_arrived), NotificationManager.IMPORTANCE_HIGH)
+                NotificationChannel(ARRIVED, getString(R.string.channel_arrived), NotificationManager.IMPORTANCE_HIGH),
+                // Of its own, so that it can stay loud when files are quiet.
+                NotificationChannel(WATCH, getString(R.string.channel_watch), NotificationManager.IMPORTANCE_HIGH)
             )
         )
         val request = NetworkRequest.Builder()
@@ -205,6 +208,13 @@ class ConnectionService : Service() {
 
         override fun text(text: SentText) {
             scope.launch { copy(text) }
+        }
+
+        override fun alert(alert: GuardAlert): Boolean {
+            val isNew = bringback.alerts.all.value.none { it.id == alert.id }
+            val visit = bringback.alerts.add(alert) ?: return false
+            if (isNew) tell(visit)
+            return true
         }
     }
 
@@ -339,6 +349,38 @@ class ConnectionService : Service() {
         notifications.notify(JOB, notification)
     }
 
+    /** Somebody is at the Mac. The newest one replaces the last, and the page behind it has all of them. */
+    private fun tell(visit: Visit) {
+        val open = PendingIntent.getActivity(
+            this,
+            GUARD,
+            Intent(this, AlertsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        fun plain() = NotificationCompat.Builder(this, WATCH)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(visit.what.words()))
+            .setContentText(getString(R.string.alert_open))
+            .setWhen(visit.at)
+            .setShowWhen(true)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+        val picture = visit.photo?.picture()
+        val notification = plain()
+            .setLargeIcon(picture)
+            .setStyle(
+                picture?.let {
+                    NotificationCompat.BigPictureStyle().bigPicture(it).bigLargeIcon(null as Bitmap?)
+                }
+            )
+            // On the lock screen of this phone, others see that it happened, and not who it was.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(plain().build())
+            .build()
+        notifications.notify(GUARD, notification)
+    }
+
     /** The Mac has called us. If it did so from a new address, that is where to find it from now on. */
     private fun macIsAt(address: InetAddress) {
         val connection = bringback.connection ?: return
@@ -445,6 +487,7 @@ class ConnectionService : Service() {
         private const val TAG = "Connection"
         private const val LINE = "line"
         private const val ARRIVED = "arrived"
+        private const val WATCH = "watch"
         private const val STATUS = 3
         private const val NEW_FILE = 4
         private const val LINK = 5
@@ -452,6 +495,9 @@ class ConnectionService : Service() {
 
         /** "Your Mac needs your OK". Not needed any more once the app is open. */
         const val JOB = 6
+
+        /** "Somebody is at your Mac". Not needed any more once their page is open. */
+        const val GUARD = 11
 
         /** "Show your screen on your Mac?" */
         const val SCREEN = 8

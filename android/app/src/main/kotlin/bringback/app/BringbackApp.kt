@@ -64,6 +64,9 @@ class BringbackApp : Application() {
 
     val arrivals = Arrivals()
 
+    /** Who was at the Mac while it was locked. They stay after unpairing, or a thief could delete them there. */
+    val alerts by lazy { Alerts(noBackupFilesDir.resolve("alerts")) }
+
     /** The way to the Mac outside of its Wi-Fi. */
     val anywhere by lazy { Anywhere(this) }
 
@@ -129,7 +132,12 @@ class BringbackApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        scope.launch(Dispatchers.IO) { history.load() }
+        scope.launch(Dispatchers.IO) {
+            history.load()
+            alerts.load()
+            // Android does not always tell an app that it was updated. So whatever has started this one, connect.
+            if (pairedMac.isThere) ConnectionService.start(this@BringbackApp)
+        }
         sayGoodbye()
     }
 

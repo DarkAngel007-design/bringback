@@ -27,7 +27,7 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `remote.hello` | Phone to Mac | May this phone control you? This and the next three are sent with `POST /v1/remote` |
 | `remote.enroll` | Phone to Mac | Here is the key that opens the remote. Ask your person |
 | `remote.open` | Phone to Mac | My person has unlocked it, and here is the proof |
-| `remote.command` | Phone to Mac | Lock the screen, stay awake, or set the volume |
+| `remote.command` | Phone to Mac | Lock the screen, stay awake, watch, or set the volume |
 | `remote.reply` | Mac to phone | The remote is off, ready, refused or open |
 | `anywhere.hello` | Phone to Mac | This is how you find me from anywhere |
 | `anywhere.reply` | Mac to phone | You may come from anywhere, and find me like this. Or not |
@@ -41,6 +41,7 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `desk.state` | Mac to phone | The open apps, or the menus of the one in front |
 | `unlock.ask` | Phone to Mac | Type this password at your lock screen. Sent with `POST /v1/unlock` |
 | `unlock.reply` | Mac to phone | It is unlocked, or why it is not |
+| `guard.alert` | Mac to phone | Somebody is at the locked Mac, with a photo. Sent with `POST /v1/guard` |
 | `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. Said on the open line, and with `POST /v1/unpair` in either direction if there is none |
 
 ## The phone's screen
@@ -62,7 +63,7 @@ The same parts go the other way when the phone is a display for the Mac. After `
 
 ## Seeing and controlling the Mac
 
-This has a lock of its own. The phone uses `remote.hello`, `remote.enroll`, `remote.open` and `remote.command` with `POST /v1/control` in place of `/v1/remote`, and signs `bringback control 1` in place of `bringback remote 1`, with another key that only a finger can use, and not the PIN. The only commands there are `status` and `close`.
+This has a lock of its own. The phone uses `remote.hello`, `remote.enroll`, `remote.open` and `remote.command` with `POST /v1/control` in place of `/v1/remote`, and signs `bringback control 1` in place of `bringback remote 1`, with another key that only a finger can use, and not the PIN. The only commands there are `status`, `close` and `keep_unlocked`.
 
 With the token from that, `control.input` goes over the open line. `POST /v1/display` with the header `Control-Token` answers with the picture of the Mac's main display, without anybody having to ask for it at the Mac.
 

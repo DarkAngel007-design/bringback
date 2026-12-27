@@ -7,16 +7,29 @@ public enum RemoteAction: Equatable, Sendable {
     case awake(Bool)
     /// From 0 to 100.
     case volume(Int)
+    /// Whether this Mac watches itself while it is locked.
+    case watch(Bool)
+    /// The phone has unlocked this Mac, and its person wants it to stay so. For control only.
+    case keepUnlocked
 }
 
 public struct RemoteStatus: Equatable, Sendable {
+    public enum Watch: String, Sendable {
+        case active = "on"
+        case off
+        /// The camera has to be allowed at this Mac first.
+        case notAllowed = "not_allowed"
+    }
+
     /// Nil if the speakers have no volume to set.
     public let volume: Int?
     public let isAwake: Bool
     /// Whether this Mac shows its lock screen.
     public let isLocked: Bool
+    public let watch: Watch
 
-    public init(volume: Int?, isAwake: Bool, isLocked: Bool = false) {
+    public init(volume: Int?, isAwake: Bool, isLocked: Bool = false, watch: Watch = .off) {
+        self.watch = watch
         self.volume = volume
         self.isAwake = isAwake
         self.isLocked = isLocked
@@ -241,6 +254,7 @@ public actor RemoteGate {
         let status = await hooks.act(action)
         var body: [String: Any] = ["state": "open", "seconds": Int(purpose.patience), "awake": status.isAwake]
         if purpose == .control, status.isLocked { body["locked"] = true }
+        if purpose == .remote { body["guard"] = status.watch.rawValue }
         if let volume = status.volume { body["volume"] = min(max(volume, 0), 100) }
         return reply(body.merging(extra) { $1 })
     }
@@ -305,6 +319,9 @@ enum RemoteMessage: Equatable {
             case ("lock", true): self = .command(token: token, .lock)
             case ("awake_on", true): self = .command(token: token, .awake(true))
             case ("awake_off", true): self = .command(token: token, .awake(false))
+            case ("keep_unlocked", true): self = .command(token: token, .keepUnlocked)
+            case ("guard_on", true): self = .command(token: token, .watch(true))
+            case ("guard_off", true): self = .command(token: token, .watch(false))
             case ("volume", false):
                 guard let value, (0...100).contains(value) else { return nil }
                 self = .command(token: token, .volume(value))

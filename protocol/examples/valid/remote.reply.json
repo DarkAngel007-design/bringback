@@ -7,6 +7,7 @@
     "token": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
     "seconds": 120,
     "volume": 40,
-    "awake": false
+    "awake": false,
+    "guard": "on"
   }
 }

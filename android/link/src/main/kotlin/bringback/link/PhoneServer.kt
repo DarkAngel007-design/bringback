@@ -57,7 +57,10 @@ public class PhoneServer internal constructor(
         mac,
         Patience(),
         events::macSeenAt,
-        { it.unpairedAnswer(events::unpaired) ?: it.textAnswer(events::text) ?: receiver.answer(it) }
+        {
+            it.unpairedAnswer(events::unpaired) ?: it.textAnswer(events::text) ?: it.alertAnswer(events::alert)
+                ?: receiver.answer(it)
+        }
     )
 
     /** What else can happen. All of it comes on threads of this server. */
@@ -70,6 +73,9 @@ public class PhoneServer internal constructor(
 
         /** The Mac wants this in the phone's clipboard. */
         public fun text(text: SentText) {}
+
+        /** Somebody is at the Mac. Returns whether it was saved. If not, the Mac sends it again later. */
+        public fun alert(alert: GuardAlert): Boolean = false
     }
 
     private val listener = ServerSocket()
@@ -222,6 +228,17 @@ private fun PhoneRequest.textAnswer(take: (SentText) -> Unit): PhoneReply? {
     if (text == null) return PhoneReply(400, "{}")
     take(text)
     return PhoneReply(200, TextSender.TAKEN)
+}
+
+private fun PhoneRequest.alertAnswer(take: (GuardAlert) -> Boolean): PhoneReply? {
+    if (method != "POST" || path != "/v1/guard") return null
+    val message = body.readNBytesOf(GuardAlert.LONGEST_MESSAGE + 1)
+    val alert = if (message.size > GuardAlert.LONGEST_MESSAGE) null else GuardAlert.read(message.decodeToString())
+    return when {
+        alert == null -> PhoneReply(400, "{}")
+        take(alert) -> PhoneReply(200, """{"v":1}""")
+        else -> PhoneReply(503, "{}")
+    }
 }
 
 private const val LONGEST_GOODBYE = 1_024

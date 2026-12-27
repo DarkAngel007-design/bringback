@@ -59,6 +59,9 @@ public final class UnlockModel {
         if !screen.isLocked { screen.lock() }
     }
 
+    /// The person on the phone has chosen so. The usual time for locking still counts.
+    public func keepUnlocked() { isFromAway = false }
+
     private func decision(before: Int?) async -> UnlockResult {
         let end = ContinuousClock.now + waits
         while ContinuousClock.now < end {

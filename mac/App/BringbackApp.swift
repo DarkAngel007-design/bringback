@@ -22,7 +22,8 @@ struct BringbackApp: App {
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
                 presence: delegate.presence, network: delegate.network, clip: delegate.clip,
                 remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen,
-                display: delegate.display, control: delegate.control, savedPhones: delegate.savedPhones
+                display: delegate.display, control: delegate.control, savedPhones: delegate.savedPhones,
+                guarding: delegate.guarding
             )
         } label: {
             Image("MenuBar")
@@ -48,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let display: DisplayModel
     let control: ControlModel
     let savedPhones: SavedPhones
+    let guarding: GuardModel
     private let turns: PhoneTurns
     private let macDesk = MacDesk()
     private let unlocking = UnlockModel(screen: RealMacLock())
@@ -98,10 +100,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.display = display
         receiving.display = display
         control = Self.makeControl(live: live, pairing: pairing, secrets: secrets, unlocking: unlocking)
-        receiving.control = control.remote.gate
-        receiving.giveScreen = { [control] in await control.screen($0) }
-        receiving.unlock = { [unlocking] in await unlocking.unlock($0) }
-        receiving.desk = { [macDesk] in try await macDesk.answer($0) }
+        Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking)
+        guarding = Self.makeGuard(live: live, pairing: pairing, remote: remote, control: control)
         let jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
@@ -119,6 +119,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { for await event in events { if case .here = event { await desk.phoneIsHere() } } }
     }
 
+    /// What the phone may ask for once its person has opened the control of this Mac.
+    private static func open(
+        _ receiving: ReceiveModel, to control: ControlModel, desk: MacDesk, unlocking: UnlockModel
+    ) {
+        receiving.control = control.remote.gate
+        receiving.giveScreen = { await control.screen($0) }
+        receiving.unlock = { await unlocking.unlock($0) }
+        receiving.desk = { try await desk.answer($0) }
+    }
+
+    private static func makeGuard(
+        live: LivePhone, pairing: PairingModel, remote: RemoteModel, control: ControlModel
+    ) -> GuardModel {
+        let senses = RealMacSenses { control.remote.isOpen }
+        let model = GuardModel(senses: senses, live: live) { pairing.pair }
+        remote.watch = { model.fromPhone($0) }
+        return model
+    }
+
     private static func makeControl(
         live: LivePhone, pairing: PairingModel, secrets: SecretVault, unlocking: UnlockModel
     ) -> ControlModel {
@@ -127,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store: secrets, purpose: .control, controls: RealMacControls(), phone: { pairing.phone }
         )
         remote.onClosed = { unlocking.phoneLeft() }
+        remote.onKeepUnlocked = { unlocking.keepUnlocked() }
         // Both questions of macOS come while the person is here, and not once they are away.
         remote.onAllowed = {
             _ = pointer.isAllowed(asks: true)
@@ -185,6 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 sending.phoneChanged()
                 remote.phoneChanged(saved: saved)
                 control.remote.phoneChanged(saved: saved)
+                guarding.phoneChanged(isPaired: !pairing.saved.isEmpty)
                 anywhere.phonesChanged()
                 // Before everyone is cut off, so that the next one knows why and comes right back.
                 turns.changed()

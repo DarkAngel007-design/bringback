@@ -84,6 +84,29 @@ class PhoneServerTest {
     )
 
     @Test
+    fun `an alert counts only once it is saved, and anything else is refused`() {
+        val good = example("valid/guard.alert.json")
+        val bad = example("invalid/guard.alert.json")
+        val alerts = CopyOnWriteArrayList<GuardAlert>()
+        var hasRoom = false
+        val events = object : PhoneServer.Events {
+            override fun alert(alert: GuardAlert) = hasRoom.also { if (it) alerts += alert }
+        }
+        val port = PhoneServer(phone, mac.fingerprint, receiver(), events).also { servers += it }.start("127.0.0.1")
+        fun send(text: String) =
+            call(port, { url(it.addPathSegments("v1/guard").build()).post(text.toRequestBody(jsonType)) })
+        assertEquals("{}", send(good))
+        hasRoom = true
+        assertEquals("""{"v":1}""", send(good))
+        assertEquals("{}", send(bad))
+        // Not a picture.
+        assertEquals("{}", send(good.replace("/9j/2Q==", "aGVsbG8=")))
+        val alert = alerts.single()
+        assertEquals(GuardAlert.What.WRONG_PASSWORD to 1_798_390_000L, alert.what to alert.at)
+        assertEquals(4, alert.photo?.size)
+    }
+
+    @Test
     fun `takes a file and says so`() {
         val port = serve()
         val content = Random(1).nextBytes(700_000)

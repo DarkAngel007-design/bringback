@@ -86,6 +86,11 @@
             android:taskAffinity=""
             tools:ignore="DiscouragedApi" />
 
+        <!-- Who was at the Mac while it was locked. -->
+        <activity
+            android:name=".AlertsActivity"
+            android:exported="false" />
+
         <!-- Explains the permission below before the person gives it. -->
         <activity
             android:name=".TouchActivity"

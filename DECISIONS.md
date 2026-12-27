@@ -961,6 +961,25 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 061: The Mac watches itself while it is locked
+**Status:** Asked for by the owner on 2026-12-27. He agreed to photos instead of a video that runs all day
+
+**The problem:** Whoever wants to reach the Mac from away has to leave it awake, and cannot see who is near it.
+
+**What:** A switch, on the Mac and in the phone's Remote. While the Mac is locked, it takes one photo when somebody touches it, types a wrong password, pulls the charger, moves the lid or unlocks it there. The photo goes to the phone in use, over the paired connection, and a notification shows it. While the phone cannot be reached, alerts wait on the Mac.
+
+**The limits:** The camera has to be allowed at the Mac once. Until then, the phone cannot turn this on. The green light of the camera is on for every photo, which macOS does not let apps change. There is no sound and no video. The first ten seconds after locking do not count, one visit is one alert a minute, and 30 alerts are the most until the Mac is unlocked. What the phone itself does while it controls the Mac is no alert.
+
+**Where photos stay:** On the phone in a folder that only this app can read, for 30 days, and never in the gallery or a backup. They stay after unpairing, because a thief at an unlocked Mac could unpair. On the Mac, only until the phone has saved them.
+
+**Other options:** A video all day, which needs a lot of storage that nobody looks through. Google Drive, which needs an account and a sign-in, and helps only if the phone is lost or off. It can be added later.
+
+**Cost:** The Mac stays awake while it watches, also on battery. Closing the lid makes it sleep, so that alert may arrive only once it is awake again. People who live with the owner may be in a photo, so they should know.
+
+**Changed in 060:** Whoever closes See and Control after unlocking the Mac is asked whether it should lock. In every other case it still locks.
+
+---
+
 ## Still open
 
 | Question | Needed by |

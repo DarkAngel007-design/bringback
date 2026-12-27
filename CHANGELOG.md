@@ -14,6 +14,8 @@ Versions follow [semantic versioning](https://semver.org).
 - Slide a photo up on the phone, and it comes out of the notch on the Mac, which turns liquid for it
 - Unpairing on one device unpairs the other at the same moment, if both are on
 - Files dropped on the notch for the phone are pulled into it
+- Watch the Mac while it is locked, and get a photo on the phone when somebody uses it
+- Choose whether the Mac stays unlocked when leaving See and Control
 - Unlock a locked Mac from the phone, with the password kept on the phone behind a finger
 - See and Control has large buttons for the open apps, the menus, shortcuts and all Mac keys, and a closer look
 - Save several phones and switch between them with a click, without pairing again

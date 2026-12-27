@@ -17,6 +17,9 @@ data class PairedMac(val key: Fingerprint, val host: String)
 class PairedMacStore(file: File) {
     private val file = AtomicFile(file)
 
+    /** Quick, and says nothing about whether it can be read. */
+    val isThere: Boolean get() = file.baseFile.exists()
+
     @Throws(IOException::class)
     fun load(): PairedMac? {
         val lines = try {

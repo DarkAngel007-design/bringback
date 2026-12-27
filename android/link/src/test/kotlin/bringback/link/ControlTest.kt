@@ -97,6 +97,7 @@ class ControlTest {
         assertEquals(UnlockResult.WRONG, control.unlock("guess"))
         assertEquals(UnlockResult.UNLOCKED, control.unlock("right"))
         assertEquals(false, assertIs<RemoteState.Open>(control.command(RemoteAction.STATUS)).isLocked)
+        assertIs<RemoteState.Open>(control.command(RemoteAction.KEEP_UNLOCKED))
         // A return would send half of it, so the Mac does not take it.
         assertEquals(null, control.unlock("two\nlines"))
     }

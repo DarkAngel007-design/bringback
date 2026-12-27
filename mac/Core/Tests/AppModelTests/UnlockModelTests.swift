@@ -44,6 +44,19 @@ import Testing
         #expect(screen.isLocked)
     }
 
+    @Test func staysOpenIfThePersonWantsIt() async throws {
+        let model = model()
+        #expect(await model.unlock(try password("right")) == .unlocked)
+        model.keepUnlocked()
+        model.phoneLeft()
+        #expect(!screen.isLocked)
+        // Only this once.
+        screen.lock()
+        #expect(await model.unlock(try password("right")) == .unlocked)
+        model.phoneLeft()
+        #expect(screen.isLocked)
+    }
+
     /// Whoever sits at the Mac must not be locked out by a phone that only looked.
     @Test func leavesItOpenIfThePhoneHasNotUnlockedIt() async throws {
         let model = model()

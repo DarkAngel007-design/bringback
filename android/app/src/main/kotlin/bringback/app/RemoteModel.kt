@@ -44,7 +44,12 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
         data class Working(val isAsking: Boolean = false) : Screen
 
         /** [left] counts the seconds until it locks by itself. */
-        data class Open(val left: Int, val volume: Int?, val isAwake: Boolean) : Screen
+        data class Open(
+            val left: Int,
+            val volume: Int?,
+            val isAwake: Boolean,
+            val watch: RemoteState.Watch = RemoteState.Watch.OFF
+        ) : Screen
     }
 
     enum class Problem { NO_SCREEN_LOCK, REFUSED, AWAY, OLD_MAC, NOT_UNLOCKED }
@@ -94,6 +99,8 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
             RemoteAction.AWAKE -> open.copy(isAwake = true)
             RemoteAction.SLEEP -> open.copy(isAwake = false)
             RemoteAction.VOLUME -> open.copy(volume = value)
+            RemoteAction.WATCH -> open.copy(watch = RemoteState.Watch.ON)
+            RemoteAction.UNWATCH -> open.copy(watch = RemoteState.Watch.OFF)
             else -> open
         }
         val earlier = work
@@ -137,7 +144,7 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
         mutableScreen.value = when (state) {
             is RemoteState.Open -> {
                 count()
-                Screen.Open(state.seconds, state.volume, state.isAwake)
+                Screen.Open(state.seconds, state.volume, state.isAwake, state.watch)
             }
             is RemoteState.Ready -> Screen.Locked(Problem.NOT_UNLOCKED)
             RemoteState.Off, RemoteState.Refused -> Screen.Locked(Problem.REFUSED)

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -32,8 +33,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -46,6 +49,7 @@ import bringback.app.RemoteModel.Screen
 import bringback.link.Job
 import bringback.link.JobState
 import bringback.link.RemoteAction
+import bringback.link.RemoteState
 import kotlin.math.roundToInt
 
 /** The Mac in the hand, after a finger or the PIN. */
@@ -104,6 +108,7 @@ private fun Locked(problem: Problem?, working: Screen.Working?, isWaiting: Boole
                     QuietButton(stringResource(R.string.control_open)) {
                         context.startActivity(Intent(context, ControlActivity::class.java))
                     }
+                    VisitsButton()
                 }
             }
         }
@@ -164,25 +169,17 @@ private fun Controls(open: Screen.Open, job: Job?, model: RemoteModel) {
                         context.startActivity(Intent(context, ControlActivity::class.java))
                     }
                 }
-                Panel(Modifier.popIn(2).fillMaxWidth()) {
-                    Row(
-                        Modifier.heightIn(min = 72.dp).padding(horizontal = 18.dp),
-                        Arrangement.spacedBy(14.dp),
-                        Alignment.CenterVertically
-                    ) {
-                        Icon(painterResource(R.drawable.ic_awake), null, Modifier.size(28.dp))
-                        Text(stringResource(R.string.remote_awake), Modifier.weight(1f), style = typeOfRow())
-                        val name = stringResource(R.string.remote_awake)
-                        Switch(
-                            open.isAwake,
-                            { press(if (it) RemoteAction.AWAKE else RemoteAction.SLEEP) },
-                            Modifier.semantics { contentDescription = name },
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.berry.wave,
-                                checkedThumbColor = MaterialTheme.berry.onColor
-                            )
-                        )
-                    }
+                VisitsButton(Modifier.popIn(2))
+                val mayWatch = open.watch != RemoteState.Watch.NOT_ALLOWED
+                SwitchRow(
+                    R.drawable.ic_watch,
+                    stringResource(R.string.watch_mac),
+                    stringResource(if (mayWatch) R.string.watch_text else R.string.watch_not_allowed),
+                    open.watch == RemoteState.Watch.ON,
+                    mayWatch
+                ) { press(if (it) RemoteAction.WATCH else RemoteAction.UNWATCH) }
+                SwitchRow(R.drawable.ic_awake, stringResource(R.string.remote_awake), null, open.isAwake) {
+                    press(if (it) RemoteAction.AWAKE else RemoteAction.SLEEP)
                 }
                 Panel(Modifier.popIn(3).fillMaxWidth()) {
                     Row(
@@ -214,6 +211,52 @@ private fun Controls(open: Screen.Open, job: Job?, model: RemoteModel) {
                 )
             }
             Text(stringResource(R.string.remote_lock_mac), Modifier.padding(top = 10.dp), style = typeOfRow())
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    icon: Int,
+    name: String,
+    text: String?,
+    isOn: Boolean,
+    isEnabled: Boolean = true,
+    turn: (Boolean) -> Unit
+) = Panel(Modifier.popIn(2).fillMaxWidth()) {
+    Row(
+        // All of it can be tapped, and not only the small switch.
+        Modifier.toggleable(value = isOn, enabled = isEnabled, role = Role.Switch, onValueChange = turn)
+            .heightIn(min = 72.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+        Arrangement.spacedBy(14.dp),
+        Alignment.CenterVertically
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(28.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = typeOfRow())
+            if (text != null) Text(text, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(
+            isOn,
+            null,
+            enabled = isEnabled,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = MaterialTheme.berry.wave,
+                checkedThumbColor = MaterialTheme.berry.onColor
+            )
+        )
+    }
+}
+
+/** Only there once somebody was at the Mac. */
+@Composable
+private fun VisitsButton(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val visits by context.bringback.alerts.all.collectAsStateWithLifecycle()
+    if (visits.isEmpty()) return
+    Box(modifier) {
+        QuietButton(pluralStringResource(R.plurals.alerts_open, visits.size, visits.size)) {
+            context.startActivity(Intent(context, AlertsActivity::class.java))
         }
     }
 }

@@ -94,7 +94,7 @@ let gate = RemoteGate(store: MemoryStore(), hooks: .init(
     act: { action in
         remoteLog.continuation.yield("\(action)")
         if case .volume(let volume) = action { return RemoteStatus(volume: volume, isAwake: false) }
-        return RemoteStatus(volume: 30, isAwake: action == .awake(true))
+        return RemoteStatus(volume: 30, isAwake: action == .awake(true), watch: action == .watch(true) ? .active : .off)
     },
     openUntil: { remoteLog.continuation.yield($0 == nil ? "closed" : "open") }
 ))
@@ -106,7 +106,10 @@ nonisolated(unsafe) var isMacLocked = false
     return isMacLocked ? .wrong : .unlocked
 }
 let controlGate = RemoteGate(store: MemoryStore(), purpose: .control, hooks: .init(
-    ask: { welcomesRemote }, act: { _ in RemoteStatus(volume: nil, isAwake: false, isLocked: isMacLocked) },
+    ask: { welcomesRemote }, act: { action in
+        if action == .keepUnlocked { remoteLog.continuation.yield("stays unlocked") }
+        return RemoteStatus(volume: nil, isAwake: false, isLocked: isMacLocked)
+    },
     openUntil: { remoteLog.continuation.yield($0 == nil ? "control closed" : "control open") }
 ))
 let turns = PhoneTurns { phones.current?.fingerprint }
@@ -226,6 +229,22 @@ let displays = Displays()
     return ["ok": true]
 }
 
+/// What happens at the lock screen of the pretend Mac.
+@MainActor func runLocked(_ words: [String]) async throws -> [String: Any] {
+    if words.first == "mac-locked" {
+        isMacLocked = true
+        return ["ok": true]
+    }
+    // "alert wrong_password /path/to/photo.jpg", as if somebody was at the Mac.
+    guard let place = live.address, let phone = phones.current, words.count > 1,
+          let what = GuardAlert.What(rawValue: words[1])
+    else { return ["error": "no phone, or no such alert"] }
+    let photo = words.count > 2 ? try Data(contentsOf: URL(filePath: words[2])) : nil
+    let message = try GuardAlert(what, at: .now, photo: photo).message()
+    try await LinkClient(identity: identity).send(alert: message, to: place, expecting: phone.fingerprint)
+    return ["ok": true]
+}
+
 @MainActor func runLive(_ words: [String]) async throws -> [String: Any] {
     switch words.first {
     case "watch":
@@ -242,8 +261,6 @@ let displays = Displays()
         // The next thing that the remote did. "remote no" makes the person refuse from now on.
         if words.count > 1 { welcomesRemote = words[1] == "yes"; break }
         for await line in remoteLog.stream { return ["did": line] }
-    case "mac-locked":
-        isMacLocked = true
     case "remote-off":
         try await gate.keepOnly([], inUse: nil)
     case "text":
@@ -335,6 +352,7 @@ func nextLine() async -> String? {
 @MainActor func answer(_ words: [String]) async throws -> [String: Any] {
     if words.first == "desk" { hasManyApps = words.last == "many" }
     if words.first == "desk" { return ["ok": true] }
+    if ["alert", "mac-locked"].contains(words.first) { return try await runLocked(words) }
     return ["use", "waiting"].contains(words.first) ? try await runTurns(words) : try await run(words)
 }
 

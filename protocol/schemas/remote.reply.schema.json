@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bringback.invalid/protocol/v1/remote.reply.schema.json",
   "title": "How the remote is doing",
-  "description": "Mac to phone. off: this phone may not control the Mac yet. ready: it may, after it signs the nonce. refused: the person said no. open: commands are taken for so many more seconds. Without a volume, the Mac's speakers have none to set. locked is there only for control, while the Mac shows its lock screen.",
+  "description": "Mac to phone. off: this phone may not control the Mac yet. ready: it may, after it signs the nonce. refused: the person said no. open: commands are taken for so many more seconds. Without a volume, the Mac's speakers have none to set. guard says whether the Mac watches itself, and not_allowed means that its camera has to be allowed there first. It is there only for the remote. locked is there only for control, while the Mac shows its lock screen.",
   "type": "object",
   "properties": {
     "v": {
@@ -44,6 +44,13 @@
         },
         "awake": {
           "type": "boolean"
+        },
+        "guard": {
+          "enum": [
+            "on",
+            "off",
+            "not_allowed"
+          ]
         },
         "locked": {
           "const": true

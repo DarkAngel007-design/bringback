@@ -31,6 +31,12 @@ public final class RemoteModel {
     /// Called when it was open and is not any more, whoever closed it.
     @ObservationIgnored public var onClosed: (() -> Void)?
 
+    /// Called when the person on the phone wants this Mac to stay unlocked after they leave.
+    @ObservationIgnored public var onKeepUnlocked: (() -> Void)?
+
+    /// Turns the watch of this Mac on or off, or with nil only says how it is.
+    @ObservationIgnored public var watch: ((Bool?) -> RemoteStatus.Watch)?
+
     /// Put into the server, which asks it about every message.
     @ObservationIgnored public private(set) lazy var gate = makeGate()
 
@@ -124,14 +130,19 @@ public final class RemoteModel {
     }
 
     private func act(_ action: RemoteAction) -> RemoteStatus {
+        if purpose == .control, action == .keepUnlocked { onKeepUnlocked?() }
         // Its key says nothing about these. They have a lock of their own.
         switch purpose == .remote ? action : .status {
-        case .status: break
+        case .status, .keepUnlocked: break
         case .lock: controls.lock()
         case .awake(let isKept): stayAwake(isKept)
         case .volume(let volume): controls.volume = volume
+        case .watch(let isOn): _ = watch?(isOn)
         }
-        return RemoteStatus(volume: controls.volume, isAwake: controls.isKeptAwake, isLocked: controls.isLocked)
+        return RemoteStatus(
+            volume: controls.volume, isAwake: controls.isKeptAwake, isLocked: controls.isLocked,
+            watch: watch?(nil) ?? .notAllowed
+        )
     }
 
     private func show(openUntil end: Date?) {

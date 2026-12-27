@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bringback.invalid/protocol/v1/remote.command.schema.json",
   "title": "Do this on the Mac",
-  "description": "Phone to Mac, with the token from the remote.reply that opened the remote. The Mac closes it after some time without a command. value goes with volume only, from 0 to 100.",
+  "description": "Phone to Mac, with the token from the remote.reply that opened the remote. The Mac closes it after some time without a command. keep_unlocked is for control only: a Mac that this phone has unlocked then stays so when it leaves. value goes with volume only, from 0 to 100.",
   "type": "object",
   "properties": {
     "v": {
@@ -27,6 +27,9 @@
             "lock",
             "awake_on",
             "awake_off",
+            "keep_unlocked",
+            "guard_on",
+            "guard_off",
             "volume",
             "close"
           ]

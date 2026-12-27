@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -49,6 +50,11 @@ class ControlActivity : ComponentActivity() {
     private val password by lazy { MacPassword(this) }
     private var remote: Remote? = null
 
+    /** Whether the Mac was locked until this page has unlocked it. */
+    private var hasUnlocked = false
+    private var staysUnlocked = false
+    private var isLeaving by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -60,9 +66,23 @@ class ControlActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
         }
         setContent {
-            BringbackTheme { ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, ::finish) }
+            BringbackTheme {
+                BackHandler { leave() }
+                ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, ::leave)
+                if (isLeaving) {
+                    LeaveQuestion({ isLeaving = false }) {
+                        staysUnlocked = it
+                        finish()
+                    }
+                }
+            }
         }
         unlock()
+    }
+
+    /** Whoever closes this decides about the Mac. In every other case, it locks, because nobody was asked. */
+    private fun leave() {
+        if (hasUnlocked && state is State.Open) isLeaving = true else finish()
     }
 
     private fun unlock() {
@@ -90,6 +110,7 @@ class ControlActivity : ComponentActivity() {
             ?: return still(if (password.isSaved) R.string.control_not_unlocked else R.string.unlock_type_again)
         return when (remote?.unlock(word)) {
             UnlockResult.UNLOCKED -> {
+                hasUnlocked = true
                 if (typed != null && !password.keep(typed, mac)) {
                     Toast.makeText(this, R.string.unlock_not_kept, Toast.LENGTH_LONG).show()
                 }
@@ -189,7 +210,12 @@ class ControlActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        remote?.let { remote -> bringback.later { remote.command(RemoteAction.CLOSE) } }
+        remote?.let { remote ->
+            bringback.later {
+                if (staysUnlocked) remote.command(RemoteAction.KEEP_UNLOCKED)
+                remote.command(RemoteAction.CLOSE)
+            }
+        }
         super.onDestroy()
     }
 }

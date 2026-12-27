@@ -75,6 +75,14 @@ public struct LinkClient: Sendable {
         guard answer.status == 200 else { throw LinkError.refused }
     }
 
+    /// Hands over the message of a `GuardAlert`. It throws unless the phone has saved it.
+    public func send(alert message: Data, to place: PhoneAddress, expecting: Fingerprint) async throws {
+        var request = OutgoingRequest(method: .POST, path: "/v1/guard", host: place.host, patience: .seconds(20))
+        request.body = .data(message)
+        let answer = try await send(request, port: place.port, expecting: expecting)
+        guard answer.status == 200 else { throw LinkError.refused }
+    }
+
     func send(_ request: OutgoingRequest, port: Int, expecting: Fingerprint) async throws -> LinkResponse {
         let stream = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
             .connectTimeout(.seconds(10))

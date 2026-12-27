@@ -16,6 +16,7 @@ struct PanelView: View {
     let display: DisplayModel
     let control: ControlModel
     let savedPhones: SavedPhones
+    let guarding: GuardModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -31,8 +32,11 @@ struct PanelView: View {
             }
             if remote.isAllowed { remoteRow }
             if control.remote.isAllowed { controlRow }
-            if pairing.pair != nil { anywhereRow }
-            if let problem = display.problem ?? control.problem { permission(problem) }
+            if pairing.pair != nil {
+                anywhereRow
+                GuardRow(guarding: guarding)
+            }
+            if let problem = display.problem ?? control.problem ?? guarding.problem { permission(problem) }
             SendingView(sending: sending)
             ReceivedView(files: receiving.recent)
             if network.isBlocked { blocked }
@@ -160,7 +164,12 @@ struct PanelView: View {
             Text(problem.nextStep)
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button("Open Settings") {
-                NSWorkspace.shared.open(problem == .mayNotPoint ? .accessibilitySettings : .screenRecordingSettings)
+                let page: URL = switch problem {
+                case .mayNotPoint: .accessibilitySettings
+                case .mayNotPhotograph: .cameraSettings
+                default: .screenRecordingSettings
+                }
+                NSWorkspace.shared.open(page)
             }
             .controlSize(.small)
         }

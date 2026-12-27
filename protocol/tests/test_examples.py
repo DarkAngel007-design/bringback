@@ -51,6 +51,7 @@ EXPECTED_FAILURES = {
     "desk.do": ("$.body.app", "minimum"),  # an app that cannot be
     "desk.state": ("$.body.menus[0]", "required"),  # does not say how to choose it
     "unlock.ask": ("$.body.password", "pattern"),  # presses return in the middle
+    "guard.alert": ("$.body.what", "enum"),  # nothing that a Mac notices
     "unlock.reply": ("$.body.result", "enum"),  # does not say what happened
     "pair.end": ("$.body", "additionalProperties"),  # tries to unpair somebody else
 }
