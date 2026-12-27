@@ -20,6 +20,8 @@ This checks every example message in [`protocol/`](protocol/README.md) against i
 
 You need a Mac with Apple Silicon, macOS 14 or later, and Xcode.
 
+To try the phone app without a phone, run `./scripts/virtual_phone.sh`. It opens a virtual phone and pairs it with a pretend Mac.
+
 1. Run `./scripts/open_mac.sh`, or open `mac/Bringback.xcodeproj` in Xcode and press **Run**. A boomerang appears in the menu bar
 2. Click it, then click **Show QR Code**
 3. Click **Copy for the Fake Phone**, then run:

@@ -26,7 +26,7 @@ In:
 
 Out:
 - Automatic clipboard sync from Android (Android only lets the focused app or keyboard read the clipboard)
-- Notification or screen mirroring, accounts, cloud relay, general control of the Mac. A few fixed buttons behind a lock are in, see decision 052
+- Notification or screen mirroring, accounts, cloud relay, general control of the Mac. The owner has changed two of these: the locked remote in decision 052, and iroh with its relays in 053
 
 ## Architecture
 

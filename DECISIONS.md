@@ -67,6 +67,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 050 | Copy and links between the two clipboards | Proposed | Chunk 2 |
 | 051 | A real window for the Mac app | Accepted | Chunk 2 |
 | 052 | The phone as a locked remote | Accepted | Chunk 2 |
+| 053 | Reach the Mac from anywhere with iroh | Accepted for now, revisit before release | Chunk 2 |
 
 ---
 
@@ -821,6 +822,23 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 **Other options:** Only an unlock screen in the app, which a changed app could skip. A signature for each command, which would ask for the finger each time. Full mouse and keyboard, which would give whoever holds the unlocked phone the whole Mac.
 
 **Cost:** It works on the same Wi-Fi only, and only while the Mac is awake.
+
+---
+
+## 053: Reach the Mac from anywhere with iroh
+**Status:** Accepted by the owner on 2026-12-27, for the time until a release. Before a release, decide again between a relay of our own, a paid plan of iroh, and Tailscale
+
+**What:** Outside the home Wi-Fi, the two devices find each other with iroh, a library that connects devices by their keys. It tries a direct connection first. If that fails, a relay passes the traffic on. Our own TLS with the saved keys runs inside of it, unchanged, so neither iroh nor a relay is trusted with anything. It is off until the person turns it on at the Mac.
+
+**What it changes:** Version 1 was to have no relay. A relay cannot read anything, but it sees that the two talk, when, how much, and from which addresses. There are still no accounts.
+
+**The remote grows** in this order: progress and approval of jobs, the live screen, buttons from the Shortcuts app that the person allows, and at last mouse and keyboard. Taking control asks for a second finger, and the PIN is not enough for it.
+
+**Why iroh:** No account and no second app for the person. It is open source under MIT or Apache 2.0, with official packages for Swift and Kotlin.
+
+**Other options:** Tailscale is proven, but everyone needs its app and an account. A server of our own costs money each month.
+
+**Cost:** The free relays are meant for development and hobby use, are limited in speed, and come without any promise. It is a large library to carry in both apps.
 
 ---
 

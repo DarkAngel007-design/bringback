@@ -6,6 +6,7 @@
 //   receive <free> <folder>      take files into this folder. free is the space to report, or real
 //   serve                        start the main server and report its port
 //   send <port> <fingerprint> <path>   send a file to a device on this Mac
+//   watch                        tell everything as it happens, instead of one by one
 //   live                         wait for the next thing the phone says on its open line
 //   remote [yes|no]              what the remote did, or whether the person lets a phone be one
 //   remote-off                   forget the phone as a remote
@@ -39,6 +40,10 @@ func describe(_ event: PairingSession.Event?) -> [String: Any] {
     case .ended(let outcome): ["event": "\(outcome)"]
     case nil: ["event": "none"]
     }
+}
+
+@Sendable func tell(_ what: String, _ values: [String: Any]) {
+    try? report(values.merging(["watched": what]) { $1 })
 }
 
 func describe(live event: LivePhone.Event) -> [String: Any] {
@@ -135,6 +140,13 @@ try report([
 
 @MainActor func runLive(_ words: [String]) async throws -> [String: Any] {
     switch words.first {
+    case "watch":
+        // From now on, everything is told as it happens, next to the answers.
+        Task.detached { for await event in liveEvents { tell("live", describe(live: event)) } }
+        Task.detached { for await line in remoteLog.stream { tell("remote", ["did": line]) } }
+        Task.detached {
+            for await sent in takenTexts { tell("text", ["text": sent.text, "opens": sent.opens ? "yes" : "no"]) }
+        }
     case "live":
         for await event in liveEvents { return describe(live: event) }
         return ["event": "none"]
