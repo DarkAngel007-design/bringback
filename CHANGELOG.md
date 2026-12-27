@@ -4,9 +4,14 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
+## 0.1.0-beta.1, 2026-12-28
+
+The first version to download, for a few testers.
+
 ### Added
 
-- A guide for beta testers in the README, with what to try and how to report it
+- A disk image for the Mac and an APK for the phone, so that testers need neither Xcode nor Android Studio
+- A livelier README with a guide for beta testers, and a checklist on GitHub to tick what works
 - Use the phone as the Mac's microphone, its speaker, or both, while you see and control the Mac. The microphone needs a small driver, which the Mac app installs
 - "Hey Bringback" reacts within a third of a second, understands its name more often, and leaves you alone if you did not mean it
 - Say "Hey Bringback, open Spotify" to the Mac, and it opens right away. It also opens web pages, puts a text on your phone and locks the Mac. It finds your files too, opens them, and puts them on your phone after your yes. For calendar entries it only shows a plan so far. A switch in the menu bar panel turns it on. It needs macOS 26

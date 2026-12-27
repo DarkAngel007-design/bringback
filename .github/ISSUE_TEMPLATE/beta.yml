@@ -1,0 +1,40 @@
+name: Beta test
+description: Go through the list, tick what works, and tell us the rest
+title: "Beta test: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing! Skip whatever you like. You can also send this now and tick the rest later.
+
+        Everyone can read this, so please check that a screenshot shows nothing private. Found a security problem? Follow SECURITY.md instead.
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      options:
+        - label: Pairing, with the same six digits on both
+        - label: A file from the Mac, dropped on the notch, arrives on the phone
+        - label: A photo from the phone, slid up, comes out of the notch
+        - label: Sharing from another app on the phone to Bringback
+        - label: Text copied on one device is on the other
+        - label: Remote, with lock, keep awake and volume
+        - label: See and Control, with the trackpad and the keyboard
+        - label: The phone's screen on the Mac
+        - label: Both connect again after Wi-Fi was off
+  - type: textarea
+    id: broken
+    attributes:
+      label: What did not work, or felt odd?
+      description: What you did, what you expected, and what happened.
+  - type: textarea
+    id: wish
+    attributes:
+      label: What would make you use it every day?
+  - type: input
+    id: versions
+    attributes:
+      label: Your devices
+      placeholder: MacBook Air M2 with macOS 15.2, Pixel 8 with Android 16
+    validations:
+      required: true
