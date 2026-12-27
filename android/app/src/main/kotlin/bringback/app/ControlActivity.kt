@@ -1,5 +1,7 @@
 package bringback.app
 
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
@@ -10,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -65,10 +68,12 @@ class ControlActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+        // Before there is a picture, or it would have to connect twice.
+        turnAsLastTime()
         setContent {
             BringbackTheme {
                 BackHandler { leave() }
-                ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, ::leave)
+                ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, ::turn, ::leave)
                 if (isLeaving) {
                     LeaveQuestion({ isLeaving = false }) {
                         staysUnlocked = it
@@ -78,6 +83,26 @@ class ControlActivity : ComponentActivity() {
             }
         }
         unlock()
+    }
+
+    /** Works also while the phone itself does not turn its screen, and is kept for the next time. */
+    private fun turn() {
+        val isWide = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        getPreferences(MODE_PRIVATE).edit { putBoolean(IS_WIDE, isWide) }
+        turn(isWide)
+    }
+
+    private fun turnAsLastTime() {
+        val last = getPreferences(MODE_PRIVATE)
+        if (last.contains(IS_WIDE)) turn(last.getBoolean(IS_WIDE, false))
+    }
+
+    private fun turn(isWide: Boolean) {
+        requestedOrientation = if (isWide) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }
     }
 
     /** Whoever closes this decides about the Mac. In every other case, it locks, because nobody was asked. */
@@ -217,5 +242,9 @@ class ControlActivity : ComponentActivity() {
             }
         }
         super.onDestroy()
+    }
+
+    private companion object {
+        const val IS_WIDE = "isWide"
     }
 }

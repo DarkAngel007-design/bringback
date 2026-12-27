@@ -145,7 +145,7 @@ let displays = Displays()
         // "touch down 0.5 0.5", "touch text Hello", "touch back"
         return ["ok": touchInput(words).map { live.touch($0) } ?? false]
     case "display":
-        // "fake" sends a few bytes, "real" adds a display to this Mac, and "off" ends it.
+        // "fake" sends a few bytes, "real" adds a display to this Mac, "main" shows its own, and "off" ends it.
         guard words.count > 1 else { return await displays.seen }
         await displays.want(words[1].replacingOccurrences(of: "want-", with: ""))
         // The phone's own wish to see this Mac needs no question.

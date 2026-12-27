@@ -102,6 +102,7 @@
     <string name="control_pad">Tap to click, tap with two for a right click.\nTap, then hold and move to drag.\n\nTwo fingers scroll and zoom.\n\nThree up: all windows\nThree down: windows of this app\nThree left or right: next desktop\n\nFour together: apps\nFour apart: show the desktop</string>
     <string name="control_not_allowed">macOS does not let your Mac show its screen yet. Click the %1$s icon in its menu bar to see what to do.\n\nThe trackpad and the keyboard may work already.</string>
     <string name="control_close">Close</string>
+    <string name="control_rotate">Rotate</string>
     <string name="leave_title">Lock your Mac?</string>
     <string name="leave_text">It was locked before. Left unlocked, anyone near it can use it.</string>
     <string name="leave_unlocked">Leave Unlocked</string>

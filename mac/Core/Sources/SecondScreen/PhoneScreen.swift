@@ -24,6 +24,11 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
         var rest: [ScreenPart] = []
     }
 
+    /// The longer side over the internet. Text stays readable, and a new page still arrives in half a second.
+    private static let far = 1920.0
+    /// H.264 has no level for more than this at sixty pictures a second.
+    private static let most = 4096.0 * 2304
+
     /// It is there for as long as somebody holds on to it.
     private var display: VirtualDisplay?
     private let id: CGDirectDisplayID
@@ -41,7 +46,7 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
         guard let display = VirtualDisplay(name: name, width: UInt32(width), height: UInt32(height))
         else { throw Failure(what: "macOS does not add displays any more") }
         // The phone's own size would be more than its slow way over the internet can carry.
-        let scale = request.isLow ? min(1, 1280 / Double(max(width, height))) : 1
+        let scale = request.isLow ? min(1, far / Double(max(width, height))) : 1
         let (wide, high) = (Int(Double(width) * scale) / 2 * 2, Int(Double(height) * scale) / 2 * 2)
         let encoder = try ScreenEncoder(width: wide, height: high, isLow: request.isLow)
         let screen = PhoneScreen(display: display, id: display.displayID, encoder: encoder)
@@ -54,8 +59,8 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
         let display = CGMainDisplayID()
         guard let mode = CGDisplayCopyDisplayMode(display) else { throw Failure(what: "There is no main display") }
         let (width, height) = (Double(mode.pixelWidth), Double(mode.pixelHeight))
-        let longest = request.isLow ? 1280 : Double(max(request.width, request.height))
-        let scale = min(1, longest / max(width, height))
+        let longest = min(request.isLow ? far : .infinity, Double(max(request.width, request.height)))
+        let scale = min(1, longest / max(width, height), (most / (width * height)).squareRoot())
         let (wide, high) = (Int(width * scale) / 2 * 2, Int(height * scale) / 2 * 2)
         let screen = PhoneScreen(
             display: nil, id: display, encoder: try ScreenEncoder(width: wide, height: high, isLow: request.isLow)

@@ -20,6 +20,7 @@ Versions follow [semantic versioning](https://semver.org).
 - Watch the Mac while it is locked, and get a photo on the phone when somebody uses it. Unlocking it with your own finger causes no alert
 - Choose whether the Mac stays unlocked when leaving See and Control
 - Unlock a locked Mac from the phone, with the password kept on the phone behind a finger
+- See and Control shows the Mac's screen with up to every pixel, has a Rotate button, and keeps Close off the picture
 - See and Control has large buttons for the open apps, the menus, shortcuts and all Mac keys, and a closer look
 - Save several phones and switch between them with a click, without pairing again
 - Mouse and keyboard work on the phone while the Mac shows its screen, once that is allowed on the phone

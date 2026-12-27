@@ -23,9 +23,11 @@ actor Displays {
         guard wanted != "off" else { return nil }
         self.request = request
         do {
-            given = wanted == "real"
-                ? try await PhoneScreen.open(request, name: "Test phone")
-                : FakeDisplay { await self.count() }
+            given = switch wanted {
+            case "real": try await PhoneScreen.open(request, name: "Test phone")
+            case "main": try await PhoneScreen.main(request)
+            default: FakeDisplay { await self.count() }
+            }
         } catch {
             FileHandle.standardError.write(Data("No display: \(error)\n".utf8))
             given = nil

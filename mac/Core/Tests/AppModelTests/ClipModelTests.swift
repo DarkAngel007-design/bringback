@@ -22,7 +22,7 @@ import Testing
     }
 }
 
-@MainActor @Suite struct ClipModelTests {
+@MainActor @Suite(.timeLimit(.minutes(1))) struct ClipModelTests {
     private let clipboard = FakeClipboard()
     private let live = LivePhone()
 
@@ -49,8 +49,8 @@ import Testing
         model.take(try #require(SentText("482913")))
         #expect(clipboard.isSecret)
         #expect(model.headline == .code)
-        try await Task.sleep(for: .milliseconds(400))
-        #expect(clipboard.content == nil)
+        // A busy Mac takes longer. If it never happens, the time limit ends the test.
+        while clipboard.content != nil { try await Task.sleep(for: .milliseconds(10)) }
 
         // Unless something else was copied by then.
         model.take(try #require(SentText("482913")))

@@ -1085,6 +1085,19 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 067: The whole screen of the Mac, and nothing on top of it
+**Status:** Asked for by the owner on 2026-12-27, after using See and Control
+
+**Sharper:** The phone got at most 2400 pixels of a screen that has 3840, and 1280 from anywhere. In a test with a page of text, that lost far more than the video did: 26 dB, and 37 with every pixel. More data for the same pixels gained almost nothing. Now the phone asks for as many as it can draw sixty times a second, up to 3840. From anywhere it is 1920, with twice the data. If a phone promises too much, it goes back to 2400 by itself.
+
+**Rotate:** A button turns the page also while the phone's own rotation is locked, and it stays that way for the next time. The picture goes on while it turns.
+
+**Close:** It has a place of its own beside the picture. On the picture, it covered the Mac's Apple menu.
+
+**Cost:** On the same Wi-Fi up to about 25 megabits a second while much changes, and 14 thousandths of a second instead of 7 for each picture on the Mac where this was measured.
+
+---
+
 ## Still open
 
 | Question | Needed by |

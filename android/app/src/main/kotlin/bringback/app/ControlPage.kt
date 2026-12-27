@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,11 +99,12 @@ fun ControlPage(
     tools: DeskTools,
     unlock: () -> Unit,
     unlockMac: (String?) -> Unit,
+    turn: () -> Unit,
     close: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when (state) {
-            is State.Open -> Workplace(state, say, line, tools, close)
+            is State.Open -> Workplace(state, say, line, tools, turn, close)
             is State.Opening -> Waiting(if (state.isAsking) R.string.control_asking else null, null, close)
             is State.Locked -> Waiting(state.text, unlock, close)
             is State.MacLocked -> UnlockPage(state, unlockMac, close)
@@ -176,6 +178,7 @@ private fun Workplace(
     say: (ControlInput) -> Unit,
     line: () -> DisplayLine?,
     tools: DeskTools,
+    turn: () -> Unit,
     close: () -> Unit
 ) {
     val held = remember { HeldKeys() }
@@ -186,8 +189,12 @@ private fun Workplace(
     BoxWithConstraints(Modifier.fillMaxSize().displayCutoutPadding().imePadding()) {
         val isWide = maxWidth > maxHeight
         // Upright, a whole Mac is as wide as a thumb is long. So it starts closer, and follows the pointer.
-        val look = remember { Look().apply { if (!isWide) zoom = 2f } }
-        val view: @Composable (Modifier) -> Unit = { Screen(it, open, look, showsScreen, line, press, close) }
+        val look = remember { Look() }
+        LaunchedEffect(isWide) { look.zoom = if (isWide) 1f else 2f }
+        // Turning the phone moves the picture to another place. A new one would first have to connect again.
+        val view = remember(open) {
+            movableContentOf { modifier: Modifier -> Screen(modifier, open, look, showsScreen, line, press, close) }
+        }
         val tabs: @Composable (Boolean) -> Unit = { isGrid ->
             Tabs(isGrid, look, showsScreen, drawer, { showsScreen = !showsScreen }) {
                 drawer =
@@ -197,7 +204,8 @@ private fun Workplace(
         if (isWide) {
             Row {
                 view(Modifier.weight(1f).fillMaxHeight())
-                Column(Modifier.width(268.dp).fillMaxHeight().padding(10.dp), Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.width(268.dp).fillMaxHeight().padding(10.dp), Arrangement.spacedBy(8.dp)) {
+                    Edge(turn, close)
                     tabs(true)
                     val content = Modifier.weight(1f)
                     if (drawer == null) {
@@ -210,6 +218,7 @@ private fun Workplace(
         } else {
             val most = maxHeight * 0.46f
             Column {
+                Box(Modifier.padding(12.dp, 8.dp)) { Edge(turn, close) }
                 view(Modifier.weight(1f).fillMaxWidth())
                 if (drawer != null) {
                     Box(Modifier.fillMaxWidth().heightIn(max = most).padding(12.dp, 10.dp, 12.dp, 0.dp)) {
@@ -274,16 +283,29 @@ private fun Screen(
             )
         }
         Fingers(look, room, hasScreen, say)
-        val name = stringResource(R.string.control_close)
-        Panel(
-            Modifier.align(Alignment.TopStart).padding(10.dp).semantics { contentDescription = name },
-            CircleShape,
-            close
-        ) {
-            Box(Modifier.size(48.dp).background(KEY.copy(alpha = 0.8f)), Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_close), null, Modifier.size(22.dp), Color.White)
-            }
-        }
+    }
+}
+
+/** Beside the picture and never on it, because everything there belongs to the Mac. */
+@Composable
+private fun Edge(turn: () -> Unit, close: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        EdgeButton(R.drawable.ic_close, stringResource(R.string.control_close), close)
+        EdgeButton(R.drawable.ic_rotate, stringResource(R.string.control_rotate), turn)
+    }
+}
+
+@Composable
+private fun EdgeButton(icon: Int, name: String, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 48.dp).clip(CircleShape).background(KEY)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        Arrangement.spacedBy(8.dp),
+        Alignment.CenterVertically
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(20.dp), Color.White)
+        Text(name, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 
@@ -415,19 +437,27 @@ private class Source(
         val holding = line() ?: return DisplayLine.End.LOST
         this.holding = holding
         val address = MacAddress(open.address, open.port)
-        val screen = DisplayLine.Screen(LONGEST, LONGEST, address.isFar)
         val surface = Surface(texture)
-        return try {
-            MacPicture(surface, LONGEST, LONGEST, { width, height ->
+
+        /** Null if this phone could not draw it. */
+        fun show(longest: Int): DisplayLine.End? = try {
+            val screen = DisplayLine.Screen(longest, longest, address.isFar)
+            MacPicture(surface, longest, min(longest * 2 / 3, 2400), { width, height ->
                 texture.setDefaultBufferSize(width, height)
                 shaped(width.toFloat() / height)
             }).use { holding.hold(address, screen, open.token, it::take) }
         } catch (error: IllegalStateException) {
-            Log.w("Control", "Could not draw the Mac", error)
-            DisplayLine.End.LOST
+            Log.w("Control", "Could not draw the Mac with $longest pixels", error)
+            null
         } catch (error: IOException) {
-            Log.w("Control", "Could not draw the Mac", error)
+            Log.w("Control", "Lost the Mac", error)
             DisplayLine.End.LOST
+        }
+        return try {
+            val best = MacPicture.sharpest()
+            // A phone may promise more than it can do. The smaller picture works on all of them.
+            show(best) ?: (if (best > MacPicture.SMALLEST && !isStopped) show(MacPicture.SMALLEST) else null)
+                ?: DisplayLine.End.LOST
         } finally {
             surface.release()
         }
@@ -446,11 +476,6 @@ private class Source(
     }
 
     override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
-
-    private companion object {
-        /** Sharp enough to zoom in on a phone. */
-        const val LONGEST = 2400
-    }
 }
 
 @Composable

@@ -25,7 +25,7 @@ final class ScreenEncoder: @unchecked Sendable {
             kVTCompressionPropertyKey_RealTime: true,
             kVTCompressionPropertyKey_AllowFrameReordering: false,
             kVTCompressionPropertyKey_ProfileLevel: kVTProfileLevel_H264_High_AutoLevel,
-            kVTCompressionPropertyKey_AverageBitRate: isLow ? 2_500_000 : 14_000_000,
+            kVTCompressionPropertyKey_AverageBitRate: isLow ? 5_000_000 : max(14_000_000, width * height * 3),
             kVTCompressionPropertyKey_ExpectedFrameRate: isLow ? 30 : 60,
             // Nothing gets lost on the way, so whole pictures are hardly ever needed.
             kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration: 10
