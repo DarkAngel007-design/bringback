@@ -60,8 +60,24 @@ func describe(live event: LivePhone.Event) -> [String: Any] {
     case .unpaired: ["event": "unpaired"]
     case .anywhere(let id): ["event": "anywhere", "id": id]
     case .input(let token, let input): ["event": "input", "token": token, "did": "\(input)"]
-    case .drag(.ready), .drag(.unpaired), .drag(.anywhere), .drag(.input): ["event": "none"]
+    case .drag(.ready), .drag(.unpaired), .drag(.anywhere), .drag(.input), .drag(.take): ["event": "none"]
     }
+}
+
+nonisolated(unsafe) var server: LinkServer?
+
+@MainActor func start() async throws -> Int {
+    let new = makeServer()
+    server = new
+    Task {
+        for await event in turns.events {
+            // As the app does it.
+            guard case .take(let phone) = event, (try? phones.use(phone)) == true else { continue }
+            turns.changed()
+            await new.hangUpAll()
+        }
+    }
+    return try await new.start()
 }
 
 let log: @Sendable (String) -> Void = { FileHandle.standardError.write(Data("\($0)\n".utf8)) }
@@ -86,6 +102,7 @@ let controlGate = RemoteGate(store: MemoryStore(), purpose: .control, hooks: .in
     ask: { welcomesRemote }, act: { _ in RemoteStatus(volume: nil, isAwake: false) },
     openUntil: { remoteLog.continuation.yield($0 == nil ? "control closed" : "control open") }
 ))
+let turns = PhoneTurns { phones.current?.fingerprint }
 let desk = JobDesk(gate: gate, live: live) { plan, isApproved in
     remoteLog.continuation.yield("\(isApproved ? "approved" : "rejected") \(plan)")
     return true
@@ -136,21 +153,33 @@ let displays = Displays()
             takeScreen: { await screens.take($0) }, giveDisplay: { await displays.give($0) },
             control: controlGate, giveScreen: { await displays.give($0) }
         ),
-        log: log, isTrusted: { phones.contains($0) }
+        turns: turns, log: log, isTrusted: { phones.contains($0) }
     )
+}
+
+/// Several saved phones, one of them in use.
+@MainActor func runTurns(_ words: [String]) async throws -> [String: Any] {
+    guard words.first == "use", let device = words.last.flatMap(Fingerprint.init(hex:)) else {
+        return ["keys": turns.waiting.map(\.description).sorted().joined(separator: " ")]
+    }
+    // As a click on a saved phone.
+    try phones.use(device)
+    turns.changed()
+    await server?.hangUpAll()
+    return ["ok": true]
 }
 
 @MainActor func run(_ words: [String]) async throws -> [String: Any] {
     let device = words.last.flatMap(Fingerprint.init(hex:))
     switch (words.first, device) {
     case ("trust", let device?):
-        try phones.replace(with: PairedPhone(fingerprint: device, name: "Trusted by a test"))
+        try phones.add(PairedPhone(fingerprint: device, name: "Trusted by a test"))
     case ("forget", _):
         try phones.removeAll()
     case ("phone", _):
         return ["key": phones.current?.fingerprint.description ?? "", "name": phones.current?.name ?? ""]
     case ("serve", _):
-        serverPort = try await makeServer().start()
+        serverPort = try await start()
         return ["port": serverPort]
     case ("receive", _):
         let folder = URL(filePath: words[2...].joined(separator: " "), directoryHint: .isDirectory)
@@ -206,7 +235,7 @@ let displays = Displays()
         if words.count > 1 { welcomesRemote = words[1] == "yes"; break }
         for await line in remoteLog.stream { return ["did": line] }
     case "remote-off":
-        try await gate.turnOff()
+        try await gate.keepOnly([], inUse: nil)
     case "text":
         for await sent in takenTexts { return ["text": sent.text, "opens": sent.opens ? "yes" : "no"] }
     case "say":
@@ -240,7 +269,7 @@ let displays = Displays()
         // Lets the phone with this key in iroh through, and tells it so. "anywhere off" stops that.
         await tunnel.close()
         guard words[1] != "off" else { live.sayAnywhere(id: nil); break }
-        try await tunnel.open(secret: tunnelSecret, phone: words[1], server: serverPort)
+        try await tunnel.open(secret: tunnelSecret, phones: [words[1]], server: serverPort)
         live.throughTunnel { tunnel.back(from: $0) }
         let id = try tunnel.id(secret: tunnelSecret)
         live.sayAnywhere(id: id)
@@ -293,9 +322,13 @@ func nextLine() async -> String? {
     }
 }
 
+@MainActor func answer(_ words: [String]) async throws -> [String: Any] {
+    ["use", "waiting"].contains(words.first) ? try await runTurns(words) : try await run(words)
+}
+
 while let line = await nextLine() {
     do {
-        try report(try await run(line.split(separator: " ").map(String.init)))
+        try report(try await answer(line.split(separator: " ").map(String.init)))
     } catch {
         try report(["error": "\(error)"])
     }

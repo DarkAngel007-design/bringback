@@ -914,6 +914,23 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 058: Several saved phones, one in use
+**Status:** Asked for by the owner on 2026-12-27, like the devices in the Bluetooth settings. Version 1 was to have one phone per Mac
+
+**What:** Pairing adds a phone and does not replace the one before. The menu bar panel lists all of them, and a click puts another one in use. The person can also switch on the phone, with a button or by just sending something. Unpairing is about one phone, and the others stay.
+
+**How:** Every saved phone may connect, but the Mac has one that is in use. The others keep a quiet line open, which shows that they are in reach and makes switching quick. In one place, before anything else is looked at, the server refuses everything from a phone that waits, except for unpairing. On its line, such a phone can only take its turn, unpair, and say how to find it from anywhere. When the turn changes, the Mac hangs up on everyone, and each phone hears on its new line whether it is in use. So nothing that was open for one phone goes on for another.
+
+**Each phone has its own:** key for the remote, key for control, and permission to come from anywhere. The person allows them once for each phone, and switching does not lose them.
+
+**Why the phone may switch by itself:** It is paired, and its person has it in the hand. Asking at the Mac each time would make it useless for the moment when somebody is not at the Mac.
+
+**Other options:** Several phones in use at once, which would need a choice for every file and every question. Refusing the others altogether, which would leave them searching for a Mac that is there.
+
+**Cost:** Whoever has a saved phone in the hand and can unlock it can put it in use. That was so with one phone as well, and unpairing it on the Mac ends it.
+
+---
+
 ## Still open
 
 | Question | Needed by |

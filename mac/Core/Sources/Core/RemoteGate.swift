@@ -57,12 +57,19 @@ public actor RemoteGate {
         }
     }
 
-    private struct Allowed: Codable {
+    private struct Allowed: Codable, Equatable {
         let phone: Fingerprint
         let key: Data
     }
 
+    private struct Nonce {
+        let value: String
+        let phone: Fingerprint
+        let end: Date
+    }
+
     private struct Session {
+        let phone: Fingerprint
         let token: [UInt8]
         var end: Date
     }
@@ -72,10 +79,11 @@ public actor RemoteGate {
     private let hooks: Hooks
     private let log: @Sendable (String) -> Void
     private let now: @Sendable () -> Date
-    private var allowed: Allowed?
+    /// At most one key for each phone.
+    private var allowed: [Allowed] = []
     private var isLoaded = false
     private var isAsking = false
-    private var nonce: (value: String, end: Date)?
+    private var nonce: Nonce?
     private var session: Session?
 
     public init(
@@ -89,26 +97,40 @@ public actor RemoteGate {
         self.now = now
     }
 
+    private func key(of phone: Fingerprint) -> Data? { allowed.first { $0.phone == phone }?.key }
+
     /// Whether this phone may open the remote.
     public func allows(_ phone: Fingerprint) -> Bool {
         load()
-        return allowed?.phone == phone
+        return key(of: phone) != nil
     }
 
-    /// Forgets the key, unless it belongs to this phone.
-    public func keepOnly(_ phone: Fingerprint?) async throws {
+    /// Forgets the keys of all other phones. Only the one `inUse` may have it open.
+    public func keepOnly(_ phones: Set<Fingerprint>, inUse phone: Fingerprint?) async throws {
         load()
-        if let phone, allowed?.phone == phone { return }
-        try await turnOff()
+        if let session, session.phone != phone { await close() }
+        try save(allowed.filter { phones.contains($0.phone) })
     }
 
-    public func turnOff() async throws {
+    /// This phone may not open it any more, until the person here allows it again.
+    public func turnOff(_ phone: Fingerprint) async throws {
         load()
         // Closed first, so that a Keychain that says no does not leave the remote open.
         nonce = nil
-        allowed = nil
-        await close()
-        try store.remove(purpose.item)
+        if session?.phone == phone { await close() }
+        try save(allowed.filter { $0.phone != phone })
+    }
+
+    private func save(_ new: [Allowed]) throws {
+        guard new != allowed else { return }
+        // What must not be used any more is gone at once, whatever the Keychain says.
+        allowed = allowed.filter(new.contains)
+        if new.isEmpty {
+            try store.remove(purpose.item)
+        } else {
+            try store.write(purpose.item, JSONEncoder().encode(new))
+        }
+        allowed = new
     }
 
     func answer(_ json: Data?, from phone: Fingerprint, mac: Fingerprint) async -> LinkReply {
@@ -129,7 +151,11 @@ public actor RemoteGate {
     private func load() {
         guard !isLoaded else { return }
         do {
-            allowed = try store.read(purpose.item).map { try JSONDecoder().decode(Allowed.self, from: $0) }
+            allowed = try store.read(purpose.item).map { json in
+                // Earlier versions had only one phone, and no list.
+                if let one = try? JSONDecoder().decode(Allowed.self, from: json) { return [one] }
+                return try JSONDecoder().decode([Allowed].self, from: json)
+            } ?? []
             isLoaded = true
         } catch {
             // Stays off, and the next question tries again.
@@ -138,17 +164,15 @@ public actor RemoteGate {
     }
 
     private func enroll(_ key: Data, for phone: Fingerprint) async -> LinkReply {
-        if allowed?.phone == phone, allowed?.key == key { return idle(phone) }
+        if self.key(of: phone) == key { return idle(phone) }
         guard !isAsking else { return reply(["state": "refused"]) }
         isAsking = true
         let isWelcome = await hooks.ask()
         isAsking = false
         guard isWelcome else { return reply(["state": "refused"]) }
         do {
-            let new = Allowed(phone: phone, key: key)
-            try store.write(purpose.item, JSONEncoder().encode(new))
+            try save(allowed.filter { $0.phone != phone } + [Allowed(phone: phone, key: key)])
             await close()
-            allowed = new
         } catch {
             log("Could not save the key of the remote: \(error)")
             return reply(["state": "off"])
@@ -162,8 +186,8 @@ public actor RemoteGate {
         let expected = nonce
         // It works once, also if the signature is wrong.
         nonce = nil
-        guard let allowed, allowed.phone == phone, let expected, expected.value == answered, now() < expected.end,
-              let key = try? P256.Signing.PublicKey(derRepresentation: allowed.key),
+        guard let saved = key(of: phone), let expected, expected.phone == phone, expected.value == answered,
+              now() < expected.end, let key = try? P256.Signing.PublicKey(derRepresentation: saved),
               let signed = try? P256.Signing.ECDSASignature(derRepresentation: signature),
               key.isValidSignature(signed, for: Self.proof(purpose, mac: mac, nonce: answered))
         else {
@@ -171,7 +195,7 @@ public actor RemoteGate {
             return idle(phone)
         }
         let token = Self.random()
-        session = Session(token: Array(token.utf8), end: now().addingTimeInterval(purpose.patience))
+        session = Session(phone: phone, token: Array(token.utf8), end: now().addingTimeInterval(purpose.patience))
         await hooks.openUntil(session?.end)
         return await status(after: .status, extra: ["token": token])
     }
@@ -193,7 +217,7 @@ public actor RemoteGate {
     /// Whether this token belongs to the open remote of this phone. With `isUse`, it stays open longer.
     public func admits(_ token: String, from phone: Fingerprint, isUse: Bool) async -> Bool {
         load()
-        guard allowed?.phone == phone, let open = session, now() < open.end,
+        guard let open = session, open.phone == phone, key(of: phone) != nil, now() < open.end,
               // Takes equally long for every wrong token.
               SHA256.hash(data: Array(token.utf8)) == SHA256.hash(data: open.token)
         else { return false }
@@ -219,9 +243,9 @@ public actor RemoteGate {
 
     /// Not open. If this phone may open it, it gets something new to sign.
     private func idle(_ phone: Fingerprint) -> LinkReply {
-        guard allowed?.phone == phone else { return reply(["state": "off"]) }
+        guard key(of: phone) != nil else { return reply(["state": "off"]) }
         let new = Self.random()
-        nonce = (new, now().addingTimeInterval(purpose.patience))
+        nonce = Nonce(value: new, phone: phone, end: now().addingTimeInterval(purpose.patience))
         return reply(["state": "ready", "nonce": new])
     }
 

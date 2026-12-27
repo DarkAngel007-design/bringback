@@ -31,6 +31,9 @@ public sealed interface LiveMessage {
     /** For the Mac's pointer or keyboard, with the token of an open control. */
     public data class Input(val token: String, val what: ControlInput) : LiveMessage
 
+    /** The Mac should use this phone from now on, and not another saved one. */
+    public data object Take : LiveMessage
+
     /** The person has unpaired on this phone. */
     public data object Unpaired : LiveMessage
 
@@ -94,6 +97,7 @@ internal fun LiveMessage.encode(): String = when (this) {
     is LiveMessage.DragEnd -> wrap("drag.end", EndBody(dragId, dropped))
     is LiveMessage.Anywhere -> wrap("anywhere.hello", AnywhereHello(id))
     is LiveMessage.Input -> wrap("control.input", what.body(token))
+    LiveMessage.Take -> wrap("phone.take", EmptyBody())
     LiveMessage.Unpaired -> wrap(UNPAIRED, EmptyBody())
 }
 

@@ -65,7 +65,7 @@ class ControlActivity : ComponentActivity() {
     private suspend fun open(): State {
         if (!key.hasScreenLock) return State.Locked(R.string.control_no_finger)
         val (identity, mac) = load() ?: return State.Locked(R.string.text_away)
-        val address = bringback.connection?.address ?: return State.Locked(R.string.text_away)
+        val address = bringback.macAddress() ?: return State.Locked(R.string.text_away)
         val remote = Remote(identity, mac.key, RemotePurpose.CONTROL) { bringback.connection?.address }
         this.remote = remote
         var now = remote.hello()

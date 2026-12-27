@@ -76,23 +76,24 @@ public final class RemoteModel {
     public func turnOff() {
         isAllowed = false
         stayAwake(false)
+        guard let phone = phone()?.fingerprint else { return }
         Task {
             do {
-                try await gate.turnOff()
+                try await gate.turnOff(phone)
             } catch {
                 logger.error("Could not forget the key of the remote: \(error)")
             }
         }
     }
 
-    /// Call when a phone was paired, replaced or removed. The key goes with the phone.
-    public func phoneChanged() {
+    /// Call when a phone was paired or removed, or when another one is in use. A key goes with its phone.
+    public func phoneChanged(saved: Set<Fingerprint>) {
         answer(false)
         let now = phone()?.fingerprint
         if now == nil { stayAwake(false) }
         Task {
             do {
-                try await gate.keepOnly(now)
+                try await gate.keepOnly(saved, inUse: now)
             } catch {
                 logger.error("Could not forget the key of the remote: \(error)")
             }

@@ -18,6 +18,8 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `job.result` | Mac to phone | The job is done, and these are its files |
 | `error` | Either way | This went wrong, and here is what to do next |
 | `phone.ready` | Phone to Mac | I can take files now, at this port |
+| `phone.turn` | Mac to phone | I use you now, or you wait because I use another one of my saved phones |
+| `phone.take` | Phone to Mac | Use me from now on |
 | `drag.start` | Phone to Mac | A finger picked this up. Here is its name and a small picture |
 | `drag.move` | Phone to Mac | It is here now, and this far on its way to you |
 | `drag.end` | Phone to Mac | The finger let go, and it was dropped or not |

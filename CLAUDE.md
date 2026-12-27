@@ -78,7 +78,7 @@ Pairing:
 3. Both screens show the same six-digit code. The person confirms on the Mac that they match, and only then are the keys saved.
 4. On every later connection, in either direction, both devices check each other's saved key with mutual TLS. Unknown keys are refused.
 
-One phone per Mac in version 1. If both devices connect at once, keep the phone's connection. If one connects twice, keep its newest.
+A Mac can have several saved phones and uses one at a time, see decision 058. If both devices connect at once, keep the phone's connection. If one connects twice, keep its newest.
 
 After pairing, the devices find each other with Bonjour. A WebSocket carries messages about jobs. HTTPS carries file offers and file bytes, with resume and a SHA-256 check.
 
@@ -88,7 +88,7 @@ Every message after pairing uses one envelope:
 { "v": 1, "type": "job.create", "id": "msg_01", "job_id": "job_01", "body": {} }
 ```
 
-Types in version 1: `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result`, `error`, `phone.ready`, `drag.start`, `drag.move`, `drag.end`, `pair.end`, `text.send`, `remote.hello`, `remote.enroll`, `remote.open`, `remote.command`, `remote.reply`, `anywhere.hello`, `anywhere.reply`, `screen.ask`, `display.ask`, `display.open`, `control.input`, `touch.input`.
+Types in version 1: `file.offer`, `job.create`, `job.status`, `plan.review`, `plan.decision`, `job.result`, `error`, `phone.ready`, `drag.start`, `drag.move`, `drag.end`, `pair.end`, `text.send`, `remote.hello`, `remote.enroll`, `remote.open`, `remote.command`, `remote.reply`, `anywhere.hello`, `anywhere.reply`, `screen.ask`, `display.ask`, `display.open`, `control.input`, `touch.input`, `phone.turn`, `phone.take`.
 
 JSON Schemas in `protocol/` are the source of truth. Swift, Kotlin and Python must all validate against the same example messages.
 

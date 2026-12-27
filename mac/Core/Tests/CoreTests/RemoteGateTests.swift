@@ -122,11 +122,37 @@ import Testing
         // Still there after a restart, but not for another phone.
         let later = self.gate()
         #expect(await later.allows(phone))
-        try await later.keepOnly(phone)
+        try await later.keepOnly([phone], inUse: phone)
         #expect(await later.allows(phone))
-        try await later.keepOnly(nil)
+        try await later.keepOnly([], inUse: nil)
         #expect(try await say("remote.hello", to: later)["state"] as? String == "off")
         #expect(await self.gate().allows(phone) == false)
+    }
+
+    /// An earlier version had one phone and no list. Nobody has to allow it a second time.
+    @Test func theKeyOfTheEarlierVersionStillWorks() async throws {
+        struct Earlier: Codable {
+            let phone: Fingerprint
+            let key: Data
+        }
+        store.write("remote-key", try JSONEncoder().encode(
+            Earlier(phone: phone, key: key.publicKey.derRepresentation)
+        ))
+        #expect(await gate().allows(phone))
+    }
+
+    @Test func eachPhoneHasItsOwnKeyAndOnlyTheOneInUseIsOpen() async throws {
+        let other = Fingerprint(publicKey: [77])
+        let (gate, nonce) = try await enrolled()
+        #expect(await !gate.allows(other))
+        let opened = try await say("remote.open", signature(nonce, for: mac, by: key), to: gate)
+        let token = try #require(opened["token"] as? String)
+        #expect(await gate.admits(token, from: phone, isUse: false))
+        #expect(await !gate.admits(token, from: other, isUse: false))
+        // Another phone is in use now. This one is still allowed, but not open any more.
+        try await gate.keepOnly([phone, other], inUse: other)
+        #expect(await gate.allows(phone))
+        #expect(await !gate.admits(token, from: phone, isUse: false))
     }
 
     @Test func readsTheSharedExamplesAsTheSchemasSay() throws {

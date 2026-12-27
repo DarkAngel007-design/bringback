@@ -12,6 +12,7 @@ public actor LinkServer {
     private let limits: Limits
     private let log: @Sendable (String) -> Void
     private let live: LivePhone?
+    private let turns: PhoneTurns?
     private let handler: RequestHandler
     private var channel: (any Channel)?
     private let connections = OpenConnections()
@@ -34,6 +35,8 @@ public actor LinkServer {
     ///
     /// `pictures` shows the phone's screen here, and this Mac on the phone.
     ///
+    /// `turns` says which of the trusted phones is in use. The others are refused, except for unpairing.
+    ///
     /// `log` receives short messages about refused connections. They never hold keys or content.
     public init(
         identity: DeviceIdentity,
@@ -43,10 +46,14 @@ public actor LinkServer {
         remote: RemoteGate? = nil,
         jobs: JobDesk? = nil,
         pictures: PictureDesk = PictureDesk(),
+        turns: PhoneTurns? = nil,
         log: @escaping @Sendable (String) -> Void = { _ in },
         isTrusted: @escaping TrustCheck
     ) {
-        self.init(identity: identity, limits: Limits(), live: live, log: log, isTrusted: isTrusted) { request in
+        self.init(
+            identity: identity, limits: Limits(), live: live, turns: turns, log: log, isTrusted: isTrusted
+        ) { request in
+            if let turns, !turns.isActive(request.device) { return await Self.answerWaiting(request, turns) }
             if request.method == "GET", request.path == "/v1/hello" { return LinkReply(status: 200, json: ["v": 1]) }
             if let live, request.method == "POST", request.path == "/v1/unpair" {
                 guard let json = await request.body.message(), LiveMessage(json: json) == .unpaired
@@ -78,6 +85,7 @@ public actor LinkServer {
         identity: DeviceIdentity,
         limits: Limits,
         live: LivePhone? = nil,
+        turns: PhoneTurns? = nil,
         log: @escaping @Sendable (String) -> Void,
         isTrusted: @escaping TrustCheck,
         handler: @escaping RequestHandler
@@ -85,6 +93,7 @@ public actor LinkServer {
         self.identity = identity
         self.limits = limits
         self.live = live
+        self.turns = turns
         self.log = log
         self.isTrusted = isTrusted
         self.handler = handler
@@ -95,7 +104,7 @@ public actor LinkServer {
         guard channel == nil else { throw LinkError.alreadyRunning }
         let channel = try await ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton)
             .serverChannelOption(.socketOption(.so_reuseaddr), value: 1)
-            .childChannelInitializer { [identity, isTrusted, limits, live, log, handler, connections] channel in
+            .childChannelInitializer { [identity, isTrusted, limits, live, turns, log, handler, connections] channel in
                 channel.eventLoop.makeCompletedFuture {
                     connections.add(channel)
                     let pipeline = channel.pipeline.syncOperations
@@ -114,7 +123,8 @@ public actor LinkServer {
                             case .live(let stream):
                                 connecting.disarm()
                                 guard let live else { return }
-                                await LiveLine(stream: stream, limits: limits, log: log, phone: live).serve()
+                                await LiveLine(stream: stream, limits: limits, log: log, phone: live, turns: turns)
+                                    .serve()
                             }
                         } catch {
                             connecting.disarm()
@@ -128,6 +138,15 @@ public actor LinkServer {
         self.channel = channel
         guard let port = channel.localAddress?.port else { throw LinkError.noPort }
         return port
+    }
+
+    /// A phone that waits can only leave. It has to take its turn before anything else.
+    private static func answerWaiting(_ request: LinkRequest, _ turns: PhoneTurns) async -> LinkReply {
+        guard request.method == "POST", request.path == "/v1/unpair" else { return LinkReply(status: 409) }
+        guard let json = await request.body.message(), LiveMessage(json: json) == .unpaired
+        else { return LinkReply(status: 400) }
+        turns.left(request.device)
+        return LinkReply(status: 200, json: ["v": 1])
     }
 
     /// What a device wants with its connection. That is clear once its first request has arrived.
@@ -171,7 +190,10 @@ public actor LinkServer {
         channel = nil
     }
 
-    /// Stops at once, and hangs up on everyone. For when a phone is no longer trusted.
+    /// Hangs up on everyone, and goes on listening. For when another phone is in use, or one is trusted no longer.
+    public func hangUpAll() { connections.closeAll() }
+
+    /// Stops at once, and hangs up on everyone. For when no phone is trusted any more.
     public func cutOff() async throws {
         try await stop()
         connections.closeAll()

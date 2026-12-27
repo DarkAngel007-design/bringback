@@ -16,6 +16,9 @@ public sealed interface LiveNews {
     /** The agent's job is at this point. It does not say what the job is. */
     public data class Job(val state: JobState) : LiveNews
 
+    /** Whether the Mac uses this phone, or another one while this one waits. */
+    public data class Turn(val isActive: Boolean) : LiveNews
+
     /** The person has unpaired on the Mac. */
     public data object Unpaired : LiveNews
 
@@ -39,6 +42,11 @@ public sealed interface LiveNews {
                 }
                 "job.status" -> Job(strictJson.decodeFromJsonElement<StatusBody>(body).state)
                 "pair.end" -> Unpaired.takeIf { LiveMessage.isUnpaired(text) }
+                "phone.turn" -> when (strictJson.decodeFromJsonElement<TurnBody>(body).state) {
+                    "active" -> Turn(true)
+                    "waiting" -> Turn(false)
+                    else -> null
+                }
                 "display.ask" -> Display(strictJson.decodeFromJsonElement<ScreenBody>(body).wanted)
                 "touch.input" -> strictJson.decodeFromJsonElement<TouchBody>(body).read()?.let(::Touch)
                 "screen.ask" -> Screen(strictJson.decodeFromJsonElement<ScreenBody>(body).wanted)
@@ -135,6 +143,9 @@ private inline fun <T> quietly(read: () -> T): T? = try {
 
 @Serializable
 private data class AnywhereBody(val state: String, val id: String? = null)
+
+@Serializable
+private data class TurnBody(val state: String)
 
 @Serializable
 private data class ScreenBody(val wanted: Boolean)

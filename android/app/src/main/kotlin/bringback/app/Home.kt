@@ -184,10 +184,11 @@ private fun <T : Any> WhileNew(item: T?, content: @Composable (T) -> Unit) {
 /** Says whether the Mac is there right now, and leads to it. */
 @Composable
 private fun PairedChip(open: () -> Unit) {
-    val connection = LocalContext.current.bringback.connection
-    val state = connection?.state?.collectAsStateWithLifecycle()?.value ?: StayConnected.State.Looking
+    val app = LocalContext.current.bringback
+    val isWaiting by app.isWaiting.collectAsStateWithLifecycle()
+    val state = app.connection?.state?.collectAsStateWithLifecycle()?.value ?: StayConnected.State.Looking
     val color = when (state) {
-        is StayConnected.State.Here -> Color(0xFF19C964)
+        is StayConnected.State.Here -> if (isWaiting) Color(0xFFFFC043) else Color(0xFF19C964)
         StayConnected.State.Looking -> Color(0xFFFFC043)
         StayConnected.State.Away -> MaterialTheme.colorScheme.outline
         is StayConnected.State.Trouble -> MaterialTheme.colorScheme.error
@@ -201,7 +202,7 @@ private fun PairedChip(open: () -> Unit) {
         ) {
             Canvas(Modifier.size(10.dp)) { drawCircle(dot) }
             Text(
-                stringResource(state.words()),
+                stringResource(state.words(isWaiting)),
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.labelLarge
             )

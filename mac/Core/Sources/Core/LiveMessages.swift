@@ -57,6 +57,8 @@ public enum LiveMessage: Equatable, Sendable {
     case dragEnded(id: String, dropped: Bool)
     /// The person has unpaired on the phone.
     case unpaired
+    /// Its person wants this Mac to use this phone. It says nothing new about the one that is in use.
+    case take
     /// How to find the phone from anywhere: its key in iroh.
     case anywhere(String)
     /// For the pointer or the keyboard. It counts only with the token of an open control.
@@ -108,6 +110,8 @@ public enum LiveMessage: Equatable, Sendable {
             return .dragEnded(id: id, dropped: dropped)
         case "pair.end":
             return body.has([]) ? .unpaired : nil
+        case "phone.take":
+            return body.has([]) ? .take : nil
         case "anywhere.hello":
             guard body.has(["id"]), let id = body.fields["id"] as? String, Fingerprint(hex: id) != nil else {
                 return nil
@@ -118,6 +122,23 @@ public enum LiveMessage: Equatable, Sendable {
         default:
             return nil
         }
+    }
+
+    // MARK: What the Mac says
+
+    static func turn(isActive: Bool) -> String { write("phone.turn", ["state": isActive ? "active" : "waiting"]) }
+
+    static func anywhereReply(id: String?) -> String {
+        write("anywhere.reply", id.map { ["state": "on", "id": $0] } ?? ["state": "off"])
+    }
+
+    static func write(_ type: String, _ body: [String: Any], job: String? = nil) -> String {
+        var message: [String: Any] = [
+            "v": 1, "type": type, "id": "msg_" + UUID().uuidString.lowercased(), "body": body
+        ]
+        message["job_id"] = job
+        let json = try? JSONSerialization.data(withJSONObject: message)
+        return json.flatMap { String(bytes: $0, encoding: .utf8) } ?? ""
     }
 
     private struct Body {

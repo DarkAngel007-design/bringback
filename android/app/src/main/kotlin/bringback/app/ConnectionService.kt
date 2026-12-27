@@ -65,6 +65,10 @@ class ConnectionService : Service() {
     private var isRunning = false
     private var hasOfferedTouch = false
 
+    /** Whether the Mac has said on this line that another phone is in use. */
+    @Volatile
+    private var isWaitingLine = false
+
     /** The last state of a job that the person has seen or heard of. */
     private var told: JobState? = null
 
@@ -167,6 +171,7 @@ class ConnectionService : Service() {
                         bringback.pairedMac.moved(mac.key, address.host)
                         scope.launch { bringback.anywhere.close() }
                     }
+                    isWaitingLine = false
                     opened()
                     // Each time, because the person may have turned it on at the Mac by now.
                     scope.launch(Dispatchers.IO) { line.say(LiveMessage.Anywhere(bringback.anywhere.id())) }
@@ -187,7 +192,8 @@ class ConnectionService : Service() {
         bringback.connection = connection
         bringback.line = line
         scope.launch {
-            connection.state.collect { notifications.notify(STATUS, status(it)) }
+            combine(connection.state, bringback.isWaiting) { state, _ -> state }
+                .collect { notifications.notify(STATUS, status(it)) }
         }
         connection.run()
     }
@@ -244,6 +250,7 @@ class ConnectionService : Service() {
     private fun hear(news: LiveNews, mac: Fingerprint) {
         when (news) {
             is LiveNews.Anywhere -> scope.launch(Dispatchers.IO) { bringback.anywhere.mac = news.id }
+            is LiveNews.Turn -> turn(news.isActive)
             LiveNews.Unpaired -> scope.launch(Dispatchers.IO) { bringback.macLeft(mac) }
             is LiveNews.Job -> bringback.jobState.value = news.state
             is LiveNews.Display -> scope.launch {
@@ -284,6 +291,17 @@ class ConnectionService : Service() {
     private suspend fun askForScreen() {
         hasOfferedTouch = false
         offer(ScreenActivity::class.java, SCREEN, R.string.screen_wanted, R.string.screen_wanted_text)
+    }
+
+    /** On a line that has waited, nothing else works. So when the turn comes, this phone calls again. */
+    private fun turn(isActive: Boolean) {
+        if (isActive && isWaitingLine) {
+            bringback.connection?.nudge()
+            bringback.line?.hangUp()
+        } else {
+            isWaitingLine = !isActive
+            bringback.isWaiting.value = !isActive
+        }
     }
 
     /** From the Mac's mouse or keyboard. Without the permission, the person hears of it once for each time. */
@@ -348,7 +366,7 @@ class ConnectionService : Service() {
     }
 
     private fun status(state: StayConnected.State?): Notification {
-        val text = state.words()
+        val text = state.words(bringback.isWaiting.value)
         val open = PendingIntent.getActivity(
             this,
             0,
@@ -462,8 +480,12 @@ class ConnectionService : Service() {
 }
 
 /** What to call this state, in a few words. */
-fun StayConnected.State?.words(): Int = when (this) {
-    is StayConnected.State.Here -> if (address.isFar) R.string.line_far else R.string.line_here
+fun StayConnected.State?.words(isWaiting: Boolean): Int = when (this) {
+    is StayConnected.State.Here -> when {
+        isWaiting -> R.string.line_waiting
+        address.isFar -> R.string.line_far
+        else -> R.string.line_here
+    }
     StayConnected.State.Away -> R.string.line_away
     StayConnected.State.Looking, null -> R.string.line_looking
     is StayConnected.State.Trouble -> when (why) {

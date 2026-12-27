@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "phone.turn",
+  "id": "msg_01HZX7TURN",
+  "body": {
+    "state": "waiting"
+  }
+}

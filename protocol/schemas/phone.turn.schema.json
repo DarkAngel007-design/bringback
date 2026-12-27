@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/phone.turn.schema.json",
+  "title": "Whether the Mac uses this phone right now",
+  "description": "Mac to phone, on the open line, as the answer to phone.ready and whenever it changes. A Mac has several saved phones, but uses one at a time. While a phone waits, the Mac keeps its line open and refuses everything except phone.take, anywhere.hello and pair.end.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "phone.turn"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "active",
+            "waiting"
+          ]
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

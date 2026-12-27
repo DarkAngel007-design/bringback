@@ -50,6 +50,8 @@ public final class ReceiveModel {
     public var remote: RemoteGate?
     /// Shows the agent's job to the phone.
     public var jobs: JobDesk?
+    /// Says which phone is in use.
+    public var turns: PhoneTurns?
     /// Shows the phone's screen.
     public var screen: ScreenModel?
     /// Makes the phone a display of this Mac.
@@ -88,12 +90,17 @@ public final class ReceiveModel {
         return justArrived.isEmpty ? nil : .received(justArrived)
     }
 
-    /// Listens for the paired phone, or stops. Call when a phone was paired, replaced or removed.
+    /// Listens for the saved phones, or stops. Call when a phone was paired or removed, or when another is in use.
     public func phoneChanged(_ pair: (mac: DeviceIdentity, phone: PairedPhone)?, trust: @escaping TrustCheck) {
         let earlier = change
         change = Task {
             // One change at a time, so that two servers never run at once.
             await earlier?.value
+            if pair != nil, let server {
+                // It goes on at the same port, so the phones are back at once.
+                arriving = []
+                return await server.hangUpAll()
+            }
             await stop()
             if let pair { await start(as: pair.mac, trust: trust) }
         }
@@ -139,7 +146,7 @@ public final class ReceiveModel {
                     giveDisplay: { [display] request in await display?.open(request) },
                     control: control, giveScreen: giveScreen
                 ),
-                log: log, isTrusted: trust
+                turns: turns, log: log, isTrusted: trust
             )
             let port = try await server.start(host: bindTo)
             self.server = server

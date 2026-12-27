@@ -28,6 +28,7 @@ class TouchInputTest {
             }
         }
         mac.ask("live")
+        assertEquals<LiveNews>(LiveNews.Turn(true), heard.take())
         val all = mapOf(
             "down 0.5 0.25" to TouchInput.Down(0.5f, 0.25f),
             "move 1 0" to TouchInput.Move(1f, 0f),

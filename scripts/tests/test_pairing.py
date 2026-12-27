@@ -146,16 +146,23 @@ def test_phone_keeps_the_secret_from_an_impostor_mac(mac: Mac, phone: FakePhone)
 
 
 @pytest.mark.mac
-def test_new_phone_replaces_the_old_one(mac: Mac, phone: FakePhone, tmp_path: Path) -> None:
+def test_a_new_phone_is_used_and_the_old_one_waits(
+    mac: Mac, phone: FakePhone, tmp_path: Path
+) -> None:
     server = mac.ask("serve")["port"]
     new = FakePhone.create(tmp_path)
+    keys = []
     for device in (phone, new):
         attempt = device.start_pairing(mac.ask("pair 60")["qr"])
         mac.ask("confirm")
         device.finish_pairing(attempt)
         assert device.request(server, mac.fingerprint).status == 200
-    with pytest.raises(REFUSED):
-        phone.request(server, mac.fingerprint)
+        keys.append(mac.ask("phone")["key"])
+    # Still saved, but it gets nothing while the other one is in use.
+    assert phone.request(server, mac.fingerprint).status == 409
+    mac.ask(f"use {keys[0]}")
+    assert phone.request(server, mac.fingerprint).status == 200
+    assert new.request(server, mac.fingerprint).status == 409
 
 
 @pytest.mark.mac

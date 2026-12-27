@@ -22,7 +22,7 @@ struct BringbackApp: App {
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
                 presence: delegate.presence, network: delegate.network, clip: delegate.clip,
                 remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen,
-                display: delegate.display, control: delegate.control
+                display: delegate.display, control: delegate.control, savedPhones: delegate.savedPhones
             )
         } label: {
             Image("MenuBar")
@@ -47,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let screen: ScreenModel
     let display: DisplayModel
     let control: ControlModel
+    let savedPhones: SavedPhones
+    private let turns: PhoneTurns
     private let screenWindow: ScreenWindow
     private var notch: NotchController?
     private var slide: SlideWindow?
@@ -69,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let live = LivePhone()
         sending = SendModel(pair: { pairing.pair }, network: network, finder: LiveFinder(live: live))
         receiving = ReceiveModel(network: network, live: live)
-        presence = PresenceModel(live: live, pair: { pairing.pair }, phoneLeft: { pairing.phoneLeft() })
+        presence = PresenceModel(live: live, pair: { pairing.pair }, phoneLeft: { pairing.phoneInUseLeft() })
         let clip = ClipModel(
             clipboard: MacClipboard(), live: live, pair: { pairing.pair }, open: { NSWorkspace.shared.open($0) }
         )
@@ -101,10 +103,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
         receiving.jobs = desk
         jobs.onNews = { news in Task { await desk.show(news) } }
-        let anywhere = AnywhereModel(
-            tunnel: IrohTunnel(), live: live, store: secrets, phone: { pairing.phone }
-        )
+        let turns = PhoneTurns(current: pairing.inUse)
+        self.turns = turns
+        receiving.turns = turns
+        let anywhere = AnywhereModel(tunnel: IrohTunnel(), live: live, turns: turns, store: secrets) { pairing.saved }
         self.anywhere = anywhere
+        savedPhones = SavedPhones(turns: turns, pairing: pairing) { anywhere.heard($0, from: $1) }
         receiving.onPort = { anywhere.serverChanged(to: $0) }
         pairing.onPaired = { anywhere.paired(isAllowed: $0) }
         let events = live.events()
@@ -148,18 +152,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await pairing.load() }
     }
 
-    /// Tells sending and receiving whenever a phone was paired, replaced or removed.
+    /// Tells everyone whenever a phone was paired or removed, or when another one is in use.
     private func followPhone() {
         withObservationTracking {
-            _ = pairing.pair?.phone
+            _ = pairing.saved
         } onChange: {
             // This runs just before the change, so look again right after it.
             Task { @MainActor [self] in
-                presence.phoneChanged()
+                let saved = Set(pairing.saved.map(\.fingerprint))
+                presence.phoneChanged(saved: saved)
                 sending.phoneChanged()
-                remote.phoneChanged()
-                control.remote.phoneChanged()
-                anywhere.phoneChanged()
+                remote.phoneChanged(saved: saved)
+                control.remote.phoneChanged(saved: saved)
+                anywhere.phonesChanged()
+                // Before everyone is cut off, so that the next one knows why and comes right back.
+                turns.changed()
                 receiving.phoneChanged(pairing.pair, trust: pairing.trust)
                 followPhone()
             }

@@ -14,6 +14,7 @@ Versions follow [semantic versioning](https://semver.org).
 - Slide a photo up on the phone, and it comes out of the notch on the Mac, which turns liquid for it
 - Unpairing on one device unpairs the other at the same moment, if both are on
 - Files dropped on the notch for the phone are pulled into it
+- Save several phones and switch between them with a click, without pairing again
 - Mouse and keyboard work on the phone while the Mac shows its screen, once that is allowed on the phone
 - The trackpad on the phone understands two, three and four fingers, for Mission Control, desktops, apps and zoom
 - The Mac keeps all its keys in one Keychain item, so macOS does not ask for the password again and again. The phone has to be paired once more after this update

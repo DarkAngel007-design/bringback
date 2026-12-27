@@ -77,14 +77,7 @@ public final class LivePhone: Sendable {
     @discardableResult
     func say(_ type: String, _ body: [String: Any], job: String? = nil) -> Bool {
         guard let say = state.with({ $0.address == nil ? nil : $0.say }) else { return false }
-        var message: [String: Any] = [
-            "v": 1, "type": type, "id": "msg_" + UUID().uuidString.lowercased(), "body": body
-        ]
-        message["job_id"] = job
-        guard let json = try? JSONSerialization.data(withJSONObject: message),
-              let text = String(bytes: json, encoding: .utf8)
-        else { return false }
-        say(text)
+        say(LiveMessage.write(type, body, job: job))
         return true
     }
 
@@ -92,7 +85,7 @@ public final class LivePhone: Sendable {
     /// Returns false if the phone is not here to hear it.
     @discardableResult
     public func sayAnywhere(id: String?) -> Bool {
-        say("anywhere.reply", id.map { ["state": "on", "id": $0] } ?? ["state": "off"])
+        say(LiveMessage.anywhereReply(id: id))
     }
 
     /// The person has unpaired on this Mac. Returns false if the phone is not here to hear it.
@@ -101,6 +94,15 @@ public final class LivePhone: Sendable {
 
     /// The phone has said it with a request of its own, because it had no open line.
     func leave() { state.with { $0.tell(.unpaired) } }
+
+    private func say(_ text: String) -> Bool {
+        guard let say = state.with({ $0.address == nil ? nil : $0.say }) else { return false }
+        say(text)
+        return true
+    }
+
+    /// Another phone is in use from now on, so this one starts again and waits.
+    public func hangUp() { state.with { $0.hangUp }?() }
 
     /// Asks for the phone's screen, or says that nobody wants it any more. Returns false if the phone is not here.
     @discardableResult
@@ -151,6 +153,8 @@ public final class LivePhone: Sendable {
             }
             guard state.address != nil else { return false }
             switch message {
+            // It is in use already.
+            case .take: break
             case .unpaired: state.tell(.unpaired)
             case .anywhere(let id): state.tell(.anywhere(id))
             case .input(let token, let input): state.tell(.input(token: token, input))

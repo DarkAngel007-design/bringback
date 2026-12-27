@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "phone.take",
+  "id": "msg_01HZX7TURN",
+  "body": {
+    "from": "another phone"
+  }
+}

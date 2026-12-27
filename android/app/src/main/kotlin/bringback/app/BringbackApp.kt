@@ -20,6 +20,8 @@ import bringback.link.Goodbye
 import bringback.link.Job
 import bringback.link.JobState
 import bringback.link.LiveLine
+import bringback.link.LiveMessage
+import bringback.link.MacAddress
 import bringback.link.PreparedFile
 import bringback.link.Remote
 import bringback.link.RemoteAction
@@ -42,8 +44,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Holds what must outlive a screen: the paired Mac and the files on their way. */
 class BringbackApp : Application() {
@@ -68,6 +72,21 @@ class BringbackApp : Application() {
 
     /** Whether the person at the Mac wants to use this phone as a display. */
     val isDisplayWanted = MutableStateFlow(false)
+
+    /** Whether the Mac uses another one of its saved phones. This one stays connected, and waits. */
+    val isWaiting = MutableStateFlow(false)
+
+    /** Makes the Mac use this phone. Returns once it does, or after a while without it. */
+    suspend fun takeTurn() {
+        if (!isWaiting.value || line?.say(LiveMessage.Take) != true) return
+        withTimeoutOrNull(8.seconds) { isWaiting.first { !it } }
+    }
+
+    /** Where the Mac is, if it is there. Whoever asks wants something from it, so this phone takes its turn. */
+    suspend fun macAddress(): MacAddress? {
+        takeTurn()
+        return connection?.address
+    }
 
     /** Whether the Mac shows this screen right now. Only then do its mouse and keyboard work here. */
     @Volatile
@@ -141,7 +160,7 @@ class BringbackApp : Application() {
         }
         if (mac == null) return TextSender.End.AWAY
         return TextSender(identity, mac.key).send(text) {
-            connection?.address ?: MacFinder(this).find(mac.key, mac.host, isThorough = false)
+            macAddress() ?: MacFinder(this).find(mac.key, mac.host, isThorough = false)
         }
     }
 
@@ -222,6 +241,7 @@ class BringbackApp : Application() {
         RemotePurpose.entries.forEach { RemoteKey(this, it).forget() }
         anywhere.forget()
         jobState.value = null
+        isWaiting.value = false
         arrivals.forget()
     }
 
@@ -272,7 +292,7 @@ private class RealRemoteWorld(private val app: BringbackApp) : RemoteWorld {
         }
         if (mac == null) return RemoteState.Away
         val now = remote?.takeIf { it.first == mac.key }?.second ?: Remote(identity, mac.key) {
-            app.connection?.address ?: MacFinder(app).find(mac.key, mac.host, isThorough = false)
+            app.macAddress() ?: MacFinder(app).find(mac.key, mac.host, isThorough = false)
         }.also { remote = mac.key to it }
         return work(now)
     }
@@ -297,7 +317,7 @@ private class RealCourier(private val app: BringbackApp) : Courier {
         if (mac == null) throw TransferException.Unreachable()
         var host = mac.host
         FileSender(identity, mac.key).send(file, {
-            (app.connection?.address ?: finder.find(mac.key, host))?.also {
+            (app.macAddress() ?: finder.find(mac.key, host))?.also {
                 host =
                     it.host
             }

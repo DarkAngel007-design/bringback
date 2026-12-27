@@ -16,8 +16,6 @@ public final class PairingModel {
         case loading
         case notPaired
         case paired(PairedPhone)
-        /// Pairing again would replace this phone, so ask first.
-        case confirmReplace(PairedPhone)
         case confirmUnpair(PairedPhone)
         case scan(qrContent: Data, until: Date)
         case compare(name: String, code: String, until: Date)
@@ -25,13 +23,18 @@ public final class PairingModel {
     }
 
     public private(set) var screen = Screen.loading
-    /// The paired phone. Kept here as well as in `phones`, because the app watches it for changes.
+    /// The phone in use. Kept here as well as in `phones`, because the app watches it for changes.
     public private(set) var phone: PairedPhone?
+    /// All saved phones, with the one in use first.
+    public private(set) var saved: [PairedPhone] = []
 
     /// The person's answer while pairing: may the new phone also come from outside of the Wi-Fi?
     public var isAllowedFromAnywhere = true
     /// Called with that answer once a phone is paired, and not if pairing ends in any other way.
     @ObservationIgnored public var onPaired: ((_ isAllowedFromAnywhere: Bool) -> Void)?
+
+    /// Called when the person has unpaired a phone here.
+    @ObservationIgnored public var onUnpaired: ((Fingerprint) -> Void)?
 
     /// The name of a phone that has just unpaired by itself, for a short message.
     public var lastLeft: String?
@@ -42,7 +45,9 @@ public final class PairingModel {
     private let lifetime: TimeInterval
     private let logger = Logger(subsystem: AppInfo.name, category: "pairing")
     private var identity: DeviceIdentity?
-    private var phones: PairedPhones?
+    private var phones: PairedPhones? { shared.with { $0 } }
+    /// Also asked from outside of the interface, for each connection.
+    private nonisolated let shared = Locked<PairedPhones?>(nil)
     private var session: PairingSession?
     private var watching: Task<Void, Never>?
 
@@ -56,6 +61,11 @@ public final class PairingModel {
     public var trust: TrustCheck {
         guard let phones else { return { _ in false } }
         return { phones.contains($0) }
+    }
+
+    /// The key of the phone in use, for the server.
+    public nonisolated var inUse: @Sendable () -> Fingerprint? {
+        { [shared] in shared.with { $0 }?.current?.fingerprint }
     }
 
     /// `hosts`, `bindTo` and `lifetime` are there for tests. The app uses the defaults.
@@ -81,7 +91,7 @@ public final class PairingModel {
                 (try DeviceIdentity.loadOrCreate(in: store), try PairedPhones(store: store))
             }.value
             self.identity = identity
-            self.phones = phones
+            shared.with { $0 = phones }
             goHome()
         } catch {
             logger.error("Could not load the saved key: \(error)")
@@ -89,16 +99,17 @@ public final class PairingModel {
         }
     }
 
-    /// The person wants to pair. Warns first if that would replace a phone.
-    public func startPairing() async {
-        if let phone = phones?.current {
-            screen = .confirmReplace(phone)
-        } else {
-            await showCode()
+    /// The person has chosen this phone, here or on the phone itself. The others wait.
+    public func use(_ phone: Fingerprint) {
+        do {
+            if try phones?.use(phone) == true { refresh() }
+        } catch {
+            logger.error("Could not use another phone: \(error)")
+            screen = .notice(.couldNotSwitch)
         }
     }
 
-    /// Opens pairing and shows the QR code.
+    /// Opens pairing and shows the QR code. Phones that are saved already stay saved.
     public func showCode() async {
         await stopPairing()
         guard let identity, let phones else { return await load() }
@@ -143,13 +154,12 @@ public final class PairingModel {
         goHome()
     }
 
-    public func askToUnpair() {
-        if let phone = phones?.current { screen = .confirmUnpair(phone) }
-    }
+    public func askToUnpair(_ phone: PairedPhone) { screen = .confirmUnpair(phone) }
 
-    public func unpair() {
+    public func unpair(_ phone: PairedPhone) {
         do {
-            try phones?.removeAll()
+            try phones?.remove(phone.fingerprint)
+            onUnpaired?(phone.fingerprint)
             goHome()
         } catch {
             logger.error("Could not unpair: \(error)")
@@ -157,18 +167,23 @@ public final class PairingModel {
         }
     }
 
+    /// As `phoneLeft`, for whichever phone is in use.
+    public func phoneInUseLeft() {
+        if let phone { phoneLeft(phone.fingerprint) }
+    }
+
     /// The person has unpaired on the phone. A new pairing that is under way goes on.
-    public func phoneLeft() {
-        guard let phone else { return }
+    public func phoneLeft(_ fingerprint: Fingerprint) {
+        guard let phone = saved.first(where: { $0.fingerprint == fingerprint }) else { return }
         do {
-            try phones?.removeAll()
+            try phones?.remove(fingerprint)
         } catch {
             logger.error("Could not unpair after the phone did: \(error)")
             screen = .notice(.couldNotUnpair)
             return
         }
         switch screen {
-        case .scan, .compare: self.phone = nil
+        case .scan, .compare: refresh()
         default: goHome()
         }
         lastLeft = phone.name
@@ -182,9 +197,15 @@ public final class PairingModel {
     private var deadline: Date { Date().addingTimeInterval(lifetime) }
 
     private func goHome() {
-        let current = phones?.current
-        if phone != current { phone = current }
-        screen = current.map(Screen.paired) ?? .notPaired
+        refresh()
+        screen = phone.map(Screen.paired) ?? .notPaired
+    }
+
+    private func refresh() {
+        let now = phones?.all ?? []
+        if saved != now { saved = now }
+        if phone != now.first { phone = now.first }
+        if case .paired = screen, let phone { screen = .paired(phone) }
     }
 
     private func stopPairing() async {
@@ -227,6 +248,10 @@ extension Notice {
     static let phoneNotSaved = Notice(
         title: "The phone couldn't be saved",
         nextStep: "Allow access to the Keychain when macOS asks, then pair again."
+    )
+    static let couldNotSwitch = Notice(
+        title: "Couldn't switch to that phone",
+        nextStep: "Allow access to the Keychain when macOS asks, then try again."
     )
     static let couldNotUnpair = Notice(
         title: "The phone couldn't be removed",

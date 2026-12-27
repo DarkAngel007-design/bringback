@@ -15,12 +15,13 @@ struct PanelView: View {
     let screen: ScreenModel
     let display: DisplayModel
     let control: ControlModel
+    let savedPhones: SavedPhones
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 16) {
             header
-            PairingView(pairing: pairing, isHere: presence.isHere)
+            PairingView(pairing: pairing, isHere: presence.isHere, waiting: savedPhones.waiting)
             if pairing.pair != nil {
                 VStack(spacing: 8) {
                     sendClipboard

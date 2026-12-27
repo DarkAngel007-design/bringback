@@ -67,11 +67,12 @@ public final class PresenceModel {
         }
     }
 
-    /// Call when a phone was paired, replaced or removed.
-    public func phoneChanged() {
+    /// Call when a phone was paired or removed, or when another one is in use. `saved` are all that are trusted.
+    public func phoneChanged(saved: Set<Fingerprint> = []) {
         let now = pair()
         // Whoever was paired until now should know at once, and not find out by failing.
-        if let old = known, old.phone.fingerprint != now?.phone.fingerprint, !leftByItself,
+        if let old = known, old.phone.fingerprint != now?.phone.fingerprint, !saved.contains(old.phone.fingerprint),
+           !leftByItself,
            let place = live.address ?? live.lastAddress {
             // The open line is quickest. The request makes sure of it, also if the line was broken.
             live.sayUnpaired()
@@ -115,7 +116,7 @@ public final class PresenceModel {
 
     private func follow(_ message: LiveMessage) {
         switch message {
-        case .ready, .unpaired, .anywhere, .input: break
+        case .ready, .unpaired, .take, .anywhere, .input: break
         case .dragStarted(let drag):
             ending?.cancel()
             slide = Slide(drag: drag)

@@ -5,8 +5,10 @@ import SwiftUI
 /// Draws whichever pairing screen the model asks for.
 struct PairingView: View {
     let pairing: PairingModel
-    /// Whether the paired phone is connected right now.
+    /// Whether the phone in use is connected right now.
     let isHere: Bool
+    /// The other saved phones that are in reach.
+    var waiting: Set<Fingerprint> = []
 
     var body: some View {
         switch pairing.screen {
@@ -18,25 +20,16 @@ struct PairingView: View {
                 title: "Pair your Android phone",
                 detail: "Your phone and this Mac need to be on the same Wi-Fi."
             )
-            Actions(main: "Show QR Code") { await pairing.startPairing() }
-        case .paired(let phone):
-            PairedPhoneView(phone: phone, isHere: isHere, pairing: pairing)
-        case .confirmReplace(let phone):
-            Message(
-                symbol: "smartphone",
-                title: "Replace “\(phone.name)”?",
-                detail: "This Mac works with one phone. The current one stays paired until you confirm the new one."
-            )
-            Actions(main: "Continue", other: "Cancel") { await pairing.showCode() } otherAction: {
-                await pairing.cancel()
-            }
+            Actions(main: "Show QR Code") { await pairing.showCode() }
+        case .paired:
+            SavedPhonesView(pairing: pairing, isHere: isHere, waiting: waiting)
         case .confirmUnpair(let phone):
             Message(
                 symbol: "smartphone",
                 title: "Unpair “\(phone.name)”?",
                 detail: "It won't be able to connect to this Mac until you pair it again."
             )
-            Actions(main: "Unpair", role: .destructive, other: "Cancel") { pairing.unpair() } otherAction: {
+            Actions(main: "Unpair", role: .destructive, other: "Cancel") { pairing.unpair(phone) } otherAction: {
                 await pairing.cancel()
             }
         case .scan(let content, let until):
@@ -50,31 +43,75 @@ struct PairingView: View {
     }
 }
 
-private struct PairedPhoneView: View {
-    let phone: PairedPhone
-    let isHere: Bool
+/// All saved phones, as Bluetooth devices look in System Settings. A click puts another one in use.
+private struct SavedPhonesView: View {
     let pairing: PairingModel
+    let isHere: Bool
+    let waiting: Set<Fingerprint>
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "smartphone").font(.title).foregroundStyle(.secondary).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(phone.name).font(.body.weight(.medium)).lineLimit(2)
-                Text(isHere ? "Connected" : "Not in reach. Files wait until it is back.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 0) {
+            ForEach(pairing.saved, id: \.fingerprint) { phone in
+                if phone != pairing.saved.first { Divider().padding(.leading, 44) }
+                row(phone)
             }
-            Spacer(minLength: 0)
-            Circle().fill(isHere ? .green : .gray.opacity(0.5)).frame(width: 10, height: 10).accessibilityHidden(true)
+        }
+        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
+        .animation(.snappy, value: pairing.saved)
+        .animation(.default, value: isHere)
+        .animation(.default, value: waiting)
+        HStack {
+            Spacer()
+            Button("Pair Another Phone…") { Task { await pairing.showCode() } }
+        }
+    }
+
+    private func row(_ phone: PairedPhone) -> some View {
+        let isInUse = phone == pairing.phone
+        return HStack(spacing: 10) {
+            // Not only the colour says which one it is.
+            Button { pairing.use(phone.fingerprint) } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "smartphone").font(.title2)
+                        .foregroundStyle(isInUse ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                        .frame(width: 20)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(phone.name).font(.body.weight(isInUse ? .medium : .regular)).lineLimit(2)
+                        Text(state(of: phone)).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Circle().fill(isNear(phone) ? .green : .gray.opacity(0.5)).frame(width: 8, height: 8)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            // Not disabled, because macOS would grey out the one that is in use.
+            .allowsHitTesting(!isInUse)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(isInUse ? .isSelected : [])
+            .help(isInUse ? "" : "Use “\(phone.name)” with this Mac")
+            Menu {
+                if !isInUse { Button("Use This Phone") { pairing.use(phone.fingerprint) } }
+                Button("Unpair…", role: .destructive) { pairing.askToUnpair(phone) }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel("More for \(phone.name)")
         }
         .padding(12)
-        .animation(.default, value: isHere)
-        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
-        .accessibilityElement(children: .combine)
-        HStack {
-            Button("Unpair…") { pairing.askToUnpair() }
-            Spacer()
-            Button("Pair Another Phone…") { Task { await pairing.startPairing() } }
-        }
+    }
+
+    private func isNear(_ phone: PairedPhone) -> Bool {
+        phone == pairing.phone ? isHere : waiting.contains(phone.fingerprint)
+    }
+
+    private func state(of phone: PairedPhone) -> String {
+        if phone == pairing.phone { return isHere ? "Connected" : "Not in reach. Files wait until it is back." }
+        return waiting.contains(phone.fingerprint) ? "In reach. Click to use it." : "Not in reach"
     }
 }
 

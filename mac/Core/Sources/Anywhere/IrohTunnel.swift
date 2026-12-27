@@ -5,7 +5,7 @@ import IrohLib
 import Network
 import os
 
-/// Finds the phone by its key with iroh, directly or over a relay. See decision 053.
+/// Finds the phones by their keys with iroh, directly or over a relay. See decision 053.
 ///
 /// Each connection of the phone to our server becomes one stream, and each of ours to the phone's
 /// server as well. What is inside is our own TLS, so nothing here has to be trusted.
@@ -20,11 +20,21 @@ public final class IrohTunnel: Tunnel, @unchecked Sendable {
     private struct State {
         var endpoint: Endpoint?
         var accepting: Task<Void, Never>?
-        /// The newest connection of the phone.
-        var connection: Connection?
-        var back: NWListener?
-        /// Ports on this Mac that our own connections to the server come from.
-        var sources: Set<Int> = []
+        /// By the phone's key, always the newest.
+        var phones: [String: Phone] = [:]
+        /// Ports on this Mac that our own connections to the server come from, and for which phone.
+        var sources: [Int: String] = [:]
+    }
+
+    private struct Phone {
+        let connection: Connection
+        /// Leads back to this phone, and to no other.
+        let back: NWListener
+
+        func close() {
+            back.cancel()
+            try? connection.close(errorCode: 0, reason: Data())
+        }
     }
 
     private let lock = NSLock()
@@ -40,19 +50,17 @@ public final class IrohTunnel: Tunnel, @unchecked Sendable {
         try SecretKey.fromBytes(bytes: secret).public().description
     }
 
-    public func open(secret: Data, phone: String, server: Int) async throws {
+    public func open(secret: Data, phones: Set<String>, server: Int) async throws {
         let endpoint = try await Endpoint.bind(
             options: EndpointOptions(preset: presetN0(), secretKey: secret, alpns: [Self.name])
         )
-        let back = try await listenForWayBack()
         let accepting = Task { [weak self] in
             while !Task.isCancelled, let incoming = await endpoint.acceptNext() {
-                Task { await self?.welcome(incoming, phone: phone, server: server) }
+                Task { await self?.welcome(incoming, phones: phones, server: server) }
             }
         }
         with { state in
             state.endpoint = endpoint
-            state.back = back
             state.accepting = accepting
         }
     }
@@ -63,34 +71,34 @@ public final class IrohTunnel: Tunnel, @unchecked Sendable {
             return state
         }
         old.accepting?.cancel()
-        old.back?.cancel()
-        try? old.connection?.close(errorCode: 0, reason: Data())
+        old.phones.values.forEach { $0.close() }
         try? await old.endpoint?.close()
     }
 
     public func back(from source: Int) -> PhoneAddress? {
         with { state in
-            guard state.sources.contains(source), let port = state.back?.port else { return nil }
+            guard let phone = state.sources[source], let port = state.phones[phone]?.back.port else { return nil }
             return PhoneAddress(host: "127.0.0.1", port: Int(port.rawValue))
         }
     }
 
-    private func welcome(_ incoming: Incoming, phone: String, server: Int) async {
+    private func welcome(_ incoming: Incoming, phones: Set<String>, server: Int) async {
         do {
             let connection = try await incoming.accept().connect()
-            guard connection.remoteId().description == phone else {
-                logger.info("Refused a device that is not the paired phone")
+            let phone = connection.remoteId().description
+            guard phones.contains(phone) else {
+                logger.info("Refused a device that is not a saved phone")
                 return try connection.close(errorCode: 1, reason: Data())
             }
             try connection.setMaxConcurrentBiStreams(count: Self.mostStreams)
-            let older = with { state in
-                defer { state.connection = connection }
-                return state.connection
-            }
-            try? older?.close(errorCode: 0, reason: Data())
+            let new = Phone(connection: connection, back: try await listenForWayBack(to: connection))
+            with { state in
+                defer { state.phones[phone] = new }
+                return state.phones[phone]
+            }?.close()
             while true {
                 let stream = try await connection.acceptBi()
-                Task { await pass(stream, to: server) }
+                Task { await pass(stream, of: phone, to: server) }
             }
         } catch {
             // The phone went elsewhere. It comes back by itself.
@@ -98,27 +106,26 @@ public final class IrohTunnel: Tunnel, @unchecked Sendable {
         }
     }
 
-    private func pass(_ stream: BiStream, to server: Int) async {
+    private func pass(_ stream: BiStream, of phone: String, to server: Int) async {
         guard let port = NWEndpoint.Port(rawValue: UInt16(server)) else { return }
         let wire = Wire(NWConnection(host: "127.0.0.1", port: port, using: .tcp), queue: queue)
         guard await wire.start() else { return }
         let source = wire.source
         // Known before the first byte, because the server asks where it came from.
-        if let source { with { _ = $0.sources.insert(source) } }
+        if let source { with { $0.sources[source] = phone } }
         await wire.join(stream)
-        if let source { with { _ = $0.sources.remove(source) } }
+        if let source { with { $0.sources[source] = nil } }
     }
 
-    /// Whoever connects here on this Mac reaches the phone's server.
-    private func listenForWayBack() async throws -> NWListener {
+    /// Whoever connects here on this Mac reaches this phone's server.
+    private func listenForWayBack(to phone: Connection) async throws -> NWListener {
         let options = NWParameters.tcp
         options.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         let listener = try NWListener(using: options)
-        listener.newConnectionHandler = { [weak self, queue] connection in
+        listener.newConnectionHandler = { [queue] connection in
             Task {
                 let wire = Wire(connection, queue: queue)
-                guard await wire.start(), let phone = self?.with({ $0.connection }),
-                      let stream = try? await phone.openBi()
+                guard await wire.start(), let stream = try? await phone.openBi()
                 else { return wire.cancel() }
                 await wire.join(stream)
             }

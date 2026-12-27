@@ -31,6 +31,9 @@
     <string name="job_done">Your Mac has finished</string>
     <string name="job_failed">Your Mac could not finish</string>
     <string name="job_open_remote">Open the remote to see it</string>
+    <string name="line_waiting">Your Mac uses another phone</string>
+    <string name="waiting_text">This phone stays paired and waits. To switch, tap the button, or just send something.</string>
+    <string name="use_this_phone">Use This Phone</string>
     <string name="line_looking">Looking for your Mac…</string>
     <string name="line_away">Your Mac is away</string>
     <string name="line_old">Your Mac needs an update</string>
