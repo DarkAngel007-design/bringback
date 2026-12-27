@@ -8,6 +8,7 @@ struct NotchModels {
     let receiving: ReceiveModel
     let network: NetworkAccess
     let jobs: JobModel
+    let clip: ClipModel
 }
 
 /// What grows out of the notch. It is empty unless there is something to show.
@@ -32,6 +33,7 @@ struct NotchView: View {
         case receiving(ReceiveModel.Headline)
         case drop
         case job
+        case clip(ClipModel.Headline)
     }
 
     private var pairing: PairingModel { models.pairing }
@@ -47,6 +49,7 @@ struct NotchView: View {
         if shape.swallows > 0 { return nil }
         if sending.isDragging { return .drop }
         if models.jobs.screen != .idle { return .job }
+        if let clip = models.clip.headline { return .clip(clip) }
         let outgoing = sending.headline == retired ? nil : sending.headline
         if let outgoing, outgoing.needsPerson { return .sending(outgoing) }
         if let incoming = models.receiving.headline { return .receiving(incoming) }
@@ -106,6 +109,8 @@ struct NotchView: View {
                 DropTargets(phone: pairing.pair?.phone.name, isBusy: models.jobs.isBusy, target: shape.target)
             case .job:
                 JobView(jobs: models.jobs)
+            case .clip(let headline):
+                NotchClip(headline: headline) { models.clip.dismiss() }
             }
         }
         .padding(.top, max(shape.notch.height, 8) + 4)
@@ -126,6 +131,40 @@ struct NotchView: View {
         guard let headline = sending.headline, case .waiting = headline else { return }
         try? await Task.sleep(for: .seconds(4))
         if !Task.isCancelled { retired = headline }
+    }
+}
+
+/// Text and links between the two clipboards.
+private struct NotchClip: View {
+    let headline: ClipModel.Headline
+    let close: () -> Void
+
+    var body: some View {
+        switch headline {
+        case .copied(let line): row("doc.on.clipboard.fill", "Copied from your phone", line)
+        case .code: row("key.fill", "Code copied", "It's cleared in 60 seconds")
+        case .opened(let host): row("safari.fill", "Opened from your phone", host)
+        case .sending: row("arrow.up", "Sending your clipboard", nil)
+        case .sent: row("checkmark.circle.fill", "On your phone's clipboard", nil)
+        case .failed(let notice):
+            NotchMessage(
+                symbol: "exclamationmark.triangle.fill", title: notice.title, detail: notice.nextStep, button: "OK",
+                action: close
+            )
+        }
+    }
+
+    private func row(_ symbol: String, _ title: String, _ detail: String?) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.title3).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.callout.weight(.medium)).lineLimit(1)
+                if let detail {
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                }
+            }
+            Spacer(minLength: 0)
+        }
     }
 }
 

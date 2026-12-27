@@ -35,7 +35,6 @@ internal class PhoneReply(val status: Int, val json: String, val after: () -> Un
  * It knows just enough HTTP for that one client: one request for each connection, with its length
  * given. Nothing at all is read from a device before TLS has checked its key.
  *
- * `unpaired` is called when the person has unpaired on the Mac.
  * [macSeenAt] gets the address of each checked connection, in case the Mac has a new one.
  */
 public class PhoneServer internal constructor(
@@ -52,9 +51,26 @@ public class PhoneServer internal constructor(
         identity: PhoneIdentity,
         mac: Fingerprint,
         receiver: FileReceiver,
-        unpaired: () -> Unit,
-        macSeenAt: (InetAddress) -> Unit
-    ) : this(identity, mac, Patience(), macSeenAt, { it.unpairedAnswer(unpaired) ?: receiver.answer(it) })
+        events: Events
+    ) : this(
+        identity,
+        mac,
+        Patience(),
+        events::macSeenAt,
+        { it.unpairedAnswer(events::unpaired) ?: it.textAnswer(events::text) ?: receiver.answer(it) }
+    )
+
+    /** What else can happen. All of it comes on threads of this server. */
+    public interface Events {
+        /** Called for each connection of the Mac, in case it has a new address. */
+        public fun macSeenAt(address: InetAddress) {}
+
+        /** The person has unpaired on the Mac. */
+        public fun unpaired() {}
+
+        /** The Mac wants this in the phone's clipboard. */
+        public fun text(text: SentText) {}
+    }
 
     private val listener = ServerSocket()
     private val open = ConcurrentHashMap.newKeySet<Socket>()
@@ -197,6 +213,15 @@ internal fun PhoneRequest.unpairedAnswer(unpaired: () -> Unit): PhoneReply? {
     if (method != "POST" || path != "/v1/unpair") return null
     val text = body.readNBytesOf(LONGEST_GOODBYE).decodeToString()
     return if (LiveMessage.isUnpaired(text)) PhoneReply(200, """{"v":1}""", unpaired) else PhoneReply(400, "{}")
+}
+
+private fun PhoneRequest.textAnswer(take: (SentText) -> Unit): PhoneReply? {
+    if (method != "POST" || path != "/v1/text") return null
+    val message = body.readNBytesOf(SentText.LONGEST_MESSAGE + 1)
+    val text = if (message.size > SentText.LONGEST_MESSAGE) null else SentText.read(message.decodeToString())
+    if (text == null) return PhoneReply(400, "{}")
+    take(text)
+    return PhoneReply(200, TextSender.TAKEN)
 }
 
 private const val LONGEST_GOODBYE = 1_024

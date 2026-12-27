@@ -5,6 +5,7 @@ import java.io.IOException
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.random.Random
@@ -52,6 +53,10 @@ class PhoneServerTest {
         patience: PhoneServer.Patience = PhoneServer.Patience()
     ): Int = PhoneServer(phone, mac.fingerprint, patience, {}, receiver::answer).also { servers += it }
         .start("127.0.0.1")
+
+    private fun leaving(left: CountDownLatch) = object : PhoneServer.Events {
+        override fun unpaired() = left.countDown()
+    }
 
     private fun offer(content: ByteArray, name: String = "note.txt") = FileOffer(
         FileOffer.newId(),
@@ -200,7 +205,7 @@ class PhoneServerTest {
         real.ask("trust ${phone.fingerprint}")
         val macPort = real.ask("serve").getValue("port").toInt()
         val left = CountDownLatch(1)
-        val server = PhoneServer(phone, real.key, receiver(), { left.countDown() }) {}.also { servers += it }
+        val server = PhoneServer(phone, real.key, receiver(), leaving(left)).also { servers += it }
         val port = server.start("127.0.0.1")
         runBlocking {
             val line = LiveLine(phone, real.key)
@@ -231,9 +236,41 @@ class PhoneServerTest {
     }
 
     @Test
+    fun `text and links go both ways with the real Mac`() = RealMac().use { real ->
+        real.ask("trust ${phone.fingerprint}")
+        val macPort = real.ask("serve").getValue("port").toInt()
+        val taken = LinkedBlockingQueue<SentText>()
+        val events = object : PhoneServer.Events {
+            override fun text(text: SentText) {
+                taken += text
+            }
+        }
+        val port = PhoneServer(phone, real.key, receiver(), events).also { servers += it }.start("127.0.0.1")
+        runBlocking {
+            val sender = TextSender(phone, real.key)
+            val strange = "Grüße 🪃\n\"two\" lines"
+            assertEquals(TextSender.End.THERE, sender.send(SentText.of(strange)!!) { MacAddress("127.0.0.1", macPort) })
+            assertEquals(mapOf("text" to strange, "opens" to "no"), real.ask("text"))
+            val link = SentText.linkIn("Look: https://example.com/a?b=1")!!
+            assertEquals(TextSender.End.THERE, sender.send(link) { MacAddress("127.0.0.1", macPort) })
+            assertEquals(mapOf("text" to "https://example.com/a?b=1", "opens" to "yes"), real.ask("text"))
+            assertEquals(TextSender.End.AWAY, sender.send(link) { null })
+
+            val held =
+                launch(Dispatchers.IO) { LiveLine(phone, real.key).hold(MacAddress("127.0.0.1", macPort), port) {} }
+            assertEquals("here", real.ask("live")["event"])
+            assertNull(real.ask("say https://example.com/x")["error"])
+            assertEquals(SentText("https://example.com/x", true), taken.poll(5, TimeUnit.SECONDS))
+            assertNull(real.ask("say just some words")["error"])
+            assertEquals(SentText("just some words", false), taken.poll(5, TimeUnit.SECONDS))
+            held.cancel()
+        }
+    }
+
+    @Test
     fun `only the message that we agreed on unpairs`() {
         val left = CountDownLatch(1)
-        val server = PhoneServer(phone, mac.fingerprint, receiver(), { left.countDown() }) {}.also { servers += it }
+        val server = PhoneServer(phone, mac.fingerprint, receiver(), leaving(left)).also { servers += it }
         val port = server.start("127.0.0.1")
         val good = example("valid/pair.end.json")
 
@@ -255,7 +292,7 @@ class PhoneServerTest {
         RealMac().use { real ->
             real.ask("trust ${phone.fingerprint}")
             val macPort = real.ask("serve").getValue("port").toInt()
-            val server = PhoneServer(phone, real.key, receiver(), {}) {}.also { servers += it }
+            val server = PhoneServer(phone, real.key, receiver(), object : PhoneServer.Events {}).also { servers += it }
             val port = server.start("127.0.0.1")
             val line = LiveLine(phone, real.key)
             val opened = CountDownLatch(1)

@@ -11,7 +11,7 @@ struct BringbackApp: App {
         MenuBarExtra {
             PanelView(
                 pairing: delegate.pairing, sending: delegate.sending, receiving: delegate.receiving,
-                presence: delegate.presence, network: delegate.network
+                presence: delegate.presence, network: delegate.network, clip: delegate.clip
             )
         } label: {
             Image("MenuBar")
@@ -29,8 +29,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let presence: PresenceModel
     let network = NetworkAccess()
     let jobs: JobModel
+    let clip: ClipModel
     private var notch: NotchController?
     private var slide: SlideWindow?
+    private var shortcut: SendShortcut?
 
     private nonisolated static let logger = Logger(subsystem: AppInfo.name, category: "agent")
 
@@ -49,16 +51,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sending = SendModel(pair: { pairing.pair }, network: network, finder: LiveFinder(live: live))
         receiving = ReceiveModel(network: network, live: live)
         presence = PresenceModel(live: live, pair: { pairing.pair }, phoneLeft: { pairing.phoneLeft() })
+        let clip = ClipModel(
+            clipboard: MacClipboard(), live: live, pair: { pairing.pair }, open: { NSWorkspace.shared.open($0) }
+        )
+        self.clip = clip
+        receiving.onText = { clip.take($0) }
         jobs = JobModel(agent: AgentService(program: Self.agent, log: { Self.logger.info("\($0)") }))
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let models = NotchModels(
-            pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs
+            pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs, clip: clip
         )
         let slide = SlideWindow(presence: presence)
         self.slide = slide
         notch = NotchController(models: models) { await slide.swallow($0, on: $1) }
+        shortcut = SendShortcut { [clip] in Task { await clip.send() } }
         followPhone()
         // The notch must know at once whether a phone is paired, before the panel is ever opened.
         Task { await pairing.load() }

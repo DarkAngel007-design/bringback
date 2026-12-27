@@ -32,6 +32,7 @@ EXPECTED_FAILURES = {
     "drag.start": ("$.body.count", "minimum"),  # slides nothing at all
     "drag.move": ("$.body.out", "maximum"),  # further away than there is
     "drag.end": ("$.body", "required"),  # does not say whether it was dropped
+    "text.send": ("$.body.text", "pattern"),  # would open something that is not a web page
     "pair.end": ("$.body", "additionalProperties"),  # tries to unpair somebody else
 }
 ENVELOPE_TYPES = sorted(EXPECTED_FAILURES)

@@ -7,6 +7,8 @@
 //   serve                        start the main server and report its port
 //   send <port> <fingerprint> <path>   send a file to a device on this Mac
 //   live                         wait for the next thing the phone says on its open line
+//   text                         wait for text from the phone
+//   say <text>                   put text into the phone's clipboard
 //   unpair                       tell the phone that it is not paired any more, and forget it
 //   deliver <path>               send a file to the phone, to where its open line comes from
 //   call <port> <fingerprint>    connect to a device on this Mac and say hello
@@ -56,6 +58,7 @@ let phones = try PairedPhones(store: MemoryStore())
 var receiver: FileReceiver?
 let live = LivePhone()
 let liveEvents = live.events()
+let (takenTexts, texts) = AsyncStream<SentText>.makeStream()
 var announcement: AnyObject?
 var session: PairingSession?
 
@@ -75,7 +78,8 @@ try report([
         return ["key": phones.current?.fingerprint.description ?? "", "name": phones.current?.name ?? ""]
     case ("serve", _):
         let server = LinkServer(
-            identity: identity, receiver: receiver, live: live, log: log, isTrusted: { phones.contains($0) }
+            identity: identity, receiver: receiver, live: live, takeText: { texts.yield($0) }, log: log,
+            isTrusted: { phones.contains($0) }
         )
         return ["port": try await server.start()]
     case ("receive", _):
@@ -120,6 +124,13 @@ try report([
     case "live":
         for await event in liveEvents { return describe(live: event) }
         return ["event": "none"]
+    case "text":
+        for await sent in takenTexts { return ["text": sent.text, "opens": sent.opens ? "yes" : "no"] }
+    case "say":
+        guard let place = live.address, let phone = phones.current,
+              let text = SentText(words[1...].joined(separator: " "), opens: true)
+        else { return ["error": "no phone, or no text"] }
+        try await LinkClient(identity: identity).send(text, to: place, expecting: phone.fingerprint)
     case "unpair":
         guard let place = live.address, let phone = phones.current else { return ["error": "no phone"] }
         try await LinkClient(identity: identity).unpair(at: place, expecting: phone.fingerprint)

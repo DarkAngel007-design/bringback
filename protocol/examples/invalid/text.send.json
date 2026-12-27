@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "type": "text.send",
+  "id": "msg_01HZT",
+  "body": {
+    "text": "file:///etc/passwd",
+    "open": true
+  }
+}

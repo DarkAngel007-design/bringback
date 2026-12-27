@@ -6,7 +6,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -15,19 +18,24 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import android.os.IBinder
+import android.os.PersistableBundle
 import android.os.PowerManager
 import android.util.Log
 import android.util.Size
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import bringback.link.Arrival
 import bringback.link.FileReceiver
+import bringback.link.Fingerprint
 import bringback.link.LiveLine
 import bringback.link.MacAddress
 import bringback.link.PhoneServer
+import bringback.link.SentText
 import java.io.IOException
 import java.net.InetAddress
 import kotlinx.coroutines.CoroutineScope
@@ -102,8 +110,7 @@ class ConnectionService : Service() {
                     { text, error -> Log.w(TAG, text, error) },
                     ::take
                 )
-                val left = { bringback.macLeft(mac.key) }
-                PhoneServer(identity, mac.key, receiver, left, ::macIsAt).also { server = it }.start()
+                PhoneServer(identity, mac.key, receiver, events(mac.key)).also { server = it }.start()
             }
         } catch (error: IOException) {
             // Sending to the Mac still works without it.
@@ -130,6 +137,55 @@ class ConnectionService : Service() {
             connection.state.collect { notifications.notify(STATUS, status(it)) }
         }
         connection.run()
+    }
+
+    private fun events(mac: Fingerprint) = object : PhoneServer.Events {
+        override fun macSeenAt(address: InetAddress) = macIsAt(address)
+
+        override fun unpaired() = bringback.macLeft(mac)
+
+        override fun text(text: SentText) {
+            scope.launch { copy(text) }
+        }
+    }
+
+    /** Into the clipboard. Android allows writing at any time, and only reading needs an app in front. */
+    private fun copy(sent: SentText) {
+        val clip = ClipData.newPlainText(getString(R.string.arrived_text), sent.text)
+        if (sent.isCode) {
+            // Keeps it out of the little preview that Android shows.
+            val secret = PersistableBundle()
+            secret.putBoolean("android.content.extra.IS_SENSITIVE", true)
+            clip.description.extras = secret
+        }
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        if (sent.opens) {
+            offerLink(sent.text)
+        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            // Later versions of Android show by themselves what was copied.
+            Toast.makeText(this, R.string.text_from_mac, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Opens it right away while the person looks at this app. Otherwise Android wants a tap first. */
+    private fun offerLink(link: String) {
+        val view = Intent(Intent.ACTION_VIEW, link.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (bringback.watchers > 0) {
+            try {
+                return startActivity(view)
+            } catch (error: ActivityNotFoundException) {
+                Log.w(TAG, "No app opens links", error)
+            }
+        }
+        val open = PendingIntent.getActivity(this, link.hashCode(), view, PendingIntent.FLAG_IMMUTABLE)
+        val notification = NotificationCompat.Builder(this, ARRIVED)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.link_from_mac))
+            .setContentText(link)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        notifications.notify(LINK, notification)
     }
 
     /** The Mac has called us. If it did so from a new address, that is where to find it from now on. */
@@ -234,6 +290,7 @@ class ConnectionService : Service() {
         private const val ARRIVED = "arrived"
         private const val STATUS = 3
         private const val NEW_FILE = 4
+        private const val LINK = 5
         private const val PICTURE = 640
 
         /** The phone may sleep again if nothing at all arrived for this long. */

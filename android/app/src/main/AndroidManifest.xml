@@ -68,6 +68,26 @@
             </intent-filter>
         </receiver>
 
+        <!-- "Send copied" in the quick settings. Only Android itself may use it. -->
+        <service
+            android:name=".CopyTile"
+            android:exported="true"
+            android:icon="@drawable/ic_copied"
+            android:label="@string/send_copied"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Invisible, and only in front long enough to read the clipboard. -->
+        <activity
+            android:name=".CopyActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Bringback.Share" />
+
         <service
             android:name=".SendService"
             android:exported="false"

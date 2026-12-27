@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/text.send.schema.json",
+  "title": "Text for the other clipboard",
+  "description": "The body of POST /v1/text, in either direction. The other device puts the text into its clipboard and keeps no other copy. With open, the text is one web link, and the other device opens it too, or offers to. Text of more than 10,000 characters travels as a file.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "text.send"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "open": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text",
+        "open"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "open": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "text": {
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s]+$",
+            "maxLength": 2048
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

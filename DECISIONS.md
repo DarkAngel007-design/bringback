@@ -64,6 +64,7 @@ Every choice that would be expensive to reverse goes here, with the reason. Read
 | 047 | How the phone app looks | Accepted | Chunk 2 |
 | 048 | How the two stay connected, and how the Mac's files reach the phone | Proposed | Chunk 2 |
 | 049 | Sliding a photo to the Mac | Proposed | Chunk 2 |
+| 050 | Copy and links between the two clipboards | Proposed | Chunk 2 |
 
 ---
 
@@ -771,6 +772,21 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 **Other options:** Slide photos from any app, which needs the permission to draw over other apps. Show the latest photos right in the app, which needs access to all photos.
 
 **Cost:** One more step in the app, where picking used to send at once. The preview and the name can be seen on the Mac before the person lets go. Sharing from other apps works as before.
+
+---
+
+## 050: Copy and links between the two clipboards
+**Status:** Proposed. Asked for by the owner on 2026-12-27. Goes with 014, which still holds: nothing is sent without a tap
+
+**What:** Text goes to the other device's clipboard and is kept nowhere else, also not in the history. A link that is shared from the phone opens in the Mac's browser. A link from the Mac opens on the phone if our app is in front. Otherwise a notification offers it, because Android does not let an app open another one from the background. On the phone there is a button for the quick settings, and on the Mac a button and a shortcut, Control-Option-C.
+
+**Safety:** Only the paired device can send text. Only http and https links open, because other kinds could start other apps. What looks like a code to sign in with is marked as secret, and the Mac clears it after 60 seconds unless something else was copied by then. Text is never logged.
+
+**Why not read login codes by ourselves:** Since Android 15, most apps cannot see codes in notifications, and Android 17 holds back text messages with codes for three hours. In some countries, Google Play Protect blocks apps from outside the Play Store that ask to read messages or notifications, so asking could stop people from installing the whole app. Copying the code and tapping "Send copied" takes two taps and no permission.
+
+**Other options:** Send text as a file, as before, which nobody can paste. Sync every copy by itself, see 014.
+
+**Cost:** The phone cannot clear a code from its own clipboard later, because Android does not let it look whether it is still there.
 
 ---
 

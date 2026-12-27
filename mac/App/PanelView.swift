@@ -9,11 +9,13 @@ struct PanelView: View {
     let receiving: ReceiveModel
     let presence: PresenceModel
     let network: NetworkAccess
+    let clip: ClipModel
 
     var body: some View {
         VStack(spacing: 16) {
             header
             PairingView(pairing: pairing, isHere: presence.isHere)
+            if pairing.pair != nil { sendClipboard }
             SendingView(sending: sending)
             ReceivedView(files: receiving.recent)
             if network.isBlocked { blocked }
@@ -22,6 +24,22 @@ struct PanelView: View {
         .frame(width: 300)
         // Tries again if the Keychain could not be read when the app opened.
         .task { await pairing.load() }
+    }
+
+    private var sendClipboard: some View {
+        Button {
+            Task { await clip.send() }
+        } label: {
+            HStack {
+                Label("Send Clipboard", systemImage: "doc.on.clipboard")
+                Spacer()
+                Text(SendShortcut.name).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .controlSize(.large)
+        .disabled(!presence.isHere)
+        .help("Puts what you copied on your phone's clipboard. \(SendShortcut.name) does the same in every app.")
     }
 
     private var blocked: some View {

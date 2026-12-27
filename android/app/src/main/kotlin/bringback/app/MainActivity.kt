@@ -21,6 +21,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
@@ -123,12 +124,17 @@ class MainActivity : ComponentActivity() {
 
     /** Reads what was copied only now, when the person asks for it. Android shows that it was read. */
     private fun sendCopied() {
-        val copied = SharedFiles.copied(getSystemService(ClipboardManager::class.java).primaryClip)
-        if (copied == null) {
-            Toast.makeText(this, R.string.nothing_copied, Toast.LENGTH_LONG).show()
-        } else {
-            bringback.send(copied.uris, copied.text)
-        }
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        bringback.sendCopied(SharedFiles.copied(clipboard.primaryClip), ::offerTile)
+    }
+
+    /** Once, right after it was useful for the first time. */
+    private fun offerTile() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val offers = getSharedPreferences("offers", MODE_PRIVATE)
+        if (offers.getBoolean("tile", false)) return
+        offers.edit { putBoolean("tile", true) }
+        CopyTile.offer(this)
     }
 
     private fun askForNotifications() {

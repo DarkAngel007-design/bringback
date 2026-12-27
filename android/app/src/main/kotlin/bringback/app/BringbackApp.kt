@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,6 +18,8 @@ import bringback.link.FileSource
 import bringback.link.Fingerprint
 import bringback.link.LiveLine
 import bringback.link.PreparedFile
+import bringback.link.SentText
+import bringback.link.TextSender
 import bringback.link.TransferException
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -88,6 +91,35 @@ class BringbackApp : Application() {
         }
     }
 
+    suspend fun sendText(text: SentText): TextSender.End {
+        val (identity, mac) = try {
+            withContext(Dispatchers.IO) { KeystoreIdentity.load() to pairedMac.load() }
+        } catch (_: IOException) {
+            return TextSender.End.AWAY
+        }
+        if (mac == null) return TextSender.End.AWAY
+        return TextSender(identity, mac.key).send(text) {
+            connection?.address ?: MacFinder(this).find(mac.key, mac.host, isThorough = false)
+        }
+    }
+
+    /** Sends what was copied, and says how it went. [sent] is called after text has arrived. */
+    fun sendCopied(copied: SharedFiles.Copied?, sent: () -> Unit = {}) {
+        val text = copied?.text?.let(SentText::of)
+        when {
+            copied == null -> say(R.string.nothing_copied)
+            copied.uris.isEmpty() && text != null -> scope.launch {
+                val end = sendText(text)
+                say(end.words(text))
+                if (end == TextSender.End.THERE) sent()
+            }
+            // Pictures, files, and text that is too long for a clipboard.
+            else -> send(copied.uris, copied.text)
+        }
+    }
+
+    private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
     /** Trusts [mac] no longer, unless another one has taken its place already. */
     fun macLeft(mac: Fingerprint) {
         val current = try {
@@ -123,6 +155,13 @@ class BringbackApp : Application() {
 }
 
 val Context.bringback: BringbackApp get() = applicationContext as BringbackApp
+
+/** What to tell the person after text was sent. */
+fun TextSender.End.words(text: SentText): Int = when (this) {
+    TextSender.End.THERE -> if (text.opens) R.string.link_there else R.string.text_there
+    TextSender.End.AWAY -> R.string.text_away
+    TextSender.End.OLD_MAC -> R.string.line_old
+}
 
 /** Finds the paired Mac and sends over the secure link. */
 private class RealCourier(private val app: BringbackApp) : Courier {

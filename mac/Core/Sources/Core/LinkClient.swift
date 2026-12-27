@@ -10,6 +10,8 @@ public enum LinkError: Error, Equatable {
     /// The other device closed the connection before it answered. It may not know our key.
     case closedEarly
     case responseTooLarge
+    /// The other device understood us, or an older version of it did not, and said no.
+    case refused
 }
 
 public struct LinkResponse: Sendable, Equatable {
@@ -63,6 +65,14 @@ public struct LinkClient: Sendable {
         var request = OutgoingRequest(method: .POST, path: "/v1/unpair", host: place.host, patience: .seconds(5))
         request.body = .data(try JSONSerialization.data(withJSONObject: message))
         _ = try await send(request, port: place.port, expecting: expecting)
+    }
+
+    /// Puts text into the phone's clipboard.
+    public func send(_ text: SentText, to place: PhoneAddress, expecting: Fingerprint) async throws {
+        var request = OutgoingRequest(method: .POST, path: "/v1/text", host: place.host, patience: .seconds(8))
+        request.body = .data(try text.message())
+        let answer = try await send(request, port: place.port, expecting: expecting)
+        guard answer.status == 200 else { throw LinkError.refused }
     }
 
     func send(_ request: OutgoingRequest, port: Int, expecting: Fingerprint) async throws -> LinkResponse {

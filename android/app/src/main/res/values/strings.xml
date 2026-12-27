@@ -85,6 +85,12 @@
     <string name="photos">Photos</string>
     <string name="files">Files</string>
     <string name="copied">Copied</string>
+    <string name="send_copied">Send copied</string>
+    <string name="text_there">On your Mac’s clipboard</string>
+    <string name="link_there">Open on your Mac</string>
+    <string name="text_away">Your Mac isn’t there. Is it awake and on the same Wi-Fi?</string>
+    <string name="text_from_mac">Copied from your Mac</string>
+    <string name="link_from_mac">Tap to open this link from your Mac</string>
     <string name="nothing_copied">Nothing is copied yet. Copy some text or a picture first.</string>
     <plurals name="many_files">
         <item quantity="one">%d file</item>

@@ -28,16 +28,26 @@ public actor LinkServer {
     /// The main server, for the paired phone. It takes files if there is a `receiver`, and answers
     /// `GET /v1/hello`, which proves the link works. With `live`, the phone can keep a line open.
     ///
+    /// `takeText` gets what the phone sends to the clipboard. Without it, text is refused.
+    ///
     /// `log` receives short messages about refused connections. They never hold keys or content.
     public init(
         identity: DeviceIdentity,
         receiver: FileReceiver? = nil,
         live: LivePhone? = nil,
+        takeText: (@Sendable (SentText) async -> Void)? = nil,
         log: @escaping @Sendable (String) -> Void = { _ in },
         isTrusted: @escaping TrustCheck
     ) {
         self.init(identity: identity, limits: Limits(), live: live, log: log, isTrusted: isTrusted) { request in
             if request.method == "GET", request.path == "/v1/hello" { return LinkReply(status: 200, json: ["v": 1]) }
+            if let takeText, request.method == "POST", request.path == "/v1/text" {
+                guard let message = await request.body.message(upTo: SentText.longestMessage),
+                      let sent = SentText(json: message)
+                else { return LinkReply(status: 400) }
+                await takeText(sent)
+                return LinkReply(status: 200, json: ["v": 1])
+            }
             return await receiver?.answer(request) ?? LinkReply(status: 404)
         }
     }

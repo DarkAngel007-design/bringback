@@ -44,6 +44,9 @@ public final class ReceiveModel {
         URL.downloadsDirectory.appending(path: AppInfo.name, directoryHint: .isDirectory)
     }
 
+    /// Gets text that the phone sends to the clipboard.
+    public var onText: (@MainActor @Sendable (SentText) -> Void)?
+
     /// `live` is where the phone's open line goes. `linger` is how long an arrived file stays at the notch.
     public init(
         network: NetworkAccess,
@@ -111,7 +114,11 @@ public final class ReceiveModel {
             let receiver = try await Task.detached { [folder] in
                 try FileReceiver(folder: folder, log: log, report: { send.yield($0) })
             }.value
-            let server = LinkServer(identity: mac, receiver: receiver, live: live, log: log, isTrusted: trust)
+            let server = LinkServer(
+                identity: mac, receiver: receiver, live: live,
+                takeText: { [weak self] text in await self?.take(text) },
+                log: log, isTrusted: trust
+            )
             let port = try await server.start(host: bindTo)
             self.server = server
             problem = nil
@@ -126,6 +133,8 @@ public final class ReceiveModel {
             )
         }
     }
+
+    private func take(_ text: SentText) { onText?(text) }
 
     private func announce(_ mac: Fingerprint, port: Int, from server: LinkServer) {
         // The phone may have been removed while the explanation was on screen.
