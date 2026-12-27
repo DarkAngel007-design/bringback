@@ -191,9 +191,10 @@ class PhoneServerTest {
         assertFailsWith<IOException> { call(port, { url(it.addPathSegments("v1/hello").build()) }, stranger) }
         assertEquals("""{"v":1}""", call(port, { url(it.addPathSegments("v1/hello").build()) }))
         // A silent visitor is sent away, and so many of them do not lock out the Mac.
-        val impatient = serve(patience = PhoneServer.Patience(connect = 300))
+        // Long enough for the Mac on a busy computer, where 300 ms were too short once.
+        val impatient = serve(patience = PhoneServer.Patience(connect = 3_000))
         val silent = List(20) { Socket("127.0.0.1", impatient) }
-        silent.first().soTimeout = 5_000
+        silent.first().soTimeout = 15_000
         // TLS says goodbye in a few bytes, and then it is over.
         assertTrue(silent.first().getInputStream().readBytes().size < 50)
         assertEquals("""{"v":1}""", call(impatient, { url(it.addPathSegments("v1/hello").build()) }))
