@@ -13,6 +13,8 @@ public enum AgentEvent: Equatable, Sendable {
     case cannotDo(String)
     /// It needs an answer before it can plan. Only for words that were spoken.
     case question(String)
+    /// The words were not meant for the agent.
+    case nothing
     /// The step with this number has started, counted from 0.
     case step(Int)
     case done([URL], remarks: [String])
@@ -75,6 +77,7 @@ extension AgentEvent {
         case "question":
             guard let question = values["question"] as? String else { return nil }
             self = .question(question)
+        case "nothing": self = .nothing
         case "step":
             guard let number = values["number"] as? Int else { return nil }
             self = .step(number)

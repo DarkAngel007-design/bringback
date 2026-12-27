@@ -23,7 +23,7 @@ struct BringbackApp: App {
                 presence: delegate.presence, network: delegate.network, clip: delegate.clip,
                 remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen,
                 display: delegate.display, control: delegate.control, savedPhones: delegate.savedPhones,
-                guarding: delegate.guarding, voice: delegate.voice
+                guarding: delegate.guarding, voice: delegate.voice, sound: delegate.sound
             )
         } label: {
             Image("MenuBar")
@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let savedPhones: SavedPhones
     let guarding: GuardModel
     let voice: VoiceModel
+    let sound = SoundModel(sound: RealMacSound())
     private let turns: PhoneTurns
     private let macDesk = MacDesk()
     private let unlocking = UnlockModel(screen: RealMacLock())
@@ -189,6 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         #endif
+        putMacSoundBack()
         let models = NotchModels(
             pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs, clip: clip,
             remote: remote, control: control.remote, voice: voice
@@ -198,6 +200,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch = NotchController(models: models) { await slide.swallow($0, on: $1) }
         shortcut = SendShortcut { [clip] in Task { await clip.send() } }
         lockWatch = LockWatch { [voice] in voice.lockChanged(isLocked: $0) }
+        receiving.sound = sound
+        sound.onMicrophone = { [voice] in voice.microphoneChanged() }
         followPhone()
         // The notch must know at once whether a phone is paired, before the panel is ever opened.
         Task { await pairing.load() }

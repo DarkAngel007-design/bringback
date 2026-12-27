@@ -1,7 +1,7 @@
 import Foundation
 import NIOCore
 
-/// One piece of the phone's screen as it arrives. See "The phone's screen" in `protocol/README.md`.
+/// One piece of a screen or of sound as it arrives. See "The phone's screen" in `protocol/README.md`.
 public struct ScreenPart: Equatable, Sendable {
     public enum Kind: UInt8, Sendable {
         /// Nothing has changed, and the phone is still here.
@@ -12,6 +12,8 @@ public struct ScreenPart: Equatable, Sendable {
         case key
         /// A picture that builds on the one before.
         case picture
+        /// Samples, see "Sound" in `protocol/README.md`.
+        case sound
     }
 
     public let kind: Kind
@@ -69,6 +71,12 @@ public final class ScreenFeed: @unchecked Sendable {
 
     init(more: @escaping () async throws -> ByteBuffer?) {
         self.more = more
+    }
+
+    /// The same, but it also ends once `goesOn` says no.
+    public init(from other: ScreenFeed, while goesOn: @escaping @Sendable () async -> Bool) {
+        parts = other.parts
+        more = { await goesOn() ? try await other.more() : nil }
     }
 
     /// The next part, or nil when it is over, for whatever reason.

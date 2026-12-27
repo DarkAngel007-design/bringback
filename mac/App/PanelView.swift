@@ -18,6 +18,7 @@ struct PanelView: View {
     let savedPhones: SavedPhones
     let guarding: GuardModel
     let voice: VoiceModel
+    let sound: SoundModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -33,6 +34,7 @@ struct PanelView: View {
             }
             if remote.isAllowed { remoteRow }
             if control.remote.isAllowed { controlRow }
+            if control.remote.isAllowed, !sound.hasMicrophone { MicrophoneRow(sound: sound) }
             if pairing.pair != nil {
                 anywhereRow
                 GuardRow(guarding: guarding)
@@ -67,13 +69,18 @@ struct PanelView: View {
         .controlSize(.small)
     }
 
+    private var controlText: String {
+        guard control.remote.isOpen else { return "Locked" }
+        return sound.hearsPhone ? "In use, and your phone is the microphone" : "In use on your phone"
+    }
+
     private var controlRow: some View {
         HStack {
             Image(systemName: "cursorarrow.motionlines")
                 .foregroundStyle(control.remote.isOpen ? .green : .secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Screen and Pointer").font(.callout)
-                Text(control.remote.isOpen ? "In use on your phone" : "Locked")
+                Text(controlText)
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()

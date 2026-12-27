@@ -130,6 +130,10 @@
       "job_id": "job_01",
       "type": "question",
       "question": "Which day is it on?"
+    },
+    {
+      "job_id": "job_01",
+      "type": "nothing"
     }
   ]
 }

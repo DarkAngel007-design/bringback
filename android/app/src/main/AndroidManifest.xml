@@ -6,6 +6,8 @@
     <!-- From Android 17 on, talking to the Mac on the same Wi-Fi needs this. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Only while the person has chosen this phone as the microphone of the Mac. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- To unlock the remote with a finger. Android gives it without asking. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Keeps sending while the person does something else, and shows how far it is. -->

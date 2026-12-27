@@ -89,6 +89,7 @@ def test_the_form_holds_every_kind_of_answer_in_plain_json_schema(claude: Preten
         "final_result_Plan",
         "final_result_Question",
         "final_result_CannotDo",
+        "final_result_NotForMe",
     ]
     assert '"discriminator"' not in form
 

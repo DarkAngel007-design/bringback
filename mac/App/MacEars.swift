@@ -1,5 +1,6 @@
 import AppModel
 @preconcurrency import AVFoundation
+import SecondScreen
 import Speech
 
 /// Understands speech with what is built into macOS 26. No sound leaves this Mac, and none is saved.
@@ -39,20 +40,25 @@ enum SpeechReader {
             locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults],
             attributeOptions: []
         )
-        // Lets only speech through. Without it, macOS heard a "Yeah" in a silent room, and it saves power.
-        let gate = SpeechDetector(detectionOptions: .init(sensitivityLevel: .medium), reportResults: false)
-        let modules: [any SpeechModule] = [gate, words]
+        let modules: [any SpeechModule] = [words]
         // Apple's speech model comes from Apple, once, if this Mac does not have it yet.
         try await AssetInventory.assetInstallationRequest(supporting: modules)?.downloadAndInstall()
         _ = try? await AssetInventory.reserve(locale: locale)
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: modules) else {
             throw Trouble.languageMissing
         }
-        let analyzer = SpeechAnalyzer(modules: modules)
+        // Ready before the first word, and not only once somebody talks.
+        let analyzer = SpeechAnalyzer(
+            modules: modules, options: .init(priority: .userInitiated, modelRetention: .processLifetime)
+        )
+        try await analyzer.prepareToAnalyze(in: format)
         let sound = try open(format)
         try await withTaskCancellationHandler {
+            let (speech, add) = AsyncStream<AnalyzerInput>.makeStream()
+            // Not `analyzeSequence`, which works out the end of a sentence only once the next one begins.
+            try await analyzer.start(inputSequence: speech)
             async let analysis: Void = {
-                _ = try await analyzer.analyzeSequence(sound)
+                await pass(sound, to: add, of: analyzer)
                 // Otherwise the words below would never end.
                 try await analyzer.finalizeAndFinishThroughEndOfInput()
             }()
@@ -63,6 +69,49 @@ enum SpeechReader {
         } onCancel: {
             Task { await analyzer.cancelAndFinishNow() }
         }
+    }
+
+    /// Only speech, without the silence in between. After each sentence, it is worked out right away.
+    private static func pass(
+        _ sound: AsyncStream<AnalyzerInput>, to speech: AsyncStream<AnalyzerInput>.Continuation,
+        of analyzer: SpeechAnalyzer
+    ) async {
+        var gate = SpeechGate()
+        var kept: [AnalyzerInput] = []
+        var length = 0.0
+        // How much the recogniser has got.
+        var given: AVAudioFramePosition = 0
+        func give(_ piece: AnalyzerInput) {
+            given += AVAudioFramePosition(piece.buffer.frameLength)
+            speech.yield(piece)
+        }
+        for await piece in sound {
+            let seconds = Double(piece.buffer.frameLength) / piece.buffer.format.sampleRate
+            let decision = gate.hear(piece.buffer.loudness, seconds: seconds)
+            if decision == .hold {
+                kept.append(piece)
+                length += seconds
+                while length > SpeechGate.lead, let first = kept.first {
+                    length -= Double(first.buffer.frameLength) / first.buffer.format.sampleRate
+                    kept.removeFirst()
+                }
+                continue
+            }
+            if decision == .begin {
+                kept.forEach(give)
+                (kept, length) = ([], 0)
+            }
+            give(piece)
+            // Not awaited, because the next words may come already. If it fails, they arrive a little later.
+            if decision == .end {
+                // Not to the very end: it then waited for more sound, because it had not yet taken in the last piece.
+                // What is left out is silence.
+                let rate = piece.buffer.format.sampleRate
+                let end = CMTime(value: given - AVAudioFramePosition(rate * 0.12), timescale: CMTimeScale(rate))
+                Task { try? await analyzer.finalize(through: end) }
+            }
+        }
+        speech.finish()
     }
 
     /// The language of this Mac if it is English, because the name is. It knows several accents.
@@ -101,7 +150,9 @@ private final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDe
     }
 
     /// The Mac's own microphone if there is one. The one in Bluetooth headphones makes music sound bad while it is on.
+    /// While the person speaks into the phone, that one counts.
     private static var device: AVCaptureDevice? {
+        if let chosen = AVCaptureDevice.default(for: .audio), chosen.uniqueID == PhoneMicrophone.uid { return chosen }
         let all = AVCaptureDevice.DiscoverySession(
             deviceTypes: [.microphone], mediaType: .audio, position: .unspecified
         )
@@ -138,5 +189,14 @@ private final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDe
             sample, at: 0, frameCount: Int32(count), into: buffer.mutableAudioBufferList
         )
         if status == noErr { sound.yield(AnalyzerInput(buffer: buffer)) }
+    }
+}
+
+private extension AVAudioPCMBuffer {
+    /// From 0 to 1, for sound in whole numbers, which is what the recogniser wants.
+    var loudness: Float {
+        guard let samples = int16ChannelData?[0], frameLength > 0 else { return 0 }
+        let sum = (0..<Int(frameLength)).reduce(Float(0)) { $0 + Float(samples[$1]) * Float(samples[$1]) }
+        return (sum / Float(frameLength)).squareRoot() / 32_768
     }
 }

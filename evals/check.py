@@ -2,15 +2,17 @@
 
 from collections.abc import Sequence
 
-from agent.planner.ask import Question
+from agent.planner.ask import NotForMe, Question
 from agent.planner.plan import CannotDo, Plan, Step
 from evals.requests import Case, Want
 
 
-def is_right(case: Case, answer: Plan | Question | CannotDo) -> bool:
+def is_right(case: Case, answer: Plan | Question | CannotDo | NotForMe) -> bool:
     match answer:
         case Question():
             return "question" in case.instead
+        case NotForMe():
+            return "nothing" in case.instead
         case CannotDo():
             return "cannot_do" in case.instead
         case Plan():

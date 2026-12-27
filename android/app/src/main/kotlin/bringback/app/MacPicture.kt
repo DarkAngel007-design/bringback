@@ -36,7 +36,7 @@ class MacPicture(
 
     fun take(kind: Kind, content: ByteArray) {
         when (kind) {
-            Kind.ALIVE -> Unit
+            Kind.ALIVE, Kind.SOUND -> Unit
             // The same settings come again with every whole picture. That is no reason to start anew.
             Kind.SETUP -> setup = setup ?: content
             Kind.KEY, Kind.PICTURE -> {

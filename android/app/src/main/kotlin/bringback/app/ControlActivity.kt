@@ -1,6 +1,8 @@
 package bringback.app
 
+import android.Manifest
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager
@@ -9,6 +11,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,6 +31,7 @@ import bringback.link.Remote
 import bringback.link.RemoteAction
 import bringback.link.RemotePurpose
 import bringback.link.RemoteState
+import bringback.link.SoundLine
 import bringback.link.UnlockResult
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -70,10 +75,18 @@ class ControlActivity : ComponentActivity() {
         }
         // Before there is a picture, or it would have to connect twice.
         turnAsLastTime()
+        val last = getPreferences(MODE_PRIVATE)
+        sound.speaker(last.getBoolean(SPEAKER, false))
+        sound.microphone(last.getBoolean(MICROPHONE, false) && mayRecord)
         setContent {
             BringbackTheme {
                 BackHandler { leave() }
-                ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, ::turn, ::leave)
+                val choice = SoundChoice(sound.isMicrophone, sound.isSpeaker, ::chooseMicrophone, ::chooseSpeaker)
+                ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, choice, ::turn, ::leave)
+                LaunchedEffect(state) {
+                    val open = state as? State.Open
+                    if (open == null) sound.stop() else sound.start(MacAddress(open.address, open.port), open.token)
+                }
                 if (isLeaving) {
                     LeaveQuestion({ isLeaving = false }) {
                         staysUnlocked = it
@@ -83,6 +96,43 @@ class ControlActivity : ComponentActivity() {
             }
         }
         unlock()
+    }
+
+    private val sound = MacSound(lifecycleScope, ::soundLine) {
+        chooseMicrophone(false)
+        toast(R.string.sound_missing)
+    }
+
+    private val mayRecord get() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PERMISSION_GRANTED
+
+    /** Android's question lies on top of this page, and that is no reason to lock the Mac. */
+    private var isAsking = false
+    private val askToRecord = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isAllowed ->
+        isAsking = false
+        if (isAllowed) chooseMicrophone(true) else toast(R.string.sound_not_allowed)
+    }
+
+    private fun chooseMicrophone(isPhone: Boolean) {
+        if (isPhone && !mayRecord) {
+            isAsking = true
+            return askToRecord.launch(Manifest.permission.RECORD_AUDIO)
+        }
+        getPreferences(MODE_PRIVATE).edit { putBoolean(MICROPHONE, isPhone) }
+        sound.microphone(isPhone)
+    }
+
+    private fun chooseSpeaker(isPhone: Boolean) {
+        getPreferences(MODE_PRIVATE).edit { putBoolean(SPEAKER, isPhone) }
+        sound.speaker(isPhone)
+    }
+
+    private fun toast(text: Int) =
+        Toast.makeText(this, getString(text, getString(R.string.app_name)), Toast.LENGTH_LONG).show()
+
+    private fun soundLine(): SoundLine? = try {
+        bringback.pairedMac.load()?.let { SoundLine(KeystoreIdentity.load(), it.key) }
+    } catch (_: IOException) {
+        null
     }
 
     /** Works also while the phone itself does not turn its screen, and is kept for the next time. */
@@ -225,16 +275,17 @@ class ControlActivity : ComponentActivity() {
     /** Locked at the first sign of leaving. The question for the finger pauses this too, so not before. */
     override fun onPause() {
         super.onPause()
-        if (state is State.Open) finish()
+        if (state is State.Open && !isAsking) finish()
     }
 
     /** The question for the finger only pauses this. Whoever goes somewhere else leaves the Mac locked again. */
     override fun onStop() {
         super.onStop()
-        if (state is State.MacLocked) finish()
+        if (state is State.MacLocked || isAsking) finish()
     }
 
     override fun onDestroy() {
+        sound.stop()
         remote?.let { remote ->
             bringback.later {
                 if (staysUnlocked) remote.command(RemoteAction.KEEP_UNLOCKED)
@@ -246,5 +297,7 @@ class ControlActivity : ComponentActivity() {
 
     private companion object {
         const val IS_WIDE = "isWide"
+        const val MICROPHONE = "isMicrophone"
+        const val SPEAKER = "isSpeaker"
     }
 }

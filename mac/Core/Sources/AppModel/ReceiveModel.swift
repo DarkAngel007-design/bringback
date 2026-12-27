@@ -62,6 +62,8 @@ public final class ReceiveModel {
     public var desk: PictureDesk.Desk?
     /// Types at the lock screen of this Mac.
     public var unlock: PictureDesk.Unlock?
+    /// The phone as this Mac's speaker and microphone.
+    public var sound: SoundModel?
     /// Makes the picture of the main display.
     public var giveScreen: (@MainActor @Sendable (DisplayRequest) async -> (any ScreenSource)?)?
     /// Told at which port this Mac listens, and nil when it stops.
@@ -148,7 +150,9 @@ public final class ReceiveModel {
                 pictures: PictureDesk(
                     takeScreen: { [screen] feed in await screen?.show(feed) ?? false },
                     giveDisplay: { [display] request in await display?.open(request) },
-                    control: control, giveScreen: giveScreen, desk: desk, unlock: unlock
+                    control: control, giveScreen: giveScreen, desk: desk, unlock: unlock,
+                    giveSound: { [sound] in await sound?.give($0) },
+                    takeVoice: { [sound] in await sound?.take($0) ?? false }
                 ),
                 turns: turns, log: log, isTrusted: trust
             )

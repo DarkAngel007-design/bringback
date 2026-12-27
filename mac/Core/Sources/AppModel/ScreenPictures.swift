@@ -22,7 +22,7 @@ public struct ScreenPictures {
     /// Something to draw right away, or nil if this part has nothing for it.
     public mutating func sample(for part: ScreenPart) -> CMSampleBuffer? {
         switch part.kind {
-        case .alive: return nil
+        case .alive, .sound: return nil
         case .setup:
             format = Self.format(from: Self.units(in: part.data))
             needsKey = true

@@ -1098,6 +1098,42 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 068: Hear the name at once, and notice what was not meant
+**Status:** Asked for by the owner on 2026-12-27, who found it slow and had to call it more than once
+
+**Why it was slow:** macOS hands over words about once a second, and works out the end of a sentence only a second or more after it. With six computer voices, a request began 1 to 1.6 seconds after the last word. macOS also wrote "Here, bring back" or "He'd bring back" now and then, which the app did not take for its name.
+
+**What:** The app notices silence by itself, and tells macOS after a quarter of a second that the sentence is over. Now 18 of 18 requests began 0.1 to 0.3 seconds after the last word. Only speech goes to the recogniser, with 0.4 seconds from before it, so the first letter is not lost and a silent room costs almost nothing. This takes the place of Apple's `SpeechDetector`. What macOS mishears counts as the name too, but only as the first thing somebody says.
+
+**What was not meant:** "Nothing", "sorry, not you" and the like close the panel at once, in code. For everything else, the model can answer that the words were not for it, and then the panel closes without a word. It was right about all 10 test sentences of that kind, and still about all 20 practice requests.
+
+**Going on:** After "open Spotify", the app takes "and lock the Mac" for two more seconds without its name.
+
+**Other options:** Apple's `DictationTranscriber`, which missed the name more often. LiveKit WakeWord stays the next choice, see 064.
+
+**Cost:** The model is now loaded whenever the name is heard, also for requests that do not need it. A pause in the middle of a sentence cuts it in two, and the app puts it together again.
+
+---
+
+## 069: The phone as microphone and speaker of the Mac
+**Status:** Asked for by the owner on 2026-12-27, as very important: from away, the Mac's own microphone hears the wrong room
+
+**What:** In See and Control, the person chooses Mac or phone for the microphone and for the speaker, each on its own. The choice is kept for the next time. It works only while that page is open, with the same lock as the pointer.
+
+**Speaker:** macOS records what apps play, with the permission that showing the screen has already. The Mac's own speaker is silent meanwhile and comes back afterwards, also after a crash. On the same Wi-Fi it is two channels without any loss, about 1.5 megabits a second, and from anywhere one channel with a quarter of that. Sound from programs without an app is not recorded.
+
+**Microphone:** macOS lets apps hear something else than a real microphone only through a driver. Ours is one C file with one device. The app plays the voice into it, and it becomes the Mac's microphone until the voice ends. Then the one from before is back. "Hey Bringback" listens to it as well.
+
+**The driver:** It runs in a process of its own that macOS guards, without files or network, and not in the kernel. A person installs it from the app with their password, which macOS asks for and the app never sees. `mac/Microphone/build.sh --check` asks it everything that macOS asks and sends sound through it, with checks for memory mistakes, before it is ever installed. To remove it: `sudo rm -r /Library/Audio/Plug-Ins/HAL/BringbackMicrophone.driver`, and restart the Mac.
+
+**Other options:** BlackHole does the same, but its license (GPL-3.0) does not fit into this app. Only "Hey Bringback" could hear the phone without a driver, but not the dictation in other apps, which is what the owner needs. Compressing the sound saves data, but adds delay and more that can break.
+
+**Cost:** One more thing to install, and to sign for the release. A person with a screen that cannot be silent hears the sound in both places.
+
+**Revisit if:** The voice from anywhere breaks up on a slow connection.
+
+---
+
 ## Still open
 
 | Question | Needed by |

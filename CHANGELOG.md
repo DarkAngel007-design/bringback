@@ -6,9 +6,11 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Added
 
+- Use the phone as the Mac's microphone, its speaker, or both, while you see and control the Mac. The microphone needs a small driver, which the Mac app installs
+- "Hey Bringback" reacts within a third of a second, understands its name more often, and leaves you alone if you did not mean it
 - Say "Hey Bringback, open Spotify" to the Mac, and it opens right away. It also opens web pages, puts a text on your phone and locks the Mac. It finds your files too, opens them, and puts them on your phone after your yes. For calendar entries it only shows a plan so far. A switch in the menu bar panel turns it on. It needs macOS 26
 - Ask the agent for something on the Mac and the phone in your own words, and see its plan. It does not carry it out yet
-- 50 test requests that count how often the plans are right, for Qwen on the Mac or for Claude through your own Claude Code
+- 60 test requests that count how often the plans are right, for Qwen on the Mac or for Claude through your own Claude Code
 - When a file arrives, the Mac shows a preview at the notch, with Ask the Agent, Open and Show in Finder
 - The phone app has a look of its own, made for the dark first: violet and pink light, a big wavy button, previews of the files, and a clear sign when everything has arrived. It also works with the phone on its side
 - Send photos, files, or what you copied, straight from the phone app

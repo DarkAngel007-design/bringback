@@ -191,3 +191,23 @@ SPOKEN = (
     ask("put the gym in my calendar"),
     refuse("uh tell my mom i'll be late"),
 )
+
+
+def mistake(say: str) -> Case:
+    return Case(say, instead=frozenset({"nothing"}))
+
+
+# What follows when it heard its name by mistake, or when the person did not mean it. The first five
+# may be used to improve the agent, the others only to measure.
+BY_MISTAKE = (
+    mistake("the old design, i liked it so much more"),
+    mistake("sorry i was talking to my brother"),
+    mistake("and then she laughed so hard that she cried"),
+    mistake("the car before six he said so i left early"),
+    mistake("so what do you want for dinner"),
+    mistake("the book to the library or you have to pay"),
+    mistake("oh no that was for my mom not for you"),
+    mistake("hmm well i mean it's not that bad is it"),
+    mistake("the umbrella it is going to rain he told me"),
+    mistake("yeah yeah i know i saw it too"),
+)

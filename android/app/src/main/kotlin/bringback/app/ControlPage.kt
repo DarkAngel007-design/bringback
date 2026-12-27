@@ -99,12 +99,13 @@ fun ControlPage(
     tools: DeskTools,
     unlock: () -> Unit,
     unlockMac: (String?) -> Unit,
+    sound: SoundChoice,
     turn: () -> Unit,
     close: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when (state) {
-            is State.Open -> Workplace(state, say, line, tools, turn, close)
+            is State.Open -> Workplace(state, say, line, tools, sound, turn, close)
             is State.Opening -> Waiting(if (state.isAsking) R.string.control_asking else null, null, close)
             is State.Locked -> Waiting(state.text, unlock, close)
             is State.MacLocked -> UnlockPage(state, unlockMac, close)
@@ -170,7 +171,7 @@ private class Look {
 }
 
 /** What is open below the picture, or next to it. */
-private enum class Drawer { APPS, MENU, KEYS, TYPE }
+private enum class Drawer { APPS, MENU, KEYS, TYPE, SOUND }
 
 @Composable
 private fun Workplace(
@@ -178,6 +179,7 @@ private fun Workplace(
     say: (ControlInput) -> Unit,
     line: () -> DisplayLine?,
     tools: DeskTools,
+    sound: SoundChoice,
     turn: () -> Unit,
     close: () -> Unit
 ) {
@@ -201,28 +203,31 @@ private fun Workplace(
                     it.takeIf { drawer != it }
             }
         }
+        val edge: @Composable (Boolean) -> Unit = {
+            Edge(it, sound, drawer == Drawer.SOUND, { drawer = Drawer.SOUND.takeIf { drawer != it } }, turn, close)
+        }
         if (isWide) {
             Row {
                 view(Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.width(268.dp).fillMaxHeight().padding(10.dp), Arrangement.spacedBy(8.dp)) {
-                    Edge(turn, close)
+                    edge(true)
                     tabs(true)
                     val content = Modifier.weight(1f)
                     if (drawer == null) {
                         Box(content.verticalScroll(rememberScrollState())) { Actions(held, true, press) }
                     } else {
-                        Box(content) { Inside(drawer, held, tools, press) { drawer = null } }
+                        Box(content) { Inside(drawer, held, tools, sound, press) { drawer = null } }
                     }
                 }
             }
         } else {
             val most = maxHeight * 0.46f
             Column {
-                Box(Modifier.padding(12.dp, 8.dp)) { Edge(turn, close) }
+                Box(Modifier.padding(12.dp, 8.dp)) { edge(false) }
                 view(Modifier.weight(1f).fillMaxWidth())
                 if (drawer != null) {
                     Box(Modifier.fillMaxWidth().heightIn(max = most).padding(12.dp, 10.dp, 12.dp, 0.dp)) {
-                        Inside(drawer, held, tools, press) { drawer = null }
+                        Inside(drawer, held, tools, sound, press) { drawer = null }
                     }
                 }
                 Box(Modifier.padding(top = 10.dp)) { Actions(held, false, press) }
@@ -237,6 +242,7 @@ private fun Inside(
     drawer: Drawer?,
     held: HeldKeys,
     tools: DeskTools,
+    sound: SoundChoice,
     press: (ControlInput) -> Unit,
     close: () -> Unit
 ) {
@@ -245,6 +251,7 @@ private fun Inside(
         Drawer.MENU -> AppMenus(tools, close)
         Drawer.KEYS -> Box(Modifier.verticalScroll(rememberScrollState())) { MacKeys(held, press) }
         Drawer.TYPE -> Keyboard(held, press)
+        Drawer.SOUND -> Box(Modifier.verticalScroll(rememberScrollState())) { SoundPage(sound) }
         null -> Unit
     }
 }
@@ -288,24 +295,44 @@ private fun Screen(
 
 /** Beside the picture and never on it, because everything there belongs to the Mac. */
 @Composable
-private fun Edge(turn: () -> Unit, close: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        EdgeButton(R.drawable.ic_close, stringResource(R.string.control_close), close)
-        EdgeButton(R.drawable.ic_rotate, stringResource(R.string.control_rotate), turn)
+private fun Edge(
+    isGrid: Boolean,
+    sound: SoundChoice,
+    isSoundOpen: Boolean,
+    openSound: () -> Unit,
+    turn: () -> Unit,
+    close: () -> Unit
+) {
+    // The microphone matters most, because it hears the person.
+    val icon = if (sound.isMicrophone) R.drawable.ic_microphone else R.drawable.ic_volume
+    val names = listOf(R.string.control_close, R.string.tab_sound, R.string.control_rotate).map { stringResource(it) }
+    if (isGrid) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Tab(R.drawable.ic_close, names[0], false, Modifier.weight(1f), close)
+            Tab(icon, names[1], isSoundOpen, Modifier.weight(1f), openSound)
+            Tab(R.drawable.ic_rotate, names[2], false, Modifier.weight(1f), turn)
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            EdgeButton(R.drawable.ic_close, names[0], onClick = close)
+            EdgeButton(icon, names[1], isSoundOpen, openSound)
+            EdgeButton(R.drawable.ic_rotate, names[2], onClick = turn)
+        }
     }
 }
 
 @Composable
-private fun EdgeButton(icon: Int, name: String, onClick: () -> Unit) {
+private fun EdgeButton(icon: Int, name: String, isOn: Boolean = false, onClick: () -> Unit) {
+    val ink = if (isOn) MaterialTheme.berry.onColor else Color.White
     Row(
-        Modifier.heightIn(min = 48.dp).clip(CircleShape).background(KEY)
+        Modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (isOn) MaterialTheme.berry.wave else KEY)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         Arrangement.spacedBy(8.dp),
         Alignment.CenterVertically
     ) {
-        Icon(painterResource(icon), null, Modifier.size(20.dp), Color.White)
-        Text(name, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Icon(painterResource(icon), null, Modifier.size(20.dp), ink)
+        Text(name, color = ink, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 

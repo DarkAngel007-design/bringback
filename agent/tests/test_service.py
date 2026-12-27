@@ -143,6 +143,7 @@ OPEN = {"steps": [{"id": "s1", "tool": "open_app", "inputs": [], "args": {"name"
         (OPEN, "planned", "sentences", ["Open Spotify on the Mac"]),
         ({"question": "Which day?"}, "question", "question", "Which day?"),
         ({"cannot_do": "I can't buy things."}, "cannot_do", "reason", "I can't buy things."),
+        ({"not_for_me": True}, "nothing", "job_id", "job_1"),
     ],
 )
 def test_spoken_words_get_an_answer(

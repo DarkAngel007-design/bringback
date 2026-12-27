@@ -28,6 +28,7 @@ fi
 # and macOS asks again each time. Xcode makes one for free, for anyone who is signed in there.
 certificate=$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ {print $2; exit}')
 if [ -n "$certificate" ]; then
+    codesign --force --sign "$certificate" "$app/Contents/Resources/BringbackMicrophone.driver"
     codesign --force --sign "$certificate" "$app"
 fi
 

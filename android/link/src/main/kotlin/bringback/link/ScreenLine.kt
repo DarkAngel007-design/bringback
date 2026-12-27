@@ -15,7 +15,7 @@ import okio.BufferedSink
  * screen" in `protocol/README.md`.
  */
 public class ScreenLine(identity: PhoneIdentity, mac: Fingerprint) {
-    public enum class Kind { ALIVE, SETUP, KEY, PICTURE }
+    public enum class Kind { ALIVE, SETUP, KEY, PICTURE, SOUND }
 
     /** Takes the parts one by one. It waits while the network is slow, so nothing piles up. */
     public fun interface Parts {

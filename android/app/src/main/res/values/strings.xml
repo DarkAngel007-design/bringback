@@ -103,6 +103,17 @@
     <string name="control_not_allowed">macOS does not let your Mac show its screen yet. Click the %1$s icon in its menu bar to see what to do.\n\nThe trackpad and the keyboard may work already.</string>
     <string name="control_close">Close</string>
     <string name="control_rotate">Rotate</string>
+    <string name="tab_sound">Sound</string>
+    <string name="sound_microphone">Microphone</string>
+    <string name="sound_speaker">Speaker</string>
+    <string name="sound_mac">Mac</string>
+    <string name="sound_phone">Phone</string>
+    <string name="sound_microphone_mac">Your Mac hears the room it is in.</string>
+    <string name="sound_microphone_phone">Every app on your Mac hears you through this phone, until you close this page.</string>
+    <string name="sound_speaker_mac">Sound plays on your Mac.</string>
+    <string name="sound_speaker_phone">Your Mac\'s sound plays here, and your Mac is silent.</string>
+    <string name="sound_not_allowed">Android does not let %1$s record. Allow the microphone in this app\'s settings.</string>
+    <string name="sound_missing">Your Mac can\'t hear this phone yet. On the Mac, click the %1$s icon in the menu bar, then Install next to “Phone as microphone”.</string>
     <string name="leave_title">Lock your Mac?</string>
     <string name="leave_text">It was locked before. Left unlocked, anyone near it can use it.</string>
     <string name="leave_unlocked">Leave Unlocked</string>

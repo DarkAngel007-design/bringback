@@ -131,6 +131,7 @@ try report([
 
 let screens = Screens()
 let displays = Displays()
+let sounds = Sounds()
 
 /// The phone's screen on this Mac, and the other way round.
 @MainActor func runPictures(_ words: [String]) async throws -> [String: Any] {
@@ -162,7 +163,7 @@ let displays = Displays()
         pictures: PictureDesk(
             takeScreen: { await screens.take($0) }, giveDisplay: { await displays.give($0) },
             control: controlGate, giveScreen: { await displays.give($0) }, desk: { try pretendDesk($0) },
-            unlock: { pretendUnlock($0) }
+            unlock: { pretendUnlock($0) }, giveSound: { await sounds.give($0) }, takeVoice: { await sounds.take($0) }
         ),
         turns: turns, log: log, isTrusted: { phones.contains($0) }
     )
@@ -352,6 +353,11 @@ func nextLine() async -> String? {
 @MainActor func answer(_ words: [String]) async throws -> [String: Any] {
     if words.first == "desk" { hasManyApps = words.last == "many" }
     if words.first == "desk" { return ["ok": true] }
+    if words.first == "sound" {
+        guard words.count > 1 else { return await sounds.seen }
+        await sounds.want(words[1])
+        return ["ok": true]
+    }
     if ["alert", "mac-locked"].contains(words.first) { return try await runLocked(words) }
     return ["use", "waiting"].contains(words.first) ? try await runTurns(words) : try await run(words)
 }

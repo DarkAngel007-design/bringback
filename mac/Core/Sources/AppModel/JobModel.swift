@@ -171,6 +171,7 @@ public final class JobModel {
         // It asks only about spoken words, and never about files.
         case .cannotDo(let reason), .question(let reason):
             screen = .cannotDo(reason)
+        case .nothing: screen = .idle
         case .step(let number):
             guard sentences.indices.contains(number) else { return }
             screen = .running(sentence: sentences[number], step: number + 1, total: sentences.count)

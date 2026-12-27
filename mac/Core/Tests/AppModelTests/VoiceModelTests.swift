@@ -307,4 +307,29 @@ extension VoiceModelTests {
         try await until { self.hands.did == ["lock"] }
         #expect(asked() == ["I'm leaving.", "I'm leaving. But not yet."])
     }
+
+    @Test func moreCanFollowAfterABreath() async throws {
+        let model = try await model()
+        ears.say("Hey, bring back, open Spotify.")
+        try await until { self.hands.did == ["open Spotify"] }
+        ears.say("And lock the Mac.")
+        try await until { self.hands.did == ["open Spotify", "lock"] }
+        try await until { model.screen == .idle }
+        ears.say("And open Mail.")
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(hands.did.count == 2)
+    }
+
+    @Test func whatWasNotMeantForItIsPutAwayWithoutAWord() async throws {
+        let model = try await model(ask: "say '\"type\":\"nothing\"'")
+        ears.say("Hey, bring back, the old one, he said.")
+        try await until { !self.asked().isEmpty }
+        try await until { model.screen == .idle }
+        hands.files = [file("receipt.pdf")]
+        ears.say("Hey, bring back, put the receipt on my phone.")
+        try await until { if case .review = model.screen { true } else { false } }
+        ears.say("Never mind.")
+        try await until { model.screen == .idle }
+        #expect(hands.did.isEmpty)
+    }
 }

@@ -47,6 +47,7 @@
 				B0B000000000000000000008 /* Sources */,
 				B0B000000000000000000009 /* Frameworks */,
 				B0B00000000000000000000A /* Resources */,
+				B0B000000000000000000051 /* Microphone driver */,
 			);
 			buildRules = (
 			);
@@ -65,6 +66,24 @@
 			productName = Bringback;
 			productReference = B0B000000000000000000004 /* Bringback.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B0B000000000000000000051 /* Microphone driver */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Microphone/build.sh",
+				"$(SRCROOT)/Microphone/BringbackMicrophone.c",
+				"$(SRCROOT)/Microphone/Info.plist",
+			);
+			name = "Microphone driver";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/BringbackMicrophone.driver",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/Microphone/build.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n";
 		};
 		B0B000000000000000000001 /* Project object */ = {
 			isa = PBXProject;

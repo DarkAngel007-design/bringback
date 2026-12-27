@@ -10,6 +10,7 @@ only if it is a plan of simple steps. For everything else it has made mistakes, 
 
 import datetime as dt
 import re
+from typing import Literal
 
 from pydantic import Field
 from pydantic_ai import Agent, ModelRetry, RunContext
@@ -58,6 +59,13 @@ class Question(Strict):
     question: str = Field(min_length=1, max_length=200, pattern=r"\S")
 
 
+class NotForMe(Strict):
+    """Use this if the words ask for nothing. A computer listened, and it can listen by mistake: the
+    person talks to somebody else, tells a story, or takes it back."""
+
+    not_for_me: Literal[True]
+
+
 def check_actions(plan: Plan, now: dt.datetime) -> list[str]:
     """Rules about the two devices, on top of those in `check_plan`."""
     problems: list[str] = []
@@ -83,7 +91,7 @@ def check_actions(plan: Plan, now: dt.datetime) -> list[str]:
 
 async def plan_request(
     words: str, model: Model, now: dt.datetime, *, tries_fast: bool = False
-) -> Plan | Question | CannotDo:
+) -> Plan | Question | CannotDo | NotForMe:
     """Ask the model for a plan. A plan that is returned has passed every check.
 
     `now` is the time on the person's clock, without a time zone. `tries_fast` is for local models.
@@ -112,10 +120,10 @@ async def plan_request(
 
 async def _ask(
     words: str, model: Model, now: dt.datetime, *, thinks: bool
-) -> Plan | Question | CannotDo:
+) -> Plan | Question | CannotDo | NotForMe:
     planner = Agent(
         model,
-        output_type=[plan_type(ACTIONS), Question, CannotDo],
+        output_type=[plan_type(ACTIONS), Question, CannotDo, NotForMe],
         instructions=f"{INSTRUCTIONS}\n\n{_calendar(now)}",
         model_settings=ModelSettings(thinking=thinks, max_tokens=3000, timeout=120),
         # Two fast tries still take less time than thinking once.
@@ -124,7 +132,7 @@ async def _ask(
 
     @planner.output_validator
     def is_allowed(context: RunContext[None], answer: Strict) -> Strict:
-        if isinstance(answer, Question | CannotDo):
+        if isinstance(answer, Question | CannotDo | NotForMe):
             return answer
         plan = Plan.model_validate(answer.model_dump())
         if problems := [*check_plan(plan, set()), *check_actions(plan, now)]:
@@ -132,7 +140,7 @@ async def _ask(
         return plan
 
     answer = (await planner.run(words)).output
-    if not isinstance(answer, Plan | Question | CannotDo):
+    if not isinstance(answer, Plan | Question | CannotDo | NotForMe):
         raise PlanError(NO_PLAN)
     return answer
 

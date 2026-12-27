@@ -28,7 +28,7 @@ from pydantic_ai.models import Model
 from agent.claude_code import ClaudeCode
 from agent.files import JobFile, collect, free_name
 from agent.model import local_model
-from agent.planner.ask import Question, plan_request
+from agent.planner.ask import NotForMe, Question, plan_request
 from agent.planner.describe import describe, unused
 from agent.planner.plan import CannotDo
 from agent.planner.planner import make_plan
@@ -90,6 +90,8 @@ async def show(words: str, models: Mapping[str, Model], now: dt.datetime) -> Non
                 print(f"  It asks: {answer.question}")
             case CannotDo():
                 print(f"  It can't do that: {answer.cannot_do}")
+            case NotForMe():
+                print("  That was not meant for the agent.")
             case _:
                 for number, sentence in enumerate(describe(answer, []), start=1):
                     print(f"  {number}. {sentence}")

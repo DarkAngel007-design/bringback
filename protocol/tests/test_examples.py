@@ -43,6 +43,7 @@ EXPECTED_FAILURES = {
     "screen.ask": ("$.body.wanted", "type"),  # asks for more than this one time
     "display.ask": ("$.body", "required"),  # does not say what it wants
     "display.open": ("$.body.height", "minimum"),  # is as flat as a line
+    "sound.open": ("$.body.quality", "enum"),  # wants it louder
     "control.input": ("$.body.key", "enum"),  # wants a key that nobody offers
     "touch.input": ("$.body.y", "maximum"),  # a finger next to the phone
     "phone.turn": ("$.body.state", "enum"),  # neither in use nor waiting

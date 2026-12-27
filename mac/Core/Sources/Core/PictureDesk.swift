@@ -5,6 +5,9 @@ public struct PictureDesk: Sendable {
     public typealias Give = @Sendable (DisplayRequest) async -> (any ScreenSource)?
     /// Answers a question, or does something and answers nil. It throws if that was not possible.
     public typealias Desk = @Sendable (DeskMessage) async throws -> DeskState?
+    public typealias Sound = @Sendable (SoundRequest) async -> (any ScreenSource)?
+    /// Returns once the voice is over, or false at once if this Mac cannot take it.
+    public typealias Voice = @Sendable (ScreenFeed) async -> Bool
     public typealias Unlock = @Sendable (UnlockPassword) async -> UnlockResult
 
     private let takeScreen: (@Sendable (ScreenFeed) async -> Bool)?
@@ -13,6 +16,8 @@ public struct PictureDesk: Sendable {
     private let giveScreen: Give?
     private let desk: Desk?
     private let unlock: Unlock?
+    private let giveSound: Sound?
+    private let takeVoice: Voice?
 
     /// What is left out is refused.
     ///
@@ -20,9 +25,11 @@ public struct PictureDesk: Sendable {
     /// `giveDisplay` makes a display for the phone, and returns nil if nobody has asked for it.
     /// `control` decides about the phone as pointer and keyboard, and `giveScreen` shows it the main display.
     /// `desk` knows the open apps and their menus, and `unlock` types at the lock screen.
+    /// `giveSound` is what this Mac plays, and `takeVoice` makes the phone its microphone.
     public init(
         takeScreen: (@Sendable (ScreenFeed) async -> Bool)? = nil, giveDisplay: Give? = nil,
-        control: RemoteGate? = nil, giveScreen: Give? = nil, desk: Desk? = nil, unlock: Unlock? = nil
+        control: RemoteGate? = nil, giveScreen: Give? = nil, desk: Desk? = nil, unlock: Unlock? = nil,
+        giveSound: Sound? = nil, takeVoice: Voice? = nil
     ) {
         self.takeScreen = takeScreen
         self.giveDisplay = giveDisplay
@@ -30,6 +37,8 @@ public struct PictureDesk: Sendable {
         self.giveScreen = giveScreen
         self.desk = desk
         self.unlock = unlock
+        self.giveSound = giveSound
+        self.takeVoice = takeVoice
     }
 
     /// Nil if the request is about something else.
@@ -46,6 +55,8 @@ public struct PictureDesk: Sendable {
             return await answerDesk(request)
         case "/v1/unlock":
             return await answerUnlock(request)
+        case "/v1/sound": return await answerSound(request)
+        case "/v1/microphone": return await answerVoice(request)
         case "/v1/display":
             guard let json = await request.body.message(), let wanted = DisplayRequest(json: json)
             else { return LinkReply(status: 400) }
@@ -73,6 +84,31 @@ public struct PictureDesk: Sendable {
         } catch {
             return LinkReply(status: 409)
         }
+    }
+
+    private func answerSound(_ request: LinkRequest) async -> LinkReply? {
+        guard let giveSound, let control else { return nil }
+        guard let token = request.headers.first(name: "Control-Token"),
+              await control.admits(token, from: request.device, isUse: true)
+        else { return LinkReply(status: 403) }
+        guard let json = await request.body.message(), let wanted = SoundRequest(json: json)
+        else { return LinkReply(status: 400) }
+        guard let sound = await giveSound(wanted) else { return LinkReply(status: 409) }
+        return LinkReply(showing: GuardedScreen(screen: sound, gate: control, token: token, phone: request.device))
+    }
+
+    /// The voice counts only for as long as the control is open, and not just when it begins.
+    private func answerVoice(_ request: LinkRequest) async -> LinkReply? {
+        guard let takeVoice, let control else { return nil }
+        guard let token = request.headers.first(name: "Control-Token"),
+              await control.admits(token, from: request.device, isUse: true)
+        else { return LinkReply(status: 403) }
+        let (body, phone) = (request.body, request.device)
+        let wasTaken = await takeVoice(ScreenFeed {
+            guard await control.admits(token, from: phone, isUse: false) else { return nil }
+            return try await body.next()
+        })
+        return LinkReply(status: wasTaken ? 200 : 409, json: ["v": 1])
     }
 
     /// Only for the lock that a finger opens, and no PIN.

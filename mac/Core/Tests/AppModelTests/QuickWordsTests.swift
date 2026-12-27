@@ -8,15 +8,31 @@ import Testing
         ("Hey, bring back.", ""), ("Hey bring back, put the receipt on my phone.", "put the receipt on my phone."),
         (" Okay, bring back open Spotify", "open Spotify"), ("Hey Bringback, lock the Mac", "lock the Mac"),
         ("He agreed. Hey, bring back, open Safari.", "open Safari."),
-        ("Hey bring back, open Mail. Hey, bring back, open Notes.", "open Notes.")
+        ("Hey bring back, open Mail. Hey, bring back, open Notes.", "open Notes."),
+        // What macOS makes of "Hey" now and then.
+        ("Here, bring back, open Spotify.", "open Spotify."), ("He'd bring back open Spotify.", "open Spotify."),
+        ("Bring back, open Spotify.", "open Spotify."), ("Bring back.", "")
     ])
     func theNameIsFound(text: String, words: String) { #expect(WakeName.words(in: text) == words) }
 
     @Test(arguments: [
         "Please bring back the book tomorrow and open Spotify.", "We should bring back the old design.", "Hey",
-        "Bring back the old design.", "They, bring back", "Hey, bring backup", "I said okay bring back the car", ""
+        "Bring back the old design.", "I think he'd bring back the car.",
+        "They, bring back", "Hey, bring backup", "I said okay bring back the car", ""
     ])
     func otherWordsAreNotTheName(text: String) { #expect(WakeName.words(in: text) == nil) }
+
+    @Test(arguments: [
+        "nothing", "Never mind.", "No, no, nothing.", "Sorry, wrong call.", "I wasn't talking to you.", "not you",
+        "Oh sorry, I didn't mean you.", "It's nothing, thanks", "forget it", "stop", "No thanks.", "that was by mistake"
+    ])
+    func whoDidNotMeanItIsLeftAlone(words: String) { #expect(WakeName.isGoodbye(words)) }
+
+    @Test(arguments: [
+        "Never mind, open Mail.", "stop the music", "open Spotify", "send nothing.pdf to my phone", "no plan for me",
+        "tell me when the exam is and what I should do for it, never mind the time", ""
+    ])
+    func aRequestIsNoGoodbye(words: String) { #expect(!WakeName.isGoodbye(words)) }
 }
 
 @Suite struct QuickWordsTests {
@@ -141,5 +157,44 @@ import Testing
     @Test func nothingInTheWordsCanChangeTheSearch() {
         #expect(FileWords.split("\" || kMDItemFSName == \"*") == ["kmditemfsname"])
         #expect(FileWords.split("my latest file") == ["my", "latest", "file"])
+    }
+}
+
+@Suite struct SpeechGateTests {
+    /// Pieces of 20 ms, with this loudness each.
+    private func hear(_ levels: [(Float, seconds: Double)], in gate: inout SpeechGate) -> [SpeechGate.Decision] {
+        levels.flatMap { level, seconds in (0..<Int((seconds * 50).rounded())).map { _ in level } }
+            .map { gate.hear($0, seconds: 0.02) }
+    }
+
+    @Test func onlySpeechGoesThroughAndItsEndIsNoticedAtOnce() {
+        var gate = SpeechGate()
+        #expect(hear([(0.0008, 3)], in: &gate).allSatisfy { $0 == .hold })
+        let speech = hear([(0.05, 1), (0.0008, 1)], in: &gate)
+        #expect(speech.firstIndex(of: .begin) == 2)
+        // A quarter of a second after the last word.
+        #expect(speech.firstIndex(of: .end) == 62)
+        #expect(speech[63...].allSatisfy { $0 == .hold })
+    }
+
+    @Test func aBreathDoesNotEndASentenceAndAClickBeginsNone() {
+        var gate = SpeechGate()
+        #expect(hear([(0.0008, 1), (0.3, 0.04), (0.0008, 1)], in: &gate).allSatisfy { $0 == .hold })
+        #expect(!hear([(0.05, 0.5), (0.0008, 0.2), (0.05, 0.5)], in: &gate).contains(.end))
+    }
+
+    @Test func itHearsAQuietVoiceAndGetsUsedToAFan() {
+        var gate = SpeechGate()
+        #expect(hear([(0.0004, 1), (0.004, 0.3)], in: &gate).contains(.begin))
+        var loud = SpeechGate()
+        _ = hear([(0.01, 60)], in: &loud)
+        #expect(hear([(0.01, 5)], in: &loud).allSatisfy { $0 == .hold })
+        #expect(hear([(0.06, 0.3)], in: &loud).contains(.begin))
+    }
+
+    @Test func aLongSpeechIsWorkedOutInParts() {
+        var gate = SpeechGate()
+        let talk = hear([(0.05, 40)], in: &gate)
+        #expect(talk.count { $0 == .end } == 2 && talk.count { $0 == .begin } == 1)
     }
 }

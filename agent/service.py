@@ -23,7 +23,7 @@ from pydantic_ai.models import Model
 
 from agent.files import JobFile, collect
 from agent.model import local_model, warm_up
-from agent.planner.ask import Question, plan_request
+from agent.planner.ask import NotForMe, Question, plan_request
 from agent.planner.describe import describe, unused
 from agent.planner.plan import CannotDo, Plan, check_plan
 from agent.planner.planner import check_photos, make_plan
@@ -104,6 +104,12 @@ class Asked(Message):
     question: str
 
 
+class Nothing(Message):
+    """The words were not meant for the agent, so nothing should be shown."""
+
+    type: Literal["nothing"] = "nothing"
+
+
 class Started(Message):
     """The step with this number has started, counted from 0."""
 
@@ -122,7 +128,7 @@ class Failed(Message):
     message: str
 
 
-type Answer = Planned | Declined | Asked | Started | Done | Failed
+type Answer = Planned | Declined | Asked | Nothing | Started | Done | Failed
 
 REQUEST: TypeAdapter[PlanRequest | AskRequest | WarmRequest | RunRequest | CancelRequest] = (
     TypeAdapter(Request)
@@ -195,6 +201,8 @@ class Service:
         plan = await plan_request(request.words, self._model, dt.datetime.now(), tries_fast=True)
         if isinstance(plan, CannotDo):
             return Declined(job_id=request.job_id, reason=plan.cannot_do)
+        if isinstance(plan, NotForMe):
+            return Nothing(job_id=request.job_id)
         if isinstance(plan, Question):
             return Asked(job_id=request.job_id, question=plan.question)
         return Planned(

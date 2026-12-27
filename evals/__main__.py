@@ -3,7 +3,7 @@
     uv run python -m evals practice qwen
     uv run python -m evals hard qwen opus
 
-There are four sets: practice, unseen, hard and spoken. See `requests.py`.
+There are five sets: practice, unseen, hard, spoken and mistake. See `requests.py`.
 The models are qwen, on this Mac, and opus, sonnet and haiku through your own Claude Code. The
 result is shown here and saved in `evals/results`.
 """
@@ -19,14 +19,20 @@ from pathlib import Path
 
 from agent.claude_code import HAIKU, OPUS, SONNET, ClaudeCode
 from agent.model import local_model
-from agent.planner.ask import Question, plan_request
+from agent.planner.ask import NotForMe, Question, plan_request
 from agent.planner.describe import describe
 from agent.planner.plan import CannotDo, Plan
 from agent.tools.helper import ToolError
 from evals.check import is_right
-from evals.requests import HARD, NOW, PRACTICE, SPOKEN, UNSEEN, Case
+from evals.requests import BY_MISTAKE, HARD, NOW, PRACTICE, SPOKEN, UNSEEN, Case
 
-SETS = {"practice": PRACTICE, "unseen": UNSEEN, "hard": HARD, "spoken": SPOKEN}
+SETS = {
+    "practice": PRACTICE,
+    "unseen": UNSEEN,
+    "hard": HARD,
+    "spoken": SPOKEN,
+    "mistake": BY_MISTAKE,
+}
 CLAUDES = {"opus": OPUS, "sonnet": SONNET, "haiku": HAIKU}
 RESULTS = Path(__file__).parent / "results"
 
@@ -56,10 +62,12 @@ async def try_one(case: Case, name: str) -> Outcome:
     return Outcome(case.say, right, seconds, dollars, said)
 
 
-def _say(answer: Plan | Question | CannotDo) -> list[str]:
+def _say(answer: Plan | Question | CannotDo | NotForMe) -> list[str]:
     match answer:
         case Question():
             return [f"It asks: {answer.question}"]
+        case NotForMe():
+            return ["It says nothing"]
         case CannotDo():
             return [f"It can't: {answer.cannot_do}"]
         case Plan():

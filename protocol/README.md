@@ -34,6 +34,7 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `screen.ask` | Mac to phone | My person wants to see your screen, or does not any more. Ask yours |
 | `display.ask` | Mac to phone | My person wants to use you as a display, or does not any more |
 | `display.open` | Phone to Mac | This is how large my screen is. Sent with `POST /v1/display`, and the answer is the picture |
+| `sound.open` | Phone to Mac | Let me play your sound. Sent with `POST /v1/sound`, and the answer is the sound |
 | `control.input` | Phone to Mac | Move the pointer, click, scroll or type this |
 | `touch.input` | Mac to phone | Put a finger here, move it, lift it, or type this, while I show your screen |
 | `desk.ask` | Phone to Mac | Which apps are open, or what is in the menus? This and the next one are sent with `POST /v1/desk` |
@@ -66,6 +67,17 @@ The same parts go the other way when the phone is a display for the Mac. After `
 This has a lock of its own. The phone uses `remote.hello`, `remote.enroll`, `remote.open` and `remote.command` with `POST /v1/control` in place of `/v1/remote`, and signs `bringback control 1` in place of `bringback remote 1`, with another key that only a finger can use, and not the PIN. The only commands there are `status`, `close` and `keep_unlocked`.
 
 With the token from that, `control.input` goes over the open line. `POST /v1/display` with the header `Control-Token` answers with the picture of the Mac's main display, without anybody having to ask for it at the Mac.
+
+## Sound
+
+While the control is open, the phone can be the Mac's speaker, its microphone, or both. Each is a request of its own with the header `Control-Token`, made of the same parts as the phone's screen, with one more kind:
+
+| Kind | Content |
+| --- | --- |
+| 4 | Samples. Each has two bytes with a sign, the lower byte first |
+
+- `POST /v1/sound` with `sound.open` answers with everything the Mac plays, except by the app itself. High quality has two channels, one after the other in each sample, and 48,000 samples a second. Low quality has one channel and 24,000. While the Mac plays nothing, a part of kind 0 comes every second. The Mac's own speaker is silent until the phone hangs up
+- `POST /v1/microphone` carries the phone's voice as its body, with one channel and 24,000 samples a second. The Mac answers 409 if its microphone driver is not installed. Every app on the Mac hears the phone until the body ends or the control is closed
 
 ## Pairing
 

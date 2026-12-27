@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/sound.open.schema.json",
+  "title": "The phone plays the Mac's sound",
+  "description": "Phone to Mac, as the body of POST /v1/sound, with the token of the open control in the header Control-Token. The answer goes on for as long as the phone listens, and holds the same kind of parts as POST /v1/screen. High quality has two channels with 48,000 samples a second, and low quality one with 24,000, for a slow way over the internet.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "sound.open"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "quality": {
+          "enum": [
+            "high",
+            "low"
+          ]
+        }
+      },
+      "required": [
+        "quality"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

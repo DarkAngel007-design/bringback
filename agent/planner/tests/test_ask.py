@@ -111,6 +111,7 @@ def test_a_simple_plan_needs_no_thinking() -> None:
         steps(step("s1", "text_to_phone", text="I'm late")),
         steps(step("s1", "calendar_on_phone", title="Gym", day="2026-12-29")),
         {"question": "Which file?"},
+        {"not_for_me": True},
         {"cannot_do": "I have no tool."},
     ],
 )

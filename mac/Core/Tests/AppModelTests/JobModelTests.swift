@@ -42,7 +42,7 @@ private let examples = URL(filePath: #filePath)
     @Test func sharedExamplesAreUnderstood() throws {
         let all = try JSONSerialization.jsonObject(with: Data(contentsOf: examples)) as? [String: [[String: Any]]]
         let answers = try #require(all?["from_agent"])
-        #expect(answers.count == 6)
+        #expect(answers.count == 7)
         for answer in answers {
             let read = AgentEvent.read(try JSONSerialization.data(withJSONObject: answer))
             #expect(read?.job == "job_01", "\(answer)")

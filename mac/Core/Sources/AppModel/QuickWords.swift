@@ -30,10 +30,9 @@ enum QuickWords {
         "instagram": "www.instagram.com", "netflix": "www.netflix.com", "reddit": "www.reddit.com"
     ]
 
-    /// The beginning of something that may not need the model.
-    static func mayBeQuick(_ words: String) -> Bool {
-        let begin = /^(?:please |can you |could you )?(?:open|launch|start|lock|put|send)\b/
-        return words.lowercased().firstMatch(of: begin) != nil
+    /// What follows "and", if that is how it begins. Nil otherwise, because then it is not about the last request.
+    static func more(_ words: String) -> String? {
+        words.wholeMatch(of: /[\s.,]*(?:and then|and|then|also)[\s,]+(.+)/.ignoresCase()).map { String($0.1) }
     }
 
     /// Several can be joined with "and". Nil if even one of them is not clear.
@@ -49,7 +48,7 @@ enum QuickWords {
     private static func steps(for words: String, id: String, apps: [String]) -> [DeviceStep]? {
         let bare = words.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
             .replacing(/^(?:please|can you|could you)[\s,]+/, with: "").replacing(/[\s,]+please$/, with: "")
-        if bare.wholeMatch(of: /lock (?:the |my |this )?(?:mac|macbook|screen|computer|laptop)/) != nil {
+        if bare.wholeMatch(of: /lock (?:the |my |this )?(?:mac|mack|map|macbook|screen|computer|laptop)/) != nil {
             return [.quick(.lockMac)]
         }
         if let match = bare.wholeMatch(of: /(?:put|send|share|copy|get) (.+?) (?:on|to|onto) (?:my |the )?phone/) {

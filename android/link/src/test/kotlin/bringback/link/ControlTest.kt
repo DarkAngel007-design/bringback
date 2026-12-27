@@ -1,6 +1,9 @@
 package bringback.link
 
 import bringback.link.ScreenLine.Kind
+import bringback.link.SoundLine.End
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.KeyPairGenerator
 import java.security.PrivateKey
 import java.security.Signature
@@ -144,5 +147,61 @@ class ControlTest {
         }
         holding.interrupt()
         holding.join()
+    }
+
+    @Test
+    fun `plays the Mac's sound only with the token, and until it is locked`() = with { mac, control, address ->
+        mac.ask("sound fake")
+        var heard = 0
+        assertEquals(End.OVER, SoundLine(phone, mac.key).listen(address, true, "0".repeat(64)) { heard += it.size })
+        assertEquals(0, heard)
+        val token = control.unlock()
+        var end: End? = null
+        val listening = thread { end = SoundLine(phone, mac.key).listen(address, true, token) { heard += it.size } }
+        while (heard < 20_000) Thread.sleep(10)
+        assertEquals("1", mac.ask("sound")["low"])
+        control.command(RemoteAction.CLOSE)
+        listening.join()
+        assertEquals(End.OVER, end)
+        while (mac.ask("sound")["closed"] != "1") Thread.sleep(20)
+    }
+
+    @Test
+    fun `the Mac hears the phone until it hangs up`() = with { mac, control, address ->
+        mac.ask("sound voice")
+        val token = control.unlock()
+        val line = SoundLine(phone, mac.key)
+        val voice = ByteBuffer.allocate(960).order(ByteOrder.LITTLE_ENDIAN)
+        repeat(480) { voice.putShort(12_345) }
+        var end: End? = null
+        val speaking = thread {
+            end = line.speak(address, token) {
+                Thread.sleep(5)
+                voice.rewind()
+            }
+        }
+        while ((mac.ask("sound")["hears"] ?: "0").toInt() < 4_800) Thread.sleep(20)
+        assertEquals("12345", mac.ask("sound")["loudest"])
+        line.hangUp()
+        speaking.join()
+        assertEquals(End.OVER, end)
+    }
+
+    @Test
+    fun `the voice ends with the control, and a Mac without the driver says so`() = with { mac, control, address ->
+        val piece = { ByteBuffer.allocate(960).also { Thread.sleep(5) } }
+        val token = control.unlock()
+        mac.ask("sound off")
+        assertEquals(End.MISSING, SoundLine(phone, mac.key).speak(address, token, piece))
+        mac.ask("sound voice")
+        assertEquals(End.OVER, SoundLine(phone, mac.key).speak(address, "0".repeat(64), piece))
+        assertEquals("0", mac.ask("sound")["hears"])
+        val speaking = thread { SoundLine(phone, mac.key).speak(address, token, piece) }
+        while (mac.ask("sound")["hears"] == "0") Thread.sleep(10)
+        control.command(RemoteAction.CLOSE)
+        speaking.join()
+        val heard = mac.ask("sound")["hears"]
+        Thread.sleep(100)
+        assertEquals(heard, mac.ask("sound")["hears"])
     }
 }

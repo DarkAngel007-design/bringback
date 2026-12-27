@@ -28,17 +28,17 @@ public final class VoiceModel {
     /// How long to wait.
     public struct Pauses: Sendable {
         /// After a finished piece of speech, for more.
-        var more = Duration.milliseconds(1300)
+        var more = Duration.milliseconds(900)
         /// The same, when it is already clear what to do.
-        var clear = Duration.milliseconds(150)
+        var clear = Duration.milliseconds(60)
         /// The same, when it is about a file. Such a sentence more often goes on.
-        var file = Duration.milliseconds(600)
+        var file = Duration.milliseconds(400)
         /// The same, in the middle of a piece. New words come about once a second, so by then there are none.
         var settled = Duration.milliseconds(1200)
         /// In the middle of a piece, in case its end never comes.
         var stuck = Duration.seconds(5)
         /// For the first word after the name.
-        var first = Duration.seconds(7)
+        var first = Duration.seconds(5)
         /// To read what is being done.
         var doing = Duration.seconds(2)
         /// For the answer to a question.
@@ -82,7 +82,6 @@ public final class VoiceModel {
     /// A request that went to the model before the pause was over, and what to do with the answer. Nothing happens
     /// before the pause is over, because the person may go on talking.
     private var early: (request: String, answer: (@MainActor (VoiceModel) -> Void)?)?
-    private var isWarm = false
     /// What was asked before, when these words are the answer to a question.
     var before = ""
 
@@ -123,6 +122,15 @@ public final class VoiceModel {
         if isLocked { stop() } else if isOn { listen() }
     }
 
+    /// Another microphone is in use, so listen to that one.
+    public func microphoneChanged() {
+        guard listening != nil else { return }
+        listening?.cancel()
+        listening = nil
+        (isInPiece, skipsPiece) = (false, false)
+        listen()
+    }
+
     /// Puts away whatever is on screen, and goes on waiting for the name.
     public func dismiss() {
         skipsPiece = isInPiece
@@ -133,7 +141,7 @@ public final class VoiceModel {
         waiting?.cancel()
         asking?.cancel()
         (said, piece, hasName, before) = ("", "", false, "")
-        (early, isWarm) = (nil, false)
+        early = nil
         screen = .idle
         guard !job.isEmpty else { return }
         let job = job
@@ -188,6 +196,8 @@ public final class VoiceModel {
                 reset()
                 apps = hands.apps
                 logger.info("Heard the name")
+                // Loading it takes longer than speaking.
+                Task { [agent] in try? await agent.warm() }
             }
             hasName = true
             piece = words
@@ -196,8 +206,13 @@ public final class VoiceModel {
             piece = heard.text
         } else if case .hearing = screen {
             // The name can disappear when macOS changes its mind about a word. The words so far stay.
-            if !hasName { piece = heard.text }
+            if !hasName { piece = said.isEmpty ? QuickWords.more(heard.text) ?? heard.text : heard.text }
+        } else if case .doing = screen, let more = QuickWords.more(heard.text) {
+            // "Open Spotify", and after a breath: "and lock the Mac".
+            piece = more
         } else {
+            // "Never mind" also counts while something is on screen.
+            if heard.isFinal, screen != .idle, WakeName.isGoodbye(heard.text) { reset() }
             return
         }
         let words = join(said, piece)
@@ -209,6 +224,7 @@ public final class VoiceModel {
 
     private func pause(after words: String, isFinal: Bool) -> Duration {
         if words.isEmpty { return pauses.first }
+        if isFinal, WakeName.isGoodbye(words) { return pauses.clear }
         guard let steps = quickSteps(for: words) else { return isFinal ? pauses.more : pauses.stuck }
         let hasFile = steps.contains { if case .find = $0 { true } else { false } }
         if hasFile { return isFinal ? pauses.file : pauses.stuck }
@@ -224,14 +240,9 @@ public final class VoiceModel {
             let job = job
             Task { [agent] in await agent.cancel(job: job) }
         }
-        guard !words.isEmpty, !WakeName.isGoodbye(words), quickSteps(for: words) == nil else { return }
-        if isFinal {
-            early = (request, nil)
-            ask(request)
-        } else if !isWarm, words.contains(" "), !QuickWords.mayBeQuick(words) {
-            isWarm = true
-            Task { [agent] in try? await agent.warm() }
-        }
+        guard isFinal, !words.isEmpty, !WakeName.isGoodbye(words), quickSteps(for: words) == nil else { return }
+        early = (request, nil)
+        ask(request)
     }
 
     private func join(_ first: String, _ second: String) -> String {
@@ -302,6 +313,7 @@ public final class VoiceModel {
             screen = .question(question)
             wait(pauses.answer) { $0.dismiss() }
         case .cannotDo(let reason): screen = .cannotDo(reason)
+        case .nothing: reset()
         case .failed(let message): screen = .failed(Notice(title: "That didn't work", nextStep: message))
         case .crashed: screen = .failed(.noPlan)
         // The app does the steps of a spoken request itself, and not the agent.
