@@ -1240,7 +1240,7 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **When the phone leaves,** the Mac locks as well, unless the person has chosen to leave it unlocked.
 
-**How:** Black windows over every display, which the recording for the phone leaves out. The displays are also darkened, because no window can cover the pointer. That is not part of any recording. The lock screen cannot be covered, so while the phone types the password, only the darkening hides it, and nobody can count the dots. What the phone does carries the number of our process, and what a hand does carries none, so the two can be told apart.
+**How:** Black windows over every display, which the recording for the phone leaves out. The displays are also darkened, because no window can cover the pointer. That is not part of any recording. The lock screen cannot be covered, so while the phone types the password, only the darkening hides it, and nobody can count the dots. That macOS lets the lock screen go dark was tried on the owner's Mac with macOS 27. What the phone does carries the number of our process, and what a hand does carries none, so the two can be told apart.
 
 **Other options:** Only darkening, which other apps undo. Turning the display off, which also ends the picture for the phone. Another user session, as in Apple's Remote Desktop, which only Apple can do.
 
