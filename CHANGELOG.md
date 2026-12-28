@@ -13,6 +13,7 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Fixed
 
+- The phone app no longer closes when another app shares a file that it may not pass on. It says so instead
 - Both apps say exactly which beta they are. Until now every beta called itself 0.1.0
 
 ## 0.1.0-beta.2, 2026-12-28

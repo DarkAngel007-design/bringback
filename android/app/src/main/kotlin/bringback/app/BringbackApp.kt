@@ -269,7 +269,12 @@ class BringbackApp : Application() {
             intent.clipData = clip
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        ContextCompat.startForegroundService(this, intent)
+        try {
+            ContextCompat.startForegroundService(this, intent)
+        } catch (_: SecurityException) {
+            // The other app has no right to pass this on. Reading it will fail, and then the person hears why.
+            ContextCompat.startForegroundService(this, intent.setFlags(0))
+        }
     }
 }
 
