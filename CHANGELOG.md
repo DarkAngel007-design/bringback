@@ -6,6 +6,12 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Fixed
 
+- Both apps say exactly which beta they are. Until now every beta called itself 0.1.0
+
+## 0.1.0-beta.2, 2026-12-28
+
+### Fixed
+
 - A security review of the whole link between the devices. Fixed: a crash from a deeply nested message, a flood of silent connections that could keep the phone out, disguised file names, web links to home devices being opened by themselves, an oversized file slipping past a check, and the Mac staying unlocked if the app was quit after an unlock from away. Each fix has a test (decision 072)
 
 ## 0.1.0-beta.1, 2026-12-28

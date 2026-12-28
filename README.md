@@ -143,7 +143,7 @@ This checks every example message in [`protocol/`](protocol/README.md) against i
 | `evals/` | Test jobs and results |
 | `docs/` | Pictures for this page |
 
-`./scripts/make_beta.sh 0.1.0-beta.1` makes the two files for testers.
+`./scripts/make_beta.sh` makes the two files for testers, with the version that the apps have.
 
 [`DECISIONS.md`](DECISIONS.md) explains why each choice was made.
 

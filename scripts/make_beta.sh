@@ -1,12 +1,19 @@
 #!/bin/bash
 # Makes the two files for beta testers who don't build the apps: a disk image for the Mac and an APK for the
-# phone. They land in build/beta. Usage: ./scripts/make_beta.sh 0.1.0-beta.1
+# phone. They land in build/beta. Usage: ./scripts/make_beta.sh
+#
+# The version is the one in the apps. For a new beta, first raise it in android/app/build.gradle.kts, in the Xcode
+# project and in the changelog. scripts/tests/test_versions.py fails if one of them is left behind.
 #
 # Neither is signed for the public: the Mac app has no Apple certificate, and the APK has this computer's own
 # test key. A real release needs both, see decision 071.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version="${1:?Say which version, for example 0.1.0-beta.1}"
+version="$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' android/app/build.gradle.kts)"
+if [ -z "$version" ] || ! grep -q "^## $version, " CHANGELOG.md; then
+    echo "The version '$version' of the apps is not in the changelog."
+    exit 1
+fi
 here="$PWD"
 work="$here/build/beta-work"
 out="$here/build/beta"
@@ -29,6 +36,11 @@ echo "Packing…"
 disk="$(mktemp -d "$work/disk.XXXXXX")"
 app="$disk/Bringback.app"
 cp -R "$work/mac/Build/Products/Release/Bringback.app" "$app"
+mac_version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+if [ "$mac_version" != "$version" ]; then
+    echo "The Mac app says $mac_version, but the phone app says $version."
+    exit 1
+fi
 # The list for debugging names every folder as well.
 strip -S -x "$app/Contents/MacOS/Bringback" 2>/dev/null
 # From the inside out, and without a name. The hardened runtime would refuse our own library without a certificate.

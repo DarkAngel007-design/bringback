@@ -17,8 +17,10 @@ android {
         val isForVirtualPhone = providers.gradleProperty("forVirtualPhone").isPresent
         buildConfigField("boolean", "IS_FOR_VIRTUAL_PHONE", isForVirtualPhone.toString())
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
-        versionCode = 1
-        versionName = "0.1.0"
+        // The Mac app and the changelog name the same version. scripts/tests/test_versions.py says how the
+        // number is counted.
+        versionCode = 10002
+        versionName = "0.1.0-beta.2"
     }
 
     buildFeatures {
