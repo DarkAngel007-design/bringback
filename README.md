@@ -162,7 +162,7 @@ Tick what works, write down what doesn't, and send it. You need a free GitHub ac
 | Tap **Photos** in the phone app, pick one and slide it up | It comes out of the notch |
 | Copy text on one device and send it to the other | It is on the other clipboard |
 | Open **Remote** on the phone | You can lock the Mac, keep it awake and set its volume |
-| Open **See and Control** in Remote | You see the Mac's screen, with a trackpad and a keyboard |
+| Tap **See and Control** under Remote | You see the Mac's screen, with a trackpad and a keyboard |
 | Turn Wi-Fi off on one device, and on again | Both connect again on their own |
 
 macOS and Android ask for some permissions the first time.

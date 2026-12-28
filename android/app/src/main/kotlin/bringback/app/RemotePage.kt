@@ -60,7 +60,8 @@ fun RemotePage(model: RemoteModel, close: () -> Unit) {
     val job by model.job.collectAsStateWithLifecycle()
     val jobState by LocalContext.current.bringback.jobState.collectAsStateWithLifecycle()
     val isWaiting = jobState == JobState.AWAITING_APPROVAL
-    BackHandler(onBack = close)
+    // From the open controls back to the page before, and only from there to another tab.
+    BackHandler { if (model.screen.value is Screen.Open) model.lock() else close() }
     // Locked again at the first sign of leaving. Android says "stopped" up to a second later, and whoever
     // comes back in that time would find it open. The question for the finger covers this screen too, so
     // not while it is still locked.
@@ -150,7 +151,13 @@ private fun Controls(open: Screen.Open, job: Job?, model: RemoteModel) {
     Stage(
         above = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Time(open.left, model::lock)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Back(model::lock)
+                    Time(open.left, model::lock)
+                }
                 if (job == null) {
                     Text(
                         stringResource(R.string.remote_open),
@@ -171,7 +178,7 @@ private fun Controls(open: Screen.Open, job: Job?, model: RemoteModel) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val context = LocalContext.current
                 Box(Modifier.popIn(2)) {
-                    QuietButton(stringResource(R.string.control_open)) {
+                    BigButton(stringResource(R.string.control_open)) {
                         context.startActivity(Intent(context, ControlActivity::class.java))
                     }
                 }
@@ -269,6 +276,21 @@ private fun VisitsButton(modifier: Modifier = Modifier) {
 
 @Composable
 private fun typeOfRow() = MaterialTheme.typography.titleMedium
+
+/** To the page where one chooses between these and seeing the Mac. */
+@Composable
+private fun Back(lock: () -> Unit) {
+    Panel(Modifier, CircleShape, lock) {
+        Row(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+            Arrangement.spacedBy(8.dp),
+            Alignment.CenterVertically
+        ) {
+            Icon(painterResource(R.drawable.ic_back), null, Modifier.size(20.dp))
+            Text(stringResource(R.string.back), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
 
 /** How long it stays open. A tap locks it at once. */
 @Composable
