@@ -21,6 +21,7 @@ import bringback.link.Job
 import bringback.link.JobState
 import bringback.link.LiveLine
 import bringback.link.LiveMessage
+import bringback.link.LiveNews
 import bringback.link.MacAddress
 import bringback.link.PreparedFile
 import bringback.link.Remote
@@ -75,6 +76,9 @@ class BringbackApp : Application() {
 
     /** What the agent on the Mac is doing, without what it is about. */
     val jobState = MutableStateFlow<JobState?>(null)
+
+    /** Each time the Mac locks or opens while this phone controls it. */
+    val controlNews = MutableSharedFlow<LiveNews.Control>(extraBufferCapacity = 8)
 
     /** Whether the person at the Mac wants to use this phone as a display. */
     val isDisplayWanted = MutableStateFlow(false)

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/control.state.schema.json",
+  "title": "The Mac has locked, or is open again",
+  "description": "Mac to phone, on the open line, and only while the phone controls the Mac. locked: the Mac shows its lock screen, so the phone offers to unlock it. curtain says whether the Mac's displays are black for everybody in the room.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "control.state"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "locked": {
+          "type": "boolean"
+        },
+        "curtain": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "locked",
+        "curtain"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

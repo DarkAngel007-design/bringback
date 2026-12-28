@@ -234,8 +234,15 @@ let sounds = Sounds()
 
 /// What happens at the lock screen of the pretend Mac.
 @MainActor func runLocked(_ words: [String]) async throws -> [String: Any] {
+    // As if its person was back at the Mac.
+    if words.first == "mac-unlocked" {
+        (isMacLocked, isCovered) = (false, false)
+        live.sayControl(isLocked: false, isCovered: false)
+        return ["ok": true]
+    }
     if words.first == "mac-locked" {
         isMacLocked = true
+        live.sayControl(isLocked: true, isCovered: isCovered)
         return ["ok": true]
     }
     // "alert wrong_password /path/to/photo.jpg", as if somebody was at the Mac.
@@ -360,7 +367,7 @@ func nextLine() async -> String? {
         await sounds.want(words[1])
         return ["ok": true]
     }
-    if ["alert", "mac-locked"].contains(words.first) { return try await runLocked(words) }
+    if ["alert", "mac-locked", "mac-unlocked"].contains(words.first) { return try await runLocked(words) }
     return ["use", "waiting"].contains(words.first) ? try await runTurns(words) : try await run(words)
 }
 

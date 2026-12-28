@@ -95,6 +95,8 @@ public final class CurtainModel {
         guard isDrawn, !screen.isLocked else { return }
         if let lastLock, ContinuousClock.now - lastLock < patience { return }
         lastLock = .now
+        // From here on, whoever unlocks it may be its person.
+        lastUnlock = nil
         screen.lock()
     }
 }

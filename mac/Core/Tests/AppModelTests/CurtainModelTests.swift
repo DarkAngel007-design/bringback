@@ -38,8 +38,8 @@ import Testing
     private let curtain = FakeCurtain()
     private let screen = FakeLock()
 
-    private func model() -> CurtainModel {
-        CurtainModel(curtain: curtain, screen: screen, patience: .milliseconds(100), settle: .milliseconds(50))
+    private func model(patience: Duration = .milliseconds(100)) -> CurtainModel {
+        CurtainModel(curtain: curtain, screen: screen, patience: patience, settle: .milliseconds(50))
     }
 
     private func wait(until isRight: () -> Bool) async throws {
@@ -48,7 +48,7 @@ import Testing
 
     /// The point of it all: whoever touches the Mac must never see what the phone was doing.
     @Test func aTouchLocksAndNeverShowsTheWork() async throws {
-        let model = model()
+        let model = model(patience: .seconds(20))
         screen.delay = .milliseconds(20)
         #expect(await model.draw())
         curtain.touch()
@@ -83,8 +83,24 @@ import Testing
         #expect(result == .unlocked && curtain.isThere && model.isDrawn)
     }
 
-    @Test func itLocksBeforeItGoesWhenThePhoneLeaves() async throws {
+    /// The phone has unlocked it, somebody touches it at once, and then its person is back with Touch ID.
+    @Test func afterATouchItsPersonIsBackAtOnce() async {
         let model = model()
+        screen.isLocked = true
+        #expect(await model.draw())
+        _ = await model.unlocking {
+            screen.isLocked = false
+            return .unlocked
+        }
+        curtain.touch()
+        #expect(screen.isLocked)
+        screen.isLocked = false
+        model.macUnlocked()
+        #expect(!curtain.isThere)
+    }
+
+    @Test func itLocksBeforeItGoesWhenThePhoneLeaves() async throws {
+        let model = model(patience: .seconds(20))
         screen.delay = .milliseconds(20)
         #expect(await model.draw())
         model.phoneLeft()

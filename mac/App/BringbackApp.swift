@@ -217,9 +217,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.slide = slide
         notch = NotchController(models: models, share: share) { await slide.swallow($0, on: $1) }
         shortcut = SendShortcut { [clip] in Task { await clip.send() } }
-        lockWatch = LockWatch { [voice, curtain] isLocked in
+        lockWatch = LockWatch { [voice, curtain, control] isLocked in
             voice.lockChanged(isLocked: isLocked)
             if !isLocked { curtain.macUnlocked() }
+            control.lockChanged(isLocked: isLocked, isCovered: curtain.isDrawn)
         }
         receiving.sound = sound
         sound.onMicrophone = { [voice] in voice.microphoneChanged() }

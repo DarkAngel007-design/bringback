@@ -1230,11 +1230,13 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 ---
 
 ## 076: A black screen at the Mac while the phone controls it
-**Status:** Asked for by the owner on 2026-12-28. That a touch locks the Mac is Claude's proposal, and still to be confirmed by him
+**Status:** Accepted by the owner on 2026-12-28, after he tried it on his Mac. That a touch locks the Mac was Claude's proposal, and he kept it
 
 **What:** With Private on, the Mac's displays are black for everybody in the room, while the phone sees everything. The phone remembers the choice. A locked Mac turns black before the phone unlocks it, and if it can't, it stays locked.
 
 **A touch locks the Mac:** The wish was that the screen comes back when somebody uses the trackpad. Then anybody in the room could see the work by touching it. So the Mac locks first, and what comes back is its lock screen. Its owner unlocks it as always, and the black is gone. Small movements, as from a table that shakes, do not count.
+
+**After a touch,** the phone says that the Mac has locked and offers to unlock it on the same page, with a finger, and it stays black (`control.state`). If somebody unlocks it at the Mac, with Touch ID or the password, its screen comes back, and the phone goes on with the picture.
 
 **When the phone leaves,** the Mac locks as well, unless the person has chosen to leave it unlocked.
 

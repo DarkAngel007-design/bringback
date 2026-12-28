@@ -25,6 +25,7 @@ import bringback.link.ControlInput
 import bringback.link.Desk
 import bringback.link.DisplayLine
 import bringback.link.LiveMessage
+import bringback.link.LiveNews
 import bringback.link.MacAddress
 import bringback.link.PhoneIdentity
 import bringback.link.Remote
@@ -100,7 +101,28 @@ class ControlActivity : ComponentActivity() {
                 }
             }
         }
+        lifecycleScope.launch { bringback.controlNews.collect(::hear) }
         unlock()
+    }
+
+    /** The Mac has locked by itself or because of a touch, or somebody has unlocked it there. */
+    private suspend fun hear(news: LiveNews.Control) {
+        val now = state
+        if (news.isLocked) {
+            val why = if (isPrivate) R.string.unlock_touched else null
+            if (now is State.Open) state = State.MacLocked(password.isSaved, why)
+            return
+        }
+        if (now is State.MacLocked && !now.isBusy) {
+            val address = bringback.macAddress()
+            val token = remote?.token
+            if (address != null && token != null) state = State.Open(address.host, address.port, token)
+        }
+        // Whoever unlocks it at the Mac gets the screen back. The choice still counts for the next time.
+        if (isPrivate && !news.isCovered && state is State.Open) {
+            isPrivate = false
+            toast(R.string.private_over)
+        }
     }
 
     private val sound = MacSound(lifecycleScope, ::soundLine) {
@@ -231,7 +253,8 @@ class ControlActivity : ComponentActivity() {
             }
             UnlockResult.PAUSED -> still(R.string.unlock_paused)
             UnlockResult.FAILED -> still(R.string.unlock_failed)
-            null -> still(R.string.text_away)
+            // Usually it was closed after a while without a touch here. Then it takes one more finger.
+            null -> open()
         }
     }
 

@@ -8,6 +8,9 @@ import java.security.KeyPairGenerator
 import java.security.PrivateKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -116,6 +119,31 @@ class ControlTest {
         assertTrue(covered(RemoteAction.STATUS))
         assertEquals(false, covered(RemoteAction.UNCOVER))
     }
+
+    @Test
+    fun `hears when the Mac locks, can unlock it again, and hears when its person is back`() =
+        with { mac, control, address ->
+            val heard = LinkedBlockingQueue<LiveNews>()
+            val here = CountDownLatch(1)
+            val holding = thread {
+                try {
+                    runBlocking { LiveLine(phone, mac.key).hold(address, 5000, heard::add) { here.countDown() } }
+                } catch (_: InterruptedException) {
+                    // The end of this test hangs up like that.
+                }
+            }
+            assertTrue(here.await(10, TimeUnit.SECONDS))
+            control.unlock()
+            control.command(RemoteAction.COVER)
+            mac.ask("mac-locked")
+            fun next() = generateSequence { heard.poll(10, TimeUnit.SECONDS) }.first { it is LiveNews.Control }
+            assertEquals(LiveNews.Control(isLocked = true, isCovered = true), next())
+            // Without another finger for the control itself.
+            assertEquals(UnlockResult.UNLOCKED, control.unlock("right"))
+            mac.ask("mac-unlocked")
+            assertEquals(LiveNews.Control(isLocked = false, isCovered = false), next())
+            holding.interrupt()
+        }
 
     @Test
     fun `the key for the remote does not open control`() = with { mac, control, address ->

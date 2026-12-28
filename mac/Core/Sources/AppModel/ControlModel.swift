@@ -18,6 +18,7 @@ public final class ControlModel {
     /// What macOS does not allow yet, although the person has allowed the phone.
     public private(set) var problem: Notice?
     public let remote: RemoteModel
+    private let live: LivePhone
     private let screen: DisplayModel.Hooks
     private let input: any MacInput
     private let phone: @MainActor () -> PairedPhone?
@@ -28,6 +29,7 @@ public final class ControlModel {
         phone: @escaping @MainActor () -> PairedPhone?
     ) {
         self.remote = remote
+        self.live = live
         self.input = input
         self.screen = screen
         self.phone = phone
@@ -56,6 +58,11 @@ public final class ControlModel {
         // Whoever wants to see it is away, and nothing else would light it up.
         input.wake()
         return try? await screen.make(request)
+    }
+
+    /// Call when this Mac was locked or unlocked. The phone can then unlock it again, or go on.
+    public func lockChanged(isLocked: Bool, isCovered: Bool) {
+        if remote.isOpen { live.sayControl(isLocked: isLocked, isCovered: isCovered) }
     }
 
     private func take(_ input: ControlInput, token: String) async {

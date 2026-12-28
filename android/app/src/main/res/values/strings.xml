@@ -115,6 +115,8 @@
     <string name="sound_missing">Your Mac can\'t hear this phone yet. On the Mac, click the %1$s icon in the menu bar, then Install next to “Phone as microphone”.</string>
     <string name="tab_private">Private</string>
     <string name="private_on">Your Mac\'s own screen is black now. If somebody touches your Mac, it locks.</string>
+    <string name="private_over">Your Mac was unlocked there, so its screen can be seen again.</string>
+    <string name="unlock_touched">Your Mac has locked itself, probably because somebody touched it. Unlock it from here, or at the Mac.</string>
     <string name="private_failed">Your Mac can\'t make its screen black. Others in the room see what you do.</string>
     <string name="private_not_unlocked">Your Mac can\'t make its screen black, so it stayed locked. Turn that off to unlock it anyway.</string>
     <string name="private_is_on">Black screen at the Mac: On</string>

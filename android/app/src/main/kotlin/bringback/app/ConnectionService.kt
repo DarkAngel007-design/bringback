@@ -273,6 +273,7 @@ class ConnectionService : Service() {
                     notifications.cancel(DISPLAY)
                 }
             }
+            is LiveNews.Control -> bringback.controlNews.tryEmit(news)
             is LiveNews.Touch -> scope.launch { touch(news.input) }
             is LiveNews.Screen -> scope.launch { if (news.isWanted) askForScreen() else stopScreen() }
         }
