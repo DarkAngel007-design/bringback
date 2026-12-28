@@ -11,8 +11,11 @@ actor Displays {
 
     var seen: [String: Int] {
         ["width": request?.width ?? 0, "height": request?.height ?? 0, "low": request?.isLow == true ? 1 : 0,
+         "number": request?.number ?? 0, "hides": request?.hidesPointer == true ? 1 : 0,
          "closed": closed]
     }
+
+    var isReal: Bool { wanted == "main" }
 
     func want(_ wanted: String) async {
         self.wanted = wanted
@@ -44,6 +47,7 @@ private actor FakeDisplay: ScreenSource {
         ScreenPart(kind: .setup, data: Data([1, 2, 3])), ScreenPart(kind: .key, data: Data(count: 200_000))
     ]
     private var isClosed = false
+    nonisolated let displays = 2
     private let onClose: @Sendable () async -> Void
 
     init(onClose: @escaping @Sendable () async -> Void) { self.onClose = onClose }

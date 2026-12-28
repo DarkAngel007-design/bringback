@@ -32,6 +32,7 @@ class DisplayActivity :
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bringback.openings++
+        bringback.pages++
         getSystemService(NotificationManager::class.java).cancel(ConnectionService.DISPLAY)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -76,14 +77,17 @@ class DisplayActivity :
         } else {
             val line = DisplayLine(KeystoreIdentity.load(), mac.key)
             this.line = line
-            MacPicture(holder.surface, width, height).use { picture ->
-                line.hold(address, DisplayLine.Screen(width, height, address.isFar), take = picture::take)
+            // Android stretches it to the whole screen.
+            val room = PictureRoom.of(width, height)
+            MacPicture(holder.surface, room.width, room.height).use { picture ->
+                val screen = DisplayLine.Screen(room.width, room.height, address.isFar)
+                line.hold(address, screen, take = picture::take)
             }
         }
     } catch (error: IOException) {
         Log.w("Display", "Could not show the Mac", error)
         DisplayLine.End.LOST
-    } catch (error: IllegalStateException) {
+    } catch (error: RuntimeException) {
         // The decoder has failed, or the surface is gone because the person has left.
         Log.w("Display", "Could not draw the Mac", error)
         DisplayLine.End.LOST
@@ -100,6 +104,7 @@ class DisplayActivity :
     }
 
     override fun onDestroy() {
+        bringback.pages--
         line?.hangUp()
         super.onDestroy()
     }

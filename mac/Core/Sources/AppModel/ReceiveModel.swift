@@ -76,6 +76,8 @@ public final class ReceiveModel {
     public var sound: SoundModel?
     /// Makes the picture of the main display.
     public var giveScreen: (@MainActor @Sendable (DisplayRequest) async -> (any ScreenSource)?)?
+    /// Sends a picture of a part of the screen.
+    public var snip: PictureDesk.Snip?
     /// Told at which port this Mac listens, and nil when it stops.
     public var onPort: (@MainActor (Int?) -> Void)?
     /// Gets text that the phone sends to the clipboard.
@@ -204,7 +206,7 @@ public final class ReceiveModel {
                     giveDisplay: { [display] request in await display?.open(request) },
                     control: control, giveScreen: giveScreen, desk: desk, unlock: unlock,
                     giveSound: { [sound] in await sound?.give($0) },
-                    takeVoice: { [sound] in await sound?.take($0) ?? false }
+                    takeVoice: { [sound] in await sound?.take($0) ?? false }, snip: snip
                 ),
                 turns: turns, log: log, isTrusted: trust
             )

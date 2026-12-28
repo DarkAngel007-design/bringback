@@ -65,6 +65,22 @@ class ControlTest {
     }
 
     @Test
+    fun `chooses one of the displays, and draws the pointer itself`() = with { mac, control, address ->
+        mac.ask("display fake")
+        val token = control.unlock()
+        val line = DisplayLine(phone, mac.key)
+        var displays = 0
+        line.hold(address, screen.copy(number = 1), token, { displays = it }) { _, _ -> line.hangUp() }
+        assertEquals(2, displays)
+        val seen = mac.ask("display")
+        assertEquals("1" to "1", seen.getValue("number") to seen.getValue("hides"))
+        // A phone that is one more display has no say in this.
+        mac.ask("display want-fake")
+        line.hold(address, screen) { _, _ -> line.hangUp() }
+        assertEquals("0", mac.ask("display").getValue("hides"))
+    }
+
+    @Test
     fun `a Mac that may not show its screen says so`() = with { mac, control, address ->
         val token = control.unlock()
         // Nothing to show is the same for the phone as not being allowed to.

@@ -102,6 +102,13 @@ class BringbackApp : Application() {
     @Volatile
     var isScreenShown = false
 
+    /** How many pages show or control the Mac right now. */
+    var pages = 0
+
+    /** Something is on its way that should not be interrupted without need. */
+    val isInUse: Boolean
+        get() = pages > 0 || isScreenShown || queue.files.value.any { it.state is Sending.State.Moving }
+
     /** How often one of the pages that the Mac opens has opened, because Android may block that. */
     var openings = 0
 
@@ -221,9 +228,14 @@ class BringbackApp : Application() {
             null
         }
         val address = connection?.address
-        val isHeard = line?.sayUnpaired() == true ||
-            (mac != null && address != null && Goodbye(KeystoreIdentity.load(), mac.key).say(address))
-        if (!isHeard && mac != null) goodbyes.save(mac)
+        try {
+            val isHeard = line?.sayUnpaired() == true ||
+                (mac != null && address != null && Goodbye(KeystoreIdentity.load(), mac.key).say(address))
+            if (!isHeard && mac != null) goodbyes.save(mac)
+        } catch (error: IOException) {
+            // The person wants to be rid of it, whether the Mac hears of it or not.
+            Log.w("Goodbye", "Could not tell the Mac", error)
+        }
         forgetMac()
         sayGoodbye()
     }

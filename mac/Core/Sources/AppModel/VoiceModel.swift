@@ -190,7 +190,7 @@ public final class VoiceModel {
             skipsPiece = !heard.isFinal
             return
         }
-        if let words = WakeName.words(in: heard.text) {
+        if let words = WakeName.words(in: heard.text, isFinal: heard.isFinal) {
             // Whoever says the name again starts again.
             if !hasName {
                 reset()
@@ -201,6 +201,9 @@ public final class VoiceModel {
             }
             hasName = true
             piece = words
+        } else if hasName, WakeName.isAnother(heard.text) {
+            // "Hey, bring back", and then "the old one". Nobody has called.
+            return reset()
         } else if case .question(let question) = screen {
             before = "\(before) \(question)"
             piece = heard.text
@@ -243,10 +246,6 @@ public final class VoiceModel {
         guard isFinal, !words.isEmpty, !WakeName.isGoodbye(words), quickSteps(for: words) == nil else { return }
         early = (request, nil)
         ask(request)
-    }
-
-    private func join(_ first: String, _ second: String) -> String {
-        [first, second].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     /// Does something after a while, unless something else is heard first.
@@ -320,4 +319,8 @@ public final class VoiceModel {
         case .step, .done: break
         }
     }
+}
+
+private func join(_ first: String, _ second: String) -> String {
+    [first, second].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
 }

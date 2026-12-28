@@ -132,6 +132,9 @@ import Testing
             if case .input(_, .move(let across, let down))? = LiveMessage(json: bytes) {
                 #expect(abs(across) <= 10_000 && abs(down) <= 10_000)
             }
+            if let area = SnipRequest(json: bytes)?.area {
+                #expect(CGRect(x: 0, y: 0, width: 1.000001, height: 1.000001).contains(area) && !area.isEmpty)
+            }
             if let wanted = DisplayRequest(json: bytes) { #expect(max(wanted.width, wanted.height) <= 8192) }
             _ = (SentText(json: bytes)?.isNearby, PairRequest(json: bytes), RemoteMessage(json: bytes))
             _ = (DeskMessage(json: bytes), UnlockPassword(json: bytes), SoundRequest(json: bytes))

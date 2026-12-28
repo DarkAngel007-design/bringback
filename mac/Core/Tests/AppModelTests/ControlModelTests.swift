@@ -14,6 +14,8 @@ import Testing
         return mayPoint
     }
     func perform(_ input: ControlInput) { done.append(input) }
+    var looks: [Int] = []
+    func look(at display: Int) { looks.append(display) }
     func wake() {}
 }
 
@@ -28,6 +30,12 @@ private struct NoScreen: ScreenSource {
     var isLocked = false
     var locks = 0
     func lock() { locks += 1 }
+    var isMuted: Bool?
+    var battery: RemoteStatus.Battery?
+    var mayPress = true
+    var pressed: [MediaKey] = []
+    func press(_ key: MediaKey) { pressed.append(key) }
+    func turnDisplayOff() { locks += 1 }
 }
 
 @MainActor @Suite(.timeLimit(.minutes(1))) struct ControlModelTests {
@@ -89,6 +97,19 @@ private struct NoScreen: ScreenSource {
         #expect(input.done.last == .release)
     }
 
+    /// The page on the phone may close in the middle of a drag, for example because somebody calls.
+    @Test func nothingStaysPressedOnceTheControlIsClosed() async throws {
+        let model = model()
+        let line = live.opened {}
+        _ = live.received(.ready(port: 1), on: line, from: "10.0.0.2")
+        let token = try #require(try await open(model.remote)["token"] as? String)
+        _ = live.received(.input(token: token, .press), on: line, from: "10.0.0.2")
+        while input.done.isEmpty { await Task.yield() }
+        let close = try message("remote.command", ["token": token, "action": "close"])
+        _ = await model.remote.gate.answer(close, from: phone.fingerprint, mac: mac)
+        #expect(input.done == [.press, .release])
+    }
+
     @Test func onlyAnOpenControlHearsThatTheMacHasLocked() async throws {
         let model = model()
         let said = Locked([String]())
@@ -116,6 +137,19 @@ private struct NoScreen: ScreenSource {
         #expect(await model.screen(request) != nil && model.problem == nil && input.questions == 0)
     }
 
+    /// Otherwise the pointer would move on another display than the one the phone shows.
+    @Test func thePointerFollowsToTheDisplayThatIsShown() async {
+        let model = model()
+        var request = DisplayRequest(width: 2400, height: 2400, isLow: false)
+        _ = await model.screen(request)
+        request.number = 1
+        _ = await model.screen(request)
+        input.mayRecord = false
+        request.number = 2
+        _ = await model.screen(request)
+        #expect(input.looks == [0, 1])
+    }
+
     @Test func itsKeyDoesNotOpenTheRemoteAndObeysNothingElse() async throws {
         let model = model()
         #expect(try await open(model.remote, signing: .remote)["state"] as? String == "ready")
@@ -124,6 +158,25 @@ private struct NoScreen: ScreenSource {
             try message("remote.command", ["token": token, "action": "lock"]), from: phone.fingerprint, mac: mac
         )
         #expect(try body(reply)["state"] as? String == "open" && controls.locks == 0)
+        for action in ["play", "display_off"] {
+            let sent = try message("remote.command", ["token": token, "action": action])
+            _ = await model.remote.gate.answer(sent, from: phone.fingerprint, mac: mac)
+        }
+        #expect(controls.pressed.isEmpty && controls.locks == 0)
+    }
+
+    @Test func aSnipNeedsMacOSToAllowIt() async {
+        let model = model()
+        let wanted = SnipRequest(display: 1)
+        #expect(await model.snip(wanted) == false)
+        var taken: [SnipRequest] = []
+        model.onSnip = { taken.append($0) }
+        #expect(await model.snip(wanted) && taken == [wanted])
+        input.mayRecord = false
+        #expect(await model.snip(wanted) == false && taken.count == 1 && model.problem == .mayNotRecord)
+        input.mayRecord = true
+        model.onSnip = { _ in throw CancellationError() }
+        #expect(await model.snip(wanted) == false)
     }
 
     @Test(arguments: [

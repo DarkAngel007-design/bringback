@@ -8,6 +8,10 @@
     "seconds": 120,
     "volume": 40,
     "awake": false,
-    "guard": "on"
+    "guard": "on",
+    "media": "on",
+    "muted": false,
+    "battery": 82,
+    "charging": true
   }
 }

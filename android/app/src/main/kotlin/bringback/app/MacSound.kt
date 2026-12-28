@@ -2,10 +2,12 @@ package bringback.app
 
 import android.annotation.SuppressLint
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder.AudioSource
+import android.media.audiofx.AcousticEchoCanceler
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,18 +27,31 @@ import kotlinx.coroutines.launch
 /**
  * This phone as the Mac's speaker and microphone, each on its own, while the control is open.
  *
- * [line] makes a new connection. [missing] is called when the Mac cannot hear this phone yet.
+ * [call] keeps the Mac from hearing itself. [line] makes a new connection. [missing] is called when the Mac cannot do
+ * it yet, with true if that is about the microphone.
  */
-class MacSound(private val scope: CoroutineScope, private val line: () -> SoundLine?, private val missing: () -> Unit) {
-    /** Whether the person wants the Mac's sound here, and whether the Mac should hear this phone. */
-    var isSpeaker by mutableStateOf(false)
+class MacSound(
+    private val scope: CoroutineScope,
+    private val call: () -> SpeakerCall,
+    private val line: () -> SoundLine?,
+    private val missing: (Boolean) -> Unit
+) {
+    /** What the person wants. */
+    var speaker by mutableStateOf(SoundWish.MAC)
         private set
-    var isMicrophone by mutableStateOf(false)
+    var microphone by mutableStateOf(SoundWish.MAC)
+        private set
+
+    /** What that means with what is connected right now. */
+    var route by mutableStateOf(SoundRoute(Spot.MAC, Spot.MAC, null))
         private set
 
     private var place: Pair<MacAddress, String>? = null
     private var listening: Running? = null
     private var speaking: Running? = null
+
+    /** What the two above were started for. */
+    private var running = SoundRoute(Spot.MAC, Spot.MAC, null)
 
     private class Running(val job: Job, val hangUp: () -> Unit) {
         fun stop() {
@@ -48,52 +63,85 @@ class MacSound(private val scope: CoroutineScope, private val line: () -> SoundL
     /** The control is open, there and with this token. */
     fun start(address: MacAddress, token: String) {
         place = address to token
-        if (isSpeaker) listen()
-        if (isMicrophone) speak()
+        call().watch(::arrange)
+        arrange()
     }
 
     fun stop() {
+        if (place == null) return
         place = null
+        call().ignore()
         listening?.stop()
         speaking?.stop()
         listening = null
         speaking = null
+        if (running.call != SoundRoute.Call.NONE) call().end()
+        running = SoundRoute(Spot.MAC, Spot.MAC, null)
     }
 
-    fun speaker(isHere: Boolean) {
-        isSpeaker = isHere
-        listening?.stop()
-        listening = null
-        if (isHere) listen()
-        // With both, the phone has to leave out what it plays itself.
-        if (isMicrophone) speak()
+    fun speaker(wish: SoundWish) {
+        speaker = wish
+        arrange()
     }
 
     /** Only with the permission to record. */
-    fun microphone(isHere: Boolean) {
-        isMicrophone = isHere
-        speaking?.stop()
-        speaking = null
-        if (isHere) speak()
+    fun microphone(wish: SoundWish) {
+        microphone = wish
+        arrange()
     }
 
-    private fun listen() {
+    /** Begins again whatever has to play or record in another way than before, and leaves the rest alone. */
+    private fun arrange() {
+        val new = SoundRoute.of(speaker, microphone, call().headset)
+        route = new
+        if (place == null) return
+        val old = running
+        running = new
+        val isOtherCall = new.call != old.call
+        val isOtherHeadset = new.headset != old.headset
+        if (isOtherCall || new.speaker != old.speaker || new.speaker == Spot.HEADSET && isOtherHeadset) {
+            listening?.stop()
+            listening = null
+        }
+        if (isOtherCall || new.microphone != old.microphone || new.microphone == Spot.HEADSET && isOtherHeadset) {
+            speaking?.stop()
+            speaking = null
+        }
+        if (isOtherCall) {
+            if (old.call != SoundRoute.Call.NONE) call().end()
+            if (new.call != SoundRoute.Call.NONE) call().begin(new.call)
+        }
+        if (new.speaker != Spot.MAC && listening == null) listen(new)
+        if (new.microphone != Spot.MAC && speaking == null) speak(new)
+    }
+
+    private fun listen(route: SoundRoute) {
         val (address, token) = place ?: return
-        listening?.stop()
-        listening = again { line ->
-            Speaker(address.isFar).use { speaker -> line.listen(address, address.isFar, token, speaker::play) }
+        // In a call on the earphones, the phone's own speaker is not part of it.
+        val isCall = when (route.call) {
+            SoundRoute.Call.NONE -> false
+            SoundRoute.Call.ON_SPEAKER -> true
+            SoundRoute.Call.ON_HEADSET -> route.speaker == Spot.HEADSET
+        }
+        val device = if (isCall) null else call().output(route.speaker)
+        listening = again(isMicrophone = false) { line ->
+            Speaker(address.isFar, isCall, device).use { speaker ->
+                line.listen(address, address.isFar, token, speaker::play)
+            }
         }
     }
 
-    private fun speak() {
+    private fun speak(route: SoundRoute) {
         val (address, token) = place ?: return
-        speaking?.stop()
-        val isSpeaker = isSpeaker
-        speaking = again { line -> Microphone(isSpeaker).use { line.speak(address, token, it::record) } }
+        val isCall = route.call != SoundRoute.Call.NONE
+        val device = if (route.call == SoundRoute.Call.ON_HEADSET) null else call().input(route.microphone)
+        speaking = again(isMicrophone = true) { line ->
+            Microphone(isCall, device).use { line.speak(address, token, it::record) }
+        }
     }
 
     /** Connects again after a short loss, for as long as the person wants it. */
-    private fun again(hold: (SoundLine) -> End): Running {
+    private fun again(isMicrophone: Boolean, hold: (SoundLine) -> End): Running {
         var now: SoundLine? = null
         val job = scope.launch(Dispatchers.IO) {
             while (isActive) {
@@ -106,7 +154,7 @@ class MacSound(private val scope: CoroutineScope, private val line: () -> SoundL
                     Log.w("Sound", "This phone could not do it", error)
                     End.LOST
                 }
-                if (end == End.MISSING) launch(Dispatchers.Main) { missing() }
+                if (end == End.MISSING) launch(Dispatchers.Main) { missing(isMicrophone) }
                 if (end != End.LOST) return@launch
                 delay(1_000)
             }
@@ -115,8 +163,11 @@ class MacSound(private val scope: CoroutineScope, private val line: () -> SoundL
     }
 }
 
-/** Plays samples as they come. What comes too late is left out, so that sound and picture stay together. */
-private class Speaker(isLow: Boolean) : AutoCloseable {
+/**
+ * Plays samples as they come, on [device] or where Android wants it. What comes too late is left out, so that sound and
+ * picture stay together.
+ */
+private class Speaker(isLow: Boolean, isCall: Boolean, device: AudioDeviceInfo?) : AutoCloseable {
     private val rate = if (isLow) 24_000 else 48_000
     private val channels = if (isLow) 1 else 2
     private val track = run {
@@ -124,8 +175,14 @@ private class Speaker(isLow: Boolean) : AutoCloseable {
         val least = AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT)
         AudioTrack.Builder()
             .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
+                // Android takes only the sound of a call out of the voice, and not music.
+                if (isCall) {
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+                } else {
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
+                }
             )
             .setAudioFormat(
                 AudioFormat.Builder().setSampleRate(rate).setChannelMask(mask)
@@ -140,6 +197,7 @@ private class Speaker(isLow: Boolean) : AutoCloseable {
 
     init {
         track.startThresholdInFrames = minOf(track.bufferSizeInFrames, rate * (if (isLow) 120 else 50) / 1_000)
+        track.preferredDevice = device
         track.play()
     }
 
@@ -152,12 +210,12 @@ private class Speaker(isLow: Boolean) : AutoCloseable {
 
 /** Records this phone's voice. It exists only once the person has allowed that. */
 @SuppressLint("MissingPermission")
-private class Microphone(isSpeaker: Boolean) : AutoCloseable {
+private class Microphone(isCall: Boolean, device: AudioDeviceInfo?) : AutoCloseable {
     private val piece = ByteBuffer.allocateDirect(SoundLine.VOICE_RATE / 50 * 2).order(ByteOrder.LITTLE_ENDIAN)
 
-    // If the Mac's sound also comes out of this phone, Android has to take it out of the voice again.
+    // In a call, Android takes what this phone plays out of the voice again.
     private val record = AudioRecord.Builder()
-        .setAudioSource(if (isSpeaker) AudioSource.VOICE_COMMUNICATION else AudioSource.VOICE_RECOGNITION)
+        .setAudioSource(if (isCall) AudioSource.VOICE_COMMUNICATION else AudioSource.VOICE_RECOGNITION)
         .setAudioFormat(
             AudioFormat.Builder().setSampleRate(SoundLine.VOICE_RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
@@ -165,19 +223,31 @@ private class Microphone(isSpeaker: Boolean) : AutoCloseable {
         .setBufferSizeInBytes(SoundLine.VOICE_RATE / 5 * 2)
         .build()
 
+    // Most phones do it for every call, and some only if somebody asks.
+    private val canceler = if (isCall && AcousticEchoCanceler.isAvailable()) {
+        AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true }
+    } else {
+        null
+    }
+
     init {
         check(record.state == AudioRecord.STATE_INITIALIZED) { "The microphone is not free" }
+        record.preferredDevice = device
         record.startRecording()
     }
 
-    /** Waits for the next 20 milliseconds. Null once it stopped. */
-    fun record(): ByteBuffer? {
+    /** Waits for the next 20 milliseconds. */
+    fun record(): ByteBuffer {
         piece.clear()
         val count = record.read(piece, piece.capacity())
-        if (count <= 0) return null
+        // Such as when Android has started its sound anew. Then it begins again, and does not fall silent for good.
+        check(count > 0) { "The microphone stopped: $count" }
         piece.limit(count)
         return piece
     }
 
-    override fun close() = record.release()
+    override fun close() {
+        canceler?.release()
+        record.release()
+    }
 }

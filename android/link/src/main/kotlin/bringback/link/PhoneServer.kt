@@ -43,7 +43,8 @@ public class PhoneServer internal constructor(
     private val mac: Fingerprint,
     private val patience: Patience,
     private val macSeenAt: (InetAddress) -> Unit,
-    private val answer: (PhoneRequest) -> PhoneReply
+    private val answer: (PhoneRequest) -> PhoneReply,
+    private val log: (String, Throwable) -> Unit = { _, _ -> }
 ) : AutoCloseable {
     /** How long the other side may stay silent, in milliseconds. */
     internal class Patience(val connect: Int = 10_000, val body: Int = 30_000)
@@ -61,7 +62,8 @@ public class PhoneServer internal constructor(
         {
             it.unpairedAnswer(events::unpaired) ?: it.textAnswer(events::text) ?: it.alertAnswer(events::alert)
                 ?: receiver.answer(it)
-        }
+        },
+        events::problem
     )
 
     /** What else can happen. All of it comes on threads of this server. */
@@ -71,6 +73,9 @@ public class PhoneServer internal constructor(
 
         /** The person has unpaired on the Mac. */
         public fun unpaired() {}
+
+        /** For the log. Never with a name or content. */
+        public fun problem(what: String, error: Throwable) {}
 
         /** The Mac wants this in the phone's clipboard. */
         public fun text(text: SentText) {}
@@ -151,6 +156,9 @@ public class PhoneServer internal constructor(
         use(visit)
     } catch (_: IOException) {
         // A stranger, or a connection that broke. Whoever sends starts again.
+    } catch (error: RuntimeException) {
+        // Such as a key store that did not answer. One visit may fail, but on Android, this would end the whole app.
+        log("A visit went wrong", error)
     } finally {
         open -= this
         strangers -= this

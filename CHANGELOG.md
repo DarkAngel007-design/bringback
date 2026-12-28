@@ -4,6 +4,47 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
+## 0.1.0-beta.5, 2026-12-28
+
+### Added
+
+- Quick Controls play, pause and skip whatever plays on the Mac, mute it, turn its display off, and show its battery (decision 083)
+- **Snip** in See and Control: drag a frame around a part of the Mac's screen, or take all of it. The picture arrives on the phone in full quality, like any other file, and nothing of it stays on the Mac (decision 085)
+- Earphones that are connected to the phone can be chosen for the Mac's sound and for the microphone, each from a menu (decision 084)
+
+### Changed
+
+- See and Control shows five large buttons in place of about twenty small ones: Keyboard, Shortcuts, Apps, Snip and More. Shortcuts are sorted into groups, and everything else is under More (decision 086)
+
+### Fixed
+
+- See and Control no longer closes the app on phones whose video chip stops at 1920 × 1088, which many do. The phone only asks for what it can draw, and the Mac fits its picture into that (decision 082)
+- The Remote tab says what each button is for: "Unlock Remote" is now "Quick Controls". They have a Back button, and See and Control is easier to find there
+- Turning the phone in See and Control keeps the picture of the Mac. It could stay black
+- After a restart of the Mac app, a phone at home goes back to the short way over the Wi-Fi. It could stay on the longer one over the internet until its Wi-Fi changed
+- "Hey Bringback" no longer wakes up when somebody only says the name, or "bring back" in an ordinary sentence. It needs the greeting, and goes away again if the sentence turns out to be about something else (decision 064)
+
+## 0.1.0-beta.4, 2026-12-28
+
+### Added
+
+- See and control each display of the Mac. With more than one, a button on the phone switches between them (decision 079)
+- With the phone on its side, drag the bar next to the buttons to make them narrower and the Mac's screen larger. A tap shrinks them to a strip of icons, and the phone remembers it (decision 080)
+
+### Fixed
+
+- The Mac app opens on macOS 14 and 15 as well. It did not look for a part that only newer versions of macOS have, although it brings that along
+- The phone app can be installed from a download again on phones where Google refused it, for example in India. The download no longer has the part for the Mac's mouse and keyboard on the phone (decision 081)
+- Files of apps that behave oddly, one bad connection, or Android's key store being busy no longer close the phone app
+- Changing from one Wi-Fi to another no longer makes the phone lose the Mac, and it also finds a Mac in its own hotspot
+- If the page on the phone closes in the middle of a drag, the Mac's mouse button is let go
+- If the Mac could not save a file at the very end, sending it again works without starting Bringback anew
+- If the Mac may not share its sound, the phone says so, and no longer turns off the microphone instead
+- Turning the phone no longer locks the remote, and a headset or the dark mode of the evening no longer closes See and Control
+- The Mac's pointer keeps up with your finger. The phone draws it itself now, and it no longer comes with the picture, always a moment late (decision 079)
+- With the phone as microphone and speaker at once, the Mac no longer hears its own sound through the phone (decision 078)
+- With the phone as the Mac's microphone, apps heard only silence after half a second. The voice now goes on, and if it ever gets stuck, the Mac notices and begins again (decision 077)
+
 ## 0.1.0-beta.3, 2026-12-28
 
 ### Added

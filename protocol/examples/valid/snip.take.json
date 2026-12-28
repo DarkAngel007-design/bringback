@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "type": "snip.take",
+  "id": "msg_01HZXSNIP",
+  "body": {
+    "display": 1,
+    "area": {
+      "x": 0.25,
+      "y": 0.1,
+      "width": 0.5,
+      "height": 0.4
+    }
+  }
+}

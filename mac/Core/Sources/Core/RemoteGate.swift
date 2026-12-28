@@ -1,48 +1,6 @@
 import Crypto
 import Foundation
 
-/// What the phone may do on this Mac. There is no way to run anything else.
-public enum RemoteAction: Equatable, Sendable {
-    case status, lock
-    case awake(Bool)
-    /// From 0 to 100.
-    case volume(Int)
-    /// Whether this Mac watches itself while it is locked.
-    case watch(Bool)
-    /// The phone has unlocked this Mac, and its person wants it to stay so. For control only.
-    case keepUnlocked
-    /// Whether the displays of this Mac are black for everybody in the room. For control only.
-    case curtain(Bool)
-}
-
-public struct RemoteStatus: Equatable, Sendable {
-    public enum Watch: String, Sendable {
-        case active = "on"
-        case off
-        /// The camera has to be allowed at this Mac first.
-        case notAllowed = "not_allowed"
-    }
-
-    /// Nil if the speakers have no volume to set.
-    public let volume: Int?
-    public let isAwake: Bool
-    /// Whether this Mac shows its lock screen.
-    public let isLocked: Bool
-    public let watch: Watch
-    /// Whether its displays are black, although the phone sees everything.
-    public let isCovered: Bool
-
-    public init(
-        volume: Int?, isAwake: Bool, isLocked: Bool = false, watch: Watch = .off, isCovered: Bool = false
-    ) {
-        self.isCovered = isCovered
-        self.watch = watch
-        self.volume = volume
-        self.isAwake = isAwake
-        self.isLocked = isLocked
-    }
-}
-
 /// What an open gate is good for. Each has a key of its own on the phone.
 public enum RemotePurpose: String, Sendable {
     /// Lock, volume, sleep, and the agent's plans.
@@ -156,7 +114,10 @@ public actor RemoteGate {
         allowed = new
     }
 
-    func answer(_ json: Data?, from phone: Fingerprint, mac: Fingerprint) async -> LinkReply {
+    /// `knowsQuick` is about the phone's app. Earlier versions refuse an answer with anything new in it.
+    func answer(
+        _ json: Data?, from phone: Fingerprint, mac: Fingerprint, knowsQuick: Bool = false
+    ) async -> LinkReply {
         guard let json, let message = RemoteMessage(json: json) else { return LinkReply(status: 400) }
         load()
         switch message {
@@ -165,9 +126,10 @@ public actor RemoteGate {
         case .enroll(let key):
             return await enroll(key, for: phone)
         case .open(let answered, let signature):
-            return await open(answered, signature, from: phone, mac: mac)
+            guard let token = await open(answered, signature, from: phone, mac: mac) else { return idle(phone) }
+            return await status(after: .status, knowsQuick: knowsQuick, extra: ["token": token])
         case .command(let token, let action):
-            return await obey(action, token, from: phone)
+            return await obey(action, token, from: phone, knowsQuick: knowsQuick)
         }
     }
 
@@ -203,9 +165,10 @@ public actor RemoteGate {
         return idle(phone)
     }
 
+    /// The token of the open remote, or nil if it stays closed.
     private func open(
         _ answered: String, _ signature: Data, from phone: Fingerprint, mac: Fingerprint
-    ) async -> LinkReply {
+    ) async -> String? {
         let expected = nonce
         // It works once, also if the signature is wrong.
         nonce = nil
@@ -215,15 +178,17 @@ public actor RemoteGate {
               key.isValidSignature(signed, for: Self.proof(purpose, mac: mac, nonce: answered))
         else {
             log("Refused to open the remote")
-            return idle(phone)
+            return nil
         }
         let token = Self.random()
         session = Session(phone: phone, token: Array(token.utf8), end: now().addingTimeInterval(purpose.patience))
         await hooks.openUntil(session?.end)
-        return await status(after: .status, extra: ["token": token])
+        return token
     }
 
-    private func obey(_ action: RemoteAction?, _ token: String, from phone: Fingerprint) async -> LinkReply {
+    private func obey(
+        _ action: RemoteAction?, _ token: String, from phone: Fingerprint, knowsQuick: Bool
+    ) async -> LinkReply {
         guard await admits(token, from: phone, isUse: false) else {
             if let end = session?.end, now() >= end { await close() }
             return idle(phone)
@@ -234,7 +199,7 @@ public actor RemoteGate {
         }
         session?.end = now().addingTimeInterval(purpose.patience)
         await hooks.openUntil(session?.end)
-        return await status(after: action)
+        return await status(after: action, knowsQuick: knowsQuick)
     }
 
     /// Whether this token belongs to the open remote of this phone. With `isUse`, it stays open longer.
@@ -257,12 +222,15 @@ public actor RemoteGate {
         await hooks.openUntil(nil)
     }
 
-    private func status(after action: RemoteAction, extra: [String: Any] = [:]) async -> LinkReply {
+    private func status(
+        after action: RemoteAction, knowsQuick: Bool, extra: [String: Any] = [:]
+    ) async -> LinkReply {
         let status = await hooks.act(action)
         var body: [String: Any] = ["state": "open", "seconds": Int(purpose.patience), "awake": status.isAwake]
         if purpose == .control, status.isLocked { body["locked"] = true }
         if purpose == .control, status.isCovered { body["curtain"] = true }
         if purpose == .remote { body["guard"] = status.watch.rawValue }
+        if purpose == .remote, knowsQuick, let quick = status.quick { body.merge(quick.fields) { $1 } }
         if let volume = status.volume { body["volume"] = min(max(volume, 0), 100) }
         return reply(body.merging(extra) { $1 })
     }
@@ -332,6 +300,12 @@ enum RemoteMessage: Equatable {
             case ("curtain_off", true): self = .command(token: token, .curtain(false))
             case ("guard_on", true): self = .command(token: token, .watch(true))
             case ("guard_off", true): self = .command(token: token, .watch(false))
+            case ("mute_on", true): self = .command(token: token, .mute(true))
+            case ("mute_off", true): self = .command(token: token, .mute(false))
+            case ("play", true), ("next", true), ("previous", true):
+                guard let key = MediaKey(rawValue: action) else { return nil }
+                self = .command(token: token, .press(key))
+            case ("display_off", true): self = .command(token: token, .displayOff)
             case ("volume", false):
                 guard let value, (0...100).contains(value) else { return nil }
                 self = .command(token: token, .volume(value))

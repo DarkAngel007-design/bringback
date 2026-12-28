@@ -11,16 +11,30 @@ import Testing
         ("Hey bring back, open Mail. Hey, bring back, open Notes.", "open Notes."),
         // What macOS makes of "Hey" now and then.
         ("Here, bring back, open Spotify.", "open Spotify."), ("He'd bring back open Spotify.", "open Spotify."),
-        ("Bring back, open Spotify.", "open Spotify."), ("Bring back.", "")
+        ("Bring back, open Spotify.", "open Spotify."), ("Okay, bring back.", "")
     ])
     func theNameIsFound(text: String, words: String) { #expect(WakeName.words(in: text) == words) }
 
     @Test(arguments: [
         "Please bring back the book tomorrow and open Spotify.", "We should bring back the old design.", "Hey",
         "Bring back the old design.", "I think he'd bring back the car.",
-        "They, bring back", "Hey, bring backup", "I said okay bring back the car", ""
+        "They, bring back", "Hey, bring backup", "I said okay bring back the car", "",
+        // Somebody talks about the app, or about something else that comes back.
+        "Bring back.", "Bringback restarted.", "Bringback, that's the app.", "Okay, bring back the old design.",
+        "Okay, Bringback is on your phone now.", "He'd bring back the old phone.", "Okay. Bringback can do that.",
+        "Hey, bring back the old version!", "Hey, Bringback was updated.", "It's called hey bring back.",
+        "Hi. Bringback runs on the Mac."
     ])
     func otherWordsAreNotTheName(text: String) { #expect(WakeName.words(in: text) == nil) }
+
+    /// More words are coming, and only they show whether somebody has called.
+    @Test(arguments: ["Bring back", "Okay, bring back", "He'd bring back", "Here, bring back", "Bringback,"])
+    func halfASentenceIsNoCallYet(text: String) { #expect(WakeName.words(in: text, isFinal: false) == nil) }
+
+    @Test func theRealCallCountsAtOnce() {
+        #expect(WakeName.words(in: "Hey, bring back", isFinal: false)?.isEmpty == true)
+        #expect(WakeName.words(in: "Okay, bring back, open", isFinal: false) == "open")
+    }
 
     @Test(arguments: [
         "nothing", "Never mind.", "No, no, nothing.", "Sorry, wrong call.", "I wasn't talking to you.", "not you",

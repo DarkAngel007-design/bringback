@@ -34,7 +34,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -65,13 +64,8 @@ object Pictures {
     /** No picture is no problem. The ending of the name is shown then. */
     private fun quietly(load: () -> ImageBitmap?): ImageBitmap? = try {
         load()
-    } catch (_: IOException) {
-        null
-    } catch (_: SecurityException) {
-        null
-    } catch (_: IllegalArgumentException) {
-        null
-    } catch (_: UnsupportedOperationException) {
+    } catch (_: Exception) {
+        // Another app gives us the picture, and whatever goes wrong there comes out here.
         null
     }
 }

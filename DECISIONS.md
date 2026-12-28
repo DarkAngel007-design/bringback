@@ -1029,6 +1029,8 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **What a test showed:** With four computer voices, Apple's recognition wrote "Hey Bringback" as "Hey, bring back" or "Okay, bring back" every time, also with the name given as a hint. So the app has to look for those words, and only at the start of what somebody says. It needed less than 0.1 seconds for 3 seconds of speech. This API needs macOS 26.
 
+**Changed on 2026-12-28:** It woke up when somebody only talked about the app. Words arrive one by one, and "Bring back" counted before the rest of the sentence was there. Now only "Hey" and the name count at once. "Okay", "Here" and other things that macOS writes for "Hey" count only if a request follows, or if nothing else is said. If "Hey, bring back" goes on with "the old one", the panel goes away. The name alone, without a greeting, does not count any more. Three computer voices with 14 sentences each went through Apple's recognition: all calls were heard, and nothing else.
+
 **How it is built:** The app takes the Mac's own microphone, because the one in Bluetooth headphones makes music sound bad while it is on. Apple's `SpeechDetector` lets only speech through. Without it, macOS wrote "Yeah" in a silent room. Words without the name go nowhere, and none are written to the log. A pause of about two seconds ends the request. A question from the agent is answered without the name. "Never mind" closes the panel. So far the plan is only shown, and nothing runs.
 
 **What the second test showed:** Computer voices were played from files into the same code as the microphone's, with the real Qwen behind it. An ordinary sentence with "bring back" in it did nothing. Two requests, one with a pause after the name, gave the right plans, after 5 seconds and after 15 when the model had to load first. The app itself used about 2% of one processor core. What Apple's speech service uses on top is not measured, and neither is a real voice or a noisy room.
@@ -1245,6 +1247,128 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 **Other options:** Only darkening, which other apps undo. Turning the display off, which also ends the picture for the phone. Another user session, as in Apple's Remote Desktop, which only Apple can do.
 
 **Cost:** If the app ends by itself while the screen is black, macOS shows the screen again without locking it. Sound is not hidden, but it can play on the phone. Whoever stands behind the phone still sees it.
+
+## 077: A player that stays with the phone's microphone
+**Status:** Fixed on 2026-12-28, after the owner spoke to an app on the Mac from away and no text came
+
+**Why:** The voice was played into our microphone with Apple's `AVAudioEngine`. When the Mac's microphone changes, that goes back to the Mac's own speaker and stops. The change is exactly what happens here, so the voice ended after half a second. The app still said that the phone was the microphone, and other apps heard silence.
+
+**How:** Apple's older `AudioQueue`, which can be tied to one device and stays there. If it takes none of the voice for a second, the app writes that into the log and begins again with a new one. If there is no new one, the phone is told, as when the driver is missing.
+
+**Other options:** Starting `AVAudioEngine` again after each change. It would play the voice through the Mac's speaker until it is back in place. Changing the microphone first and waiting a moment, which breaks again with the next change.
+
+**Tests:** `BRINGBACK_CHANGE_MICROPHONE=1 pytest scripts/tests/test_microphone.py` plays a tone as the phone and listens as an app would. It needs the driver and changes the Mac's microphone for three seconds, so it runs only when asked for.
+
+---
+
+## 078: The phone as a call when it is microphone and speaker
+**Status:** Asked for by the owner on 2026-12-28, after what the Mac said came back as if they had said it
+
+**Why:** The phone's microphone hears its own speaker. An app that listens on the Mac then takes the Mac's voice for the person's, which is annoying in a conversation and dangerous where words can approve something. Android can take the echo out, but only if it knows of a call. Our app asked for the microphone of a call and played the sound as music, so Android did not know what to take out.
+
+**How:** With both on, the phone tells Android that there is a call on its speaker, and plays the sound as part of it. With only one of them, or with headphones, nothing changes, because the sound is better outside of a call.
+
+**Other options:** Our own echo removal, which is hard to do well and has to be tuned for each phone. Silencing the microphone while the Mac plays something, so that nobody can interrupt. That is what is left if a phone does it badly.
+
+**Cost:** With both on, music sounds like a call, and the phone's volume keys change the volume of calls. A Bluetooth speaker counts as headphones, because Android does not tell them apart, so its echo stays. How well it works depends on the phone.
+
+---
+
+## 079: The phone draws the pointer, and shows any display
+**Status:** Asked for by the owner on 2026-12-28
+
+**Why:** The pointer was part of the recorded picture. It had to travel to the Mac, be recorded and come back, while the ring on the phone followed the finger at once, so the two never were in the same place. And people with more than one display could see only the main one.
+
+**How:** The phone asks for a picture without the pointer, and draws one where the finger wants it. It also says which display it wants, and the Mac says how many there are. Both are headers and no new fields, so that phones and Macs with the version before still understand each other. Places then mean that display.
+
+**Other options:** A faster picture, which can never be as fast as the finger. All displays at once, which would be too small to read on a phone, as the owner said.
+
+**Cost:** The pointer stays an arrow, also over text and links. What it drags still comes with the picture, a moment later. If somebody moves the Mac's own mouse, the phone does not show that.
+
+---
+
+## 080: Buttons as narrow as the person wants
+**Status:** Asked for by the owner on 2026-12-28
+
+**How:** With the phone on its side, a bar between the picture and the buttons can be dragged. Below the width that the words need, it becomes a strip of icons. A tap does the same, for people who cannot drag. What does not fit into a strip, such as the list of apps, makes it wide for as long as it is open.
+
+**Other options:** Hiding the buttons completely. On a phone, the picture is then no larger than with the strip, because its height is the limit, and the way back would be hard to find.
+
+---
+
+## 081: No accessibility service in the app that people download
+**Status:** Done on 2026-12-28, after a tester on a Samsung phone with Android 17 saw "App not installed". Without the service, it installed there
+
+**Why:** In some countries, among them India since 2024, Google Play Protect refuses every app that comes from a browser, a chat or a file manager and has an accessibility service. Ours is only for the Mac's mouse and keyboard on the phone (057). Over a cable, the same app installs, so nobody here had noticed. After Play Protect says no, Android only shows "App not installed".
+
+**How:** The beta script builds with `-PwithoutTouch`. The service has a manifest of its own, which is left out then, and the app says so when somebody wants to use the mouse. The script refuses to pack an app that still has the service. Built from the source, everything is there.
+
+**Other options:** Asking testers to install over a cable, or to turn Play Protect off. The first is too much to ask, and the second makes their phones less safe. Asking Google for an exception, which can come later and does not help now.
+
+**Cost:** The download lacks one feature. Play Protect still recommends a scan for an app that it does not know, and people have to find "Install without scanning" behind "More details", or let it be scanned.
+
+---
+
+## 082: No more pixels than the phone's video chip can draw
+**Status:** Done on 2026-12-28, after the app closed on a OnePlus with Android 14
+
+**Why:** The app took 2400 pixels for something that every phone can draw, and asked for 4K if any decoder promised it. Phones also have a decoder in software, which promises a lot and is far too slow. The chip of a common mid-range phone stops at 1920 × 1088 and refuses more with an error that the app did not expect.
+
+**How:** Only the video chip is asked. The phone names a box, and the Mac makes its picture small enough for both sides of it. If a phone refuses all the same, the next smaller box is tried. As a display, the phone asks for its own shape in a size that it can draw.
+
+**Other options:** HEVC, which many chips draw in larger sizes. It would need a second way through encoder and decoder. Drawing in software, which is too slow for a screen that moves.
+
+**Cost:** On such phones, small text on a large Mac display is softer, and one has to zoom in more. The picture has not been seen on such a phone yet.
+
+---
+
+## 083: More quick controls, and how old and new apps get along
+**Status:** Asked for by the owner on 2026-12-28
+
+**How:** The remote can press the Mac's keys for music, mute it and turn its display off, and it hears of the battery. The keys work with whatever plays, so nothing has to know Spotify or Music. macOS allows them only under Accessibility, which seeing and controlling needs as well. Without it, the phone says so and does not pretend.
+
+The phone refuses an answer with a field that it does not know. So it says with the header `Remote: 2` that it knows the new ones, and the Mac sends them only then. A phone or a Mac with the version before goes on as it did.
+
+**Other options:** Asking the music apps themselves, which needs a permission for each. Brightness, which has no official way and could break with every macOS. Do Not Disturb, which Apple gives no app.
+
+**Cost:** Whether turning the display off also locks the Mac depends on its settings, as when it goes dark by itself.
+
+---
+
+## 084: The phone's earphones as a place for sound
+**Status:** Asked for by the owner on 2026-12-28
+
+**How:** Speaker and microphone each have a menu: the Mac, this phone, and the earphones by their name. Whoever chooses the phone while no earphones are there gets the sound in them once they connect, as with everything else on a phone, and back on the phone when they go. The microphone does not move by itself, because Bluetooth carries a voice only as part of a call, and then all sound is worse. The menu says that.
+
+Whether Android has to believe in a call (078) now follows from where both are. On the phone's own speaker, any microphone of the phone could hear it. With good headphones for the sound and the phone as microphone, no call is needed.
+
+**Other options:** Android's own menu for sound outputs, which knows nothing of microphones. One choice for both, which would force the sound of a call on people who only want to listen.
+
+**Cost:** Android does not tell a wireless speaker from earphones. If several are connected, only one is offered, with a cable first.
+
+---
+
+## 085: A snip instead of a screenshot
+**Status:** Agreed with the owner on 2026-12-28
+
+**Why:** A whole display is hard to read on a phone, and shows more than one wants to pass on.
+
+**How:** The frame is drawn on the picture in See and Control, so it needs the finger and not only the PIN. The phone sends it in shares of the display with `snip.take`. The Mac takes a new picture of that part in full quality, without its pointer and without what no phone gets to see, and sends it like any other file. Its own copy is deleted once it has arrived, or when the app starts the next time.
+
+**Other options:** Cutting it out of the video on the phone, which is quicker and blurred. A button in Quick Controls, where one cannot see what is taken and a PIN would be enough.
+
+**Cost:** The Mac takes the picture a moment after the finger lets go. What moves has moved on by then.
+
+---
+
+## 086: Five buttons, and the rest behind them
+**Status:** Asked for by the owner on 2026-12-28, who found the page suffocating
+
+**How:** Below the picture, or beside it, are only Keyboard, Shortcuts, Apps, Snip and More. Zoom, the display and turning are at the top, because they are about the picture. One page opens at a time, with its name and a way back. If the Mac hears the phone, or its screen is black, a coloured button at the top says so, because that must not hide behind More.
+
+**Other options:** Letting people arrange the buttons themselves, which is work before it is of any use. Smaller buttons, which are the opposite of what thumbs need.
+
+**Cost:** Copy and paste are one tap further away. The page with the shortcuts stays open until it is closed.
 
 ---
 

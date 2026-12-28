@@ -25,7 +25,7 @@ public struct ScreenPart: Equatable, Sendable {
     }
 
     /// As it travels.
-    var bytes: ByteBuffer {
+    package var bytes: ByteBuffer {
         var bytes = ByteBuffer()
         bytes.writeInteger(kind.rawValue)
         bytes.writeInteger(UInt32(data.count))
@@ -69,7 +69,7 @@ public final class ScreenFeed: @unchecked Sendable {
     private let more: () async throws -> ByteBuffer?
     private var parts = ScreenParts()
 
-    init(more: @escaping () async throws -> ByteBuffer?) {
+    package init(more: @escaping () async throws -> ByteBuffer?) {
         self.more = more
     }
 

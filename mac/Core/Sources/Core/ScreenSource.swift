@@ -6,11 +6,22 @@ public struct DisplayRequest: Equatable, Sendable {
     public let height: Int
     /// Over the internet, a smaller picture is smoother.
     public let isLow: Bool
+    /// The phone draws the pointer itself, where the finger wants it. In the picture, it would always come late.
+    public internal(set) var hidesPointer = false
+    /// Which display of this Mac, beginning with the main one.
+    public package(set) var number = 0
 
     public init(width: Int, height: Int, isLow: Bool) {
         self.width = width
         self.height = height
         self.isLow = isLow
+    }
+
+    /// How much smaller a display has to become to fit into what the phone can draw. A display may stand upright, and
+    /// video chips do not mind. Never more than 1.
+    public func scale(width: Double, height: Double) -> Double {
+        let (long, short) = (Double(max(self.width, self.height)), Double(min(self.width, self.height)))
+        return min(1, long / max(width, height), short / min(width, height))
     }
 
     /// Refuses anything the schema refuses.
@@ -34,11 +45,18 @@ public protocol ScreenSource: Sendable {
     func next() async -> ScreenPart?
     /// Called once, when nobody looks any more.
     func close() async
+    /// How many displays the phone can choose from.
+    var displays: Int { get }
+}
+
+extension ScreenSource {
+    public var displays: Int { 1 }
 }
 
 /// Shows something only for as long as the gate is open. Looking counts as use, so it stays open meanwhile.
 actor GuardedScreen: ScreenSource {
     private let screen: any ScreenSource
+    nonisolated var displays: Int { screen.displays }
     private let gate: RemoteGate
     private let token: String
     private let phone: Fingerprint

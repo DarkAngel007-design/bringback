@@ -9,6 +9,8 @@ public struct PictureDesk: Sendable {
     /// Returns once the voice is over, or false at once if this Mac cannot take it.
     public typealias Voice = @Sendable (ScreenFeed) async -> Bool
     public typealias Unlock = @Sendable (UnlockPassword) async -> UnlockResult
+    /// Takes a picture of a part of the screen and sends it to the phone. False if macOS did not let us.
+    public typealias Snip = @Sendable (SnipRequest) async -> Bool
 
     private let takeScreen: (@Sendable (ScreenFeed) async -> Bool)?
     private let giveDisplay: Give?
@@ -18,6 +20,7 @@ public struct PictureDesk: Sendable {
     private let unlock: Unlock?
     private let giveSound: Sound?
     private let takeVoice: Voice?
+    private let snip: Snip?
 
     /// What is left out is refused.
     ///
@@ -26,10 +29,11 @@ public struct PictureDesk: Sendable {
     /// `control` decides about the phone as pointer and keyboard, and `giveScreen` shows it the main display.
     /// `desk` knows the open apps and their menus, and `unlock` types at the lock screen.
     /// `giveSound` is what this Mac plays, and `takeVoice` makes the phone its microphone.
+    /// `snip` sends a picture of a part of the screen.
     public init(
         takeScreen: (@Sendable (ScreenFeed) async -> Bool)? = nil, giveDisplay: Give? = nil,
         control: RemoteGate? = nil, giveScreen: Give? = nil, desk: Desk? = nil, unlock: Unlock? = nil,
-        giveSound: Sound? = nil, takeVoice: Voice? = nil
+        giveSound: Sound? = nil, takeVoice: Voice? = nil, snip: Snip? = nil
     ) {
         self.takeScreen = takeScreen
         self.giveDisplay = giveDisplay
@@ -39,6 +43,7 @@ public struct PictureDesk: Sendable {
         self.unlock = unlock
         self.giveSound = giveSound
         self.takeVoice = takeVoice
+        self.snip = snip
     }
 
     /// Nil if the request is about something else.
@@ -55,12 +60,16 @@ public struct PictureDesk: Sendable {
             return await answerDesk(request)
         case "/v1/unlock":
             return await answerUnlock(request)
+        case "/v1/snip": return await answerSnip(request)
         case "/v1/sound": return await answerSound(request)
         case "/v1/microphone": return await answerVoice(request)
         case "/v1/display":
-            guard let json = await request.body.message(), let wanted = DisplayRequest(json: json)
+            guard let json = await request.body.message(), var wanted = DisplayRequest(json: json)
             else { return LinkReply(status: 400) }
             if let token = request.headers.first(name: "Control-Token") {
+                // Earlier versions of the phone app do not say so, and still need it in the picture.
+                wanted.hidesPointer = request.headers.first(name: "Pointer") == "phone"
+                wanted.number = request.headers.first(name: "Display").flatMap(Int.init) ?? 0
                 return await show(wanted, to: request.device, token: token)
             }
             return await giveDisplay?(wanted).map(LinkReply.init(showing:)) ?? LinkReply(status: 409)
@@ -84,6 +93,16 @@ public struct PictureDesk: Sendable {
         } catch {
             return LinkReply(status: 409)
         }
+    }
+
+    private func answerSnip(_ request: LinkRequest) async -> LinkReply? {
+        guard let snip, let control else { return nil }
+        guard let token = request.headers.first(name: "Control-Token"),
+              await control.admits(token, from: request.device, isUse: true)
+        else { return LinkReply(status: 403) }
+        guard let json = await request.body.message(), let wanted = SnipRequest(json: json)
+        else { return LinkReply(status: 400) }
+        return LinkReply(status: await snip(wanted) ? 200 : 409, json: ["v": 1])
     }
 
     private func answerSound(_ request: LinkRequest) async -> LinkReply? {

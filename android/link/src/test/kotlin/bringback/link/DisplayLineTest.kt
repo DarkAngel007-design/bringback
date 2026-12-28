@@ -32,7 +32,10 @@ class DisplayLineTest {
             }
         }
         shown.await()
-        assertEquals(mapOf("width" to "2340", "height" to "1080", "low" to "1"), mac.ask("display") - "closed")
+        assertEquals(
+            mapOf("width" to "2340", "height" to "1080", "low" to "1", "number" to "0", "hides" to "0"),
+            mac.ask("display") - "closed"
+        )
         mac.ask("display off")
         holding.join()
         assertEquals(listOf(Kind.SETUP to 3, Kind.KEY to 200_000, Kind.ALIVE to 0), parts.take(3))

@@ -32,10 +32,14 @@ class TouchActivity : ComponentActivity() {
             BringbackTheme {
                 // Gives the words their colour, in the dark as well.
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    Explanation({
-                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                        finish()
-                    }, ::finish)
+                    if (BuildConfig.HAS_TOUCH) {
+                        Explanation(R.string.touch_text, R.string.touch_open, {
+                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            finish()
+                        }, ::finish)
+                    } else {
+                        Explanation(R.string.touch_left_out, R.string.done, ::finish)
+                    }
                 }
             }
         }
@@ -43,7 +47,7 @@ class TouchActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Explanation(open: () -> Unit, close: () -> Unit) {
+private fun Explanation(text: Int, button: Int, press: () -> Unit, close: (() -> Unit)? = null) {
     Stage(
         above = {
             Text(
@@ -55,15 +59,15 @@ private fun Explanation(open: () -> Unit, close: () -> Unit) {
         below = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
-                    stringResource(R.string.touch_text, stringResource(R.string.app_name)),
+                    stringResource(text, stringResource(R.string.app_name)),
                     style = MaterialTheme.typography.bodyLarge
                 )
-                BigButton(stringResource(R.string.touch_open), open)
-                QuietButton(stringResource(R.string.touch_no), close)
+                BigButton(stringResource(button), press)
+                if (close != null) QuietButton(stringResource(R.string.touch_no), close)
             }
         }
     ) {
-        WaveButton(stringResource(R.string.touch_open), 180.dp, open) {
+        WaveButton(stringResource(button), 180.dp, press) {
             Icon(painterResource(R.drawable.ic_pointer), null, Modifier.size(84.dp), MaterialTheme.berry.onColor)
         }
     }

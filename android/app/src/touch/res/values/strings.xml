@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="touch_summary">Click and type here from your Mac, while it shows your screen</string>
+    <string name="touch_description">With this, the mouse and keyboard of your paired Mac work on this phone while your Mac shows its screen. At any other time it does nothing. It cannot read your screen.</string>
+</resources>

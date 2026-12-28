@@ -6,6 +6,7 @@ import bringback.link.Job
 import bringback.link.JobState
 import bringback.link.RemoteAction
 import bringback.link.RemoteState
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -27,6 +28,7 @@ class RemoteModelTest {
 
         var job: Job? = null
         var answersPlan = "plan_1"
+        var quick: RemoteState.Quick? = null
 
         override suspend fun job() = job
 
@@ -37,7 +39,12 @@ class RemoteModelTest {
 
         override suspend fun hello() = state
 
-        override suspend fun enroll() = enrolled.also { said += "enroll" }
+        var problem: IOException? = null
+
+        override suspend fun enroll() = enrolled.also {
+            said += "enroll"
+            problem?.let { throw it }
+        }
 
         override suspend fun open(nonce: String) = if (isUnlocked) RemoteState.Open(120, 30, false) else null
 
@@ -48,7 +55,7 @@ class RemoteModelTest {
             ) {
                 RemoteState.Ready("m")
             } else {
-                RemoteState.Open(120, value ?: 30, false)
+                RemoteState.Open(120, value ?: 30, false, quick = quick)
             }
         }
     }
@@ -58,6 +65,19 @@ class RemoteModelTest {
     private fun TestScope.unlocked() = RemoteModel(backgroundScope, world).apply {
         unlock()
         runCurrent()
+    }
+
+    /** It is a part of Android that can be busy or gone for a moment. */
+    @Test
+    fun `a key store that does not answer only keeps it locked`() = runTest {
+        world.state = RemoteState.Off
+        world.problem = IOException("No key")
+        val model = unlocked()
+        assertEquals(Screen.Locked(Problem.NOT_UNLOCKED), model.screen.value)
+        world.problem = null
+        model.unlock()
+        runCurrent()
+        assertIs<Screen.Open>(model.screen.value)
     }
 
     @Test
@@ -95,6 +115,28 @@ class RemoteModelTest {
         assertEquals(listOf("enroll"), world.said)
         world.enrolled = RemoteState.Refused
         assertEquals(Screen.Locked(Problem.REFUSED), unlocked().screen.value)
+    }
+
+    @Test
+    fun `muting shows at once, and only where the Mac can do it`() = runTest {
+        val model = unlocked()
+        model.press(RemoteAction.MUTE)
+        assertEquals(null, assertIs<Screen.Open>(model.screen.value).quick)
+        runCurrent()
+        world.quick = RemoteState.Quick(true, false, 82, true)
+        model.press(RemoteAction.STATUS)
+        runCurrent()
+        model.press(RemoteAction.MUTE)
+        assertEquals(true, assertIs<Screen.Open>(model.screen.value).quick?.isMuted)
+        runCurrent()
+        model.press(RemoteAction.VOLUME, 20)
+        assertEquals(false, assertIs<Screen.Open>(model.screen.value).quick?.isMuted)
+        runCurrent()
+        world.quick = RemoteState.Quick(true, null, null, false)
+        model.press(RemoteAction.STATUS)
+        runCurrent()
+        model.press(RemoteAction.MUTE)
+        assertEquals(null, assertIs<Screen.Open>(model.screen.value).quick?.isMuted)
     }
 
     private fun waiting(plan: String) = Job(

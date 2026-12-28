@@ -27,7 +27,7 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `remote.hello` | Phone to Mac | May this phone control you? This and the next three are sent with `POST /v1/remote` |
 | `remote.enroll` | Phone to Mac | Here is the key that opens the remote. Ask your person |
 | `remote.open` | Phone to Mac | My person has unlocked it, and here is the proof |
-| `remote.command` | Phone to Mac | Lock the screen, stay awake, watch, or set the volume |
+| `remote.command` | Phone to Mac | Lock the screen, stay awake, watch, set the volume, mute, play or skip, or turn the display off |
 | `remote.reply` | Mac to phone | The remote is off, ready, refused or open |
 | `anywhere.hello` | Phone to Mac | This is how you find me from anywhere |
 | `anywhere.reply` | Mac to phone | You may come from anywhere, and find me like this. Or not |
@@ -41,10 +41,13 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `desk.ask` | Phone to Mac | Which apps are open, or what is in the menus? This and the next one are sent with `POST /v1/desk` |
 | `desk.do` | Phone to Mac | Bring this app to the front, or choose this in its menu |
 | `desk.state` | Mac to phone | The open apps, or the menus of the one in front |
+| `snip.take` | Phone to Mac | Send me a picture of this part of the screen. Sent with `POST /v1/snip` |
 | `unlock.ask` | Phone to Mac | Type this password at your lock screen. Sent with `POST /v1/unlock` |
 | `unlock.reply` | Mac to phone | It is unlocked, or why it is not |
 | `guard.alert` | Mac to phone | Somebody is at the locked Mac, with a photo. Sent with `POST /v1/guard` |
 | `pair.end` | Either way | The person has unpaired here, so you are not paired any more either. Said on the open line, and with `POST /v1/unpair` in either direction if there is none |
+
+A phone that knows `media`, `muted`, `battery` and `charging` in `remote.reply` says so with the header `Remote: 2`. The Mac leaves them out otherwise, because earlier versions refuse what they do not know. If they are missing although the phone has asked, the Mac is the older one.
 
 ## The phone's screen
 
@@ -67,7 +70,9 @@ The same parts go the other way when the phone is a display for the Mac. After `
 
 This has a lock of its own. The phone uses `remote.hello`, `remote.enroll`, `remote.open` and `remote.command` with `POST /v1/control` in place of `/v1/remote`, and signs `bringback control 1` in place of `bringback remote 1`, with another key that only a finger can use, and not the PIN. The only commands there are `status`, `close` and `keep_unlocked`.
 
-With the token from that, `control.input` goes over the open line. `POST /v1/display` with the header `Control-Token` answers with the picture of the Mac's main display, without anybody having to ask for it at the Mac.
+With the token from that, `control.input` goes over the open line. `width` and `height` in `display.open` are the most that the phone can draw, and the Mac's picture fits into both, however its display is turned. `POST /v1/display` with the header `Control-Token` answers with the picture of the Mac's main display, without anybody having to ask for it at the Mac. With the header `Pointer: phone`, the Mac leaves its pointer out of the picture, because the phone draws it where the finger wants it. A Mac that does not know this header still shows it. The header `Display` says which of the Mac's displays to show, with 0 for the main one. The Mac's answer says in `Displays` how many there are, and from then on `at` in `control.input` means a place on the one it shows
+
+`snip.take` with `POST /v1/snip` and the header `Control-Token` asks for a picture of a part of a display. The Mac answers 200 once it has taken it, and then sends it with `file.offer` like any other file. It answers 409 if macOS does not let it take the picture
 
 ## Sound
 

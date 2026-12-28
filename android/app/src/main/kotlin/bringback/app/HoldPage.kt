@@ -61,7 +61,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import bringback.link.LiveMessage
 import java.io.ByteArrayOutputStream
-import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -314,8 +313,7 @@ private fun smallJpeg(context: Context, uri: Uri): ByteArray? = try {
     sequenceOf(75, 50, 25).map { quality ->
         ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
     }.firstOrNull { it.size <= LiveMessage.LONGEST_PREVIEW }
-} catch (_: IOException) {
-    null
-} catch (_: SecurityException) {
+} catch (_: Exception) {
+    // Another app gives us the picture, and whatever goes wrong there comes out here.
     null
 }

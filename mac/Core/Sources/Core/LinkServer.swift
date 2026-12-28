@@ -78,7 +78,10 @@ public actor LinkServer {
             }
             if let reply = await pictures.answer(request, mac: identity.fingerprint) { return reply }
             if let remote, request.method == "POST", request.path == "/v1/remote" {
-                return await remote.answer(request.body.message(), from: request.device, mac: identity.fingerprint)
+                return await remote.answer(
+                    request.body.message(), from: request.device, mac: identity.fingerprint,
+                    knowsQuick: request.headers.first(name: "Remote") == "2"
+                )
             }
             if let jobs, request.path == "/v1/job" { return await jobs.answer(request) }
             return await receiver?.answer(request) ?? LinkReply(status: 404)

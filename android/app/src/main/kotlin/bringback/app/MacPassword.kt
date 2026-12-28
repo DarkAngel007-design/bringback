@@ -9,7 +9,6 @@ import android.util.Log
 import bringback.link.Fingerprint
 import java.io.File
 import java.io.IOException
-import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -31,13 +30,13 @@ class MacPassword(private val context: Context) {
     suspend fun read(mac: Fingerprint): String? {
         val cipher = try {
             val saved = file.readFully()
-            val key = store.getKey(NAME, null) as? SecretKey ?: throw IOException("The key is gone")
-            Cipher.getInstance(CIPHER).apply {
-                init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG, saved, 0, START))
-            } to saved.copyOfRange(START, saved.size)
+            keyStore {
+                val key = store.getKey(NAME, null) as? SecretKey ?: throw IOException("The key is gone")
+                Cipher.getInstance(CIPHER).apply {
+                    init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG, saved, 0, START))
+                } to saved.copyOfRange(START, saved.size)
+            }
         } catch (error: IOException) {
-            return unreadable(error)
-        } catch (error: GeneralSecurityException) {
             return unreadable(error)
         } catch (error: IllegalArgumentException) {
             return unreadable(error)
@@ -45,9 +44,11 @@ class MacPassword(private val context: Context) {
         val open = ask(cipher.first, R.string.unlock_mac, R.string.unlock_finger) ?: return null
         return try {
             // Encrypted for this Mac, so that no other one ever gets it.
-            open.updateAAD(mac.toString().encodeToByteArray())
-            open.doFinal(cipher.second).decodeToString()
-        } catch (error: GeneralSecurityException) {
+            keyStore {
+                open.updateAAD(mac.toString().encodeToByteArray())
+                open.doFinal(cipher.second).decodeToString()
+            }
+        } catch (error: IOException) {
             unreadable(error)
         }
     }
@@ -56,15 +57,15 @@ class MacPassword(private val context: Context) {
     suspend fun keep(password: String, mac: Fingerprint): Boolean {
         forget()
         return try {
-            val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.ENCRYPT_MODE, newKey()) }
+            val cipher = keyStore { Cipher.getInstance(CIPHER).apply { init(Cipher.ENCRYPT_MODE, newKey()) } }
             val open = ask(cipher, R.string.unlock_keep, R.string.unlock_keep_text) ?: return false
-            open.updateAAD(mac.toString().encodeToByteArray())
-            write(open.iv + open.doFinal(password.encodeToByteArray()))
+            val hidden = keyStore {
+                open.updateAAD(mac.toString().encodeToByteArray())
+                open.iv + open.doFinal(password.encodeToByteArray())
+            }
+            write(hidden)
             true
         } catch (error: IOException) {
-            unreadable(error)
-            false
-        } catch (error: GeneralSecurityException) {
             unreadable(error)
             false
         }
@@ -72,7 +73,12 @@ class MacPassword(private val context: Context) {
 
     fun forget() {
         file.delete()
-        store.deleteEntry(NAME)
+        try {
+            keyStore { store.deleteEntry(NAME) }
+        } catch (error: IOException) {
+            // Without the file, there is nothing left that it could open.
+            Log.w("Unlock", "Could not remove the key of the password", error)
+        }
     }
 
     private suspend fun ask(cipher: Cipher, title: Int, text: Int): Cipher? =

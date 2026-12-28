@@ -19,6 +19,9 @@
 //   call <port> <fingerprint>    connect to a device on this Mac and say hello
 //   find <fingerprint>           look for this phone on the network and report its address
 //   announce <port>              announce this Mac on the network, until the program ends
+//   microphone <seconds>         be a phone that is the microphone of this Mac, and report what apps hear. It needs the
+//                                driver, and really changes the microphone of this Mac for that long
+//   voice <seconds>              the same, without changing the microphone of this Mac
 //   memory                       the most memory this program has used, in MB
 //   pair <seconds>               start pairing and report the text of the QR code
 //   event                        wait for the next thing pairing would show the person
@@ -89,12 +92,17 @@ let liveEvents = live.events()
 // Stands in for the person at the Mac and for its speakers.
 let remoteLog = AsyncStream<String>.makeStream()
 nonisolated(unsafe) var welcomesRemote = true
+nonisolated(unsafe) var isMacMuted = false
 let gate = RemoteGate(store: MemoryStore(), hooks: .init(
     ask: { welcomesRemote },
     act: { action in
         remoteLog.continuation.yield("\(action)")
-        if case .volume(let volume) = action { return RemoteStatus(volume: volume, isAwake: false) }
-        return RemoteStatus(volume: 30, isAwake: action == .awake(true), watch: action == .watch(true) ? .active : .off)
+        if case .mute(let isMuted) = action { isMacMuted = isMuted }
+        let quick = RemoteStatus.Quick(mayPress: true, isMuted: isMacMuted, battery: .init(level: 82, isCharging: true))
+        if case .volume(let volume) = action { return RemoteStatus(volume: volume, isAwake: false, quick: quick) }
+        return RemoteStatus(
+            volume: 30, isAwake: action == .awake(true), watch: action == .watch(true) ? .active : .off, quick: quick
+        )
     },
     openUntil: { remoteLog.continuation.yield($0 == nil ? "closed" : "open") }
 ))
@@ -165,7 +173,13 @@ let sounds = Sounds()
         pictures: PictureDesk(
             takeScreen: { await screens.take($0) }, giveDisplay: { await displays.give($0) },
             control: controlGate, giveScreen: { await displays.give($0) }, desk: { try pretendDesk($0) },
-            unlock: { pretendUnlock($0) }, giveSound: { await sounds.give($0) }, takeVoice: { await sounds.take($0) }
+            unlock: { pretendUnlock($0) }, giveSound: { await sounds.give($0) }, takeVoice: { await sounds.take($0) },
+            snip: { request in
+                let isReal = await displays.isReal
+                return await pretendSnip(request, to: live.address, of: phones.current, isReal: isReal) {
+                    remoteLog.continuation.yield($0)
+                }
+            }
         ),
         turns: turns, log: log, isTrusted: { phones.contains($0) }
     )
@@ -367,6 +381,8 @@ func nextLine() async -> String? {
         await sounds.want(words[1])
         return ["ok": true]
     }
+    if words.first == "voice" { return try await tryPlayer(seconds: words.last.flatMap(Double.init) ?? 2) }
+    if words.first == "microphone" { return try await tryMicrophone(seconds: words.last.flatMap(Double.init) ?? 2) }
     if ["alert", "mac-locked", "mac-unlocked"].contains(words.first) { return try await runLocked(words) }
     return ["use", "waiting"].contains(words.first) ? try await runTurns(words) : try await run(words)
 }

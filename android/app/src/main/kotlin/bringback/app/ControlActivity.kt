@@ -1,6 +1,7 @@
 package bringback.app
 
 import android.Manifest
+import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.content.res.Configuration
@@ -69,6 +70,7 @@ class ControlActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        bringback.pages++
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // What is on the Mac does not belong into the list of recent apps, or into a screenshot by accident.
@@ -80,15 +82,21 @@ class ControlActivity : ComponentActivity() {
         // Before there is a picture, or it would have to connect twice.
         turnAsLastTime()
         val last = getPreferences(MODE_PRIVATE)
-        sound.speaker(last.getBoolean(SPEAKER, false))
-        sound.microphone(last.getBoolean(MICROPHONE, false) && mayRecord)
+        // Earlier versions only knew whether it was here. The sound then went to earphones, and the voice did not.
+        val hadSpeaker = if (last.getBoolean(SPEAKER, false)) SoundWish.HERE else SoundWish.MAC
+        val hadMicrophone = if (last.getBoolean(MICROPHONE, false)) SoundWish.PHONE else SoundWish.MAC
+        sound.speaker(last.wish(SPEAKER_WISH) ?: hadSpeaker)
+        sound.microphone((last.wish(MICROPHONE_WISH) ?: hadMicrophone).takeIf { mayRecord } ?: SoundWish.MAC)
         isPrivate = last.getBoolean(PRIVATE, false)
+        val sidebar = Sidebar(last.getFloat(SIDEBAR, Sidebar.USUAL)) { last.edit { putFloat(SIDEBAR, it) } }
         setContent {
             BringbackTheme {
                 BackHandler { leave() }
-                val choice = SoundChoice(sound.isMicrophone, sound.isSpeaker, ::chooseMicrophone, ::chooseSpeaker)
+                val choice = SoundChoice(sound.route, ::chooseMicrophone, ::chooseSpeaker)
                 val privacy = Privacy(isPrivate, ::choosePrivate)
-                ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, choice, privacy, ::turn, ::leave)
+                ControlPage(
+                    state, ::say, ::line, tools, ::unlock, ::unlockMac, choice, privacy, sidebar, ::turn, ::leave
+                )
                 LaunchedEffect(state) {
                     val open = state as? State.Open
                     if (open == null) sound.stop() else sound.start(MacAddress(open.address, open.port), open.token)
@@ -125,32 +133,41 @@ class ControlActivity : ComponentActivity() {
         }
     }
 
-    private val sound = MacSound(lifecycleScope, ::soundLine) {
-        chooseMicrophone(false)
-        toast(R.string.sound_missing)
+    private val speakerCall by lazy { SpeakerCall(this) }
+    private val sound = MacSound(lifecycleScope, { speakerCall }, ::soundLine) { isMicrophone ->
+        if (isMicrophone) chooseMicrophone(Spot.MAC) else chooseSpeaker(Spot.MAC)
+        toast(if (isMicrophone) R.string.sound_missing else R.string.sound_not_given)
     }
 
     private val mayRecord get() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PERMISSION_GRANTED
 
     /** Android's question lies on top of this page, and that is no reason to lock the Mac. */
     private var isAsking = false
+    private var wantedMicrophone = Spot.PHONE
     private val askToRecord = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isAllowed ->
         isAsking = false
-        if (isAllowed) chooseMicrophone(true) else toast(R.string.sound_not_allowed)
+        if (isAllowed) chooseMicrophone(wantedMicrophone) else toast(R.string.sound_not_allowed)
     }
 
-    private fun chooseMicrophone(isPhone: Boolean) {
-        if (isPhone && !mayRecord) {
+    private fun SharedPreferences.wish(key: String) =
+        getString(key, null)?.let { name -> SoundWish.entries.find { it.name == name } }
+
+    private fun chooseMicrophone(spot: Spot) {
+        if (spot != Spot.MAC && !mayRecord) {
             isAsking = true
+            wantedMicrophone = spot
             return askToRecord.launch(Manifest.permission.RECORD_AUDIO)
         }
-        getPreferences(MODE_PRIVATE).edit { putBoolean(MICROPHONE, isPhone) }
-        sound.microphone(isPhone)
+        // The phone's own microphone stays chosen when earphones come, because most of them make a voice worse.
+        val wish = SoundWish.of(spot, hasHeadset = true)
+        getPreferences(MODE_PRIVATE).edit { putString(MICROPHONE_WISH, wish.name) }
+        sound.microphone(wish)
     }
 
-    private fun chooseSpeaker(isPhone: Boolean) {
-        getPreferences(MODE_PRIVATE).edit { putBoolean(SPEAKER, isPhone) }
-        sound.speaker(isPhone)
+    private fun chooseSpeaker(spot: Spot) {
+        val wish = SoundWish.of(spot, sound.route.headset != null)
+        getPreferences(MODE_PRIVATE).edit { putString(SPEAKER_WISH, wish.name) }
+        sound.speaker(wish)
     }
 
     private fun choosePrivate(isOn: Boolean) {
@@ -267,7 +284,12 @@ class ControlActivity : ComponentActivity() {
         var now = remote.hello()
         if (now == RemoteState.Off) {
             state = State.Opening(isAsking = true)
-            now = remote.enroll(withContext(Dispatchers.IO) { key.load() })
+            val new = try {
+                withContext(Dispatchers.IO) { key.load() }
+            } catch (_: IOException) {
+                return State.Locked(R.string.control_not_unlocked)
+            }
+            now = remote.enroll(new)
         }
         if (now is RemoteState.Ready) {
             val nonce = now.nonce
@@ -310,6 +332,13 @@ class ControlActivity : ComponentActivity() {
 
         override fun choose(item: Desk.Item) = tellIfNot { address, token -> choose(address, token, item) }
 
+        override fun snip(display: Int, area: Desk.Area?) {
+            lifecycleScope.launch {
+                val isComing = ask { address, token -> snip(address, token, display, area) }
+                toast(if (isComing == true) R.string.snip_coming else R.string.snip_failed)
+            }
+        }
+
         private suspend fun <T> ask(question: suspend Desk.(MacAddress, String) -> T?): T? {
             val open = state as? State.Open ?: return null
             val (identity, mac) = load() ?: return null
@@ -343,6 +372,7 @@ class ControlActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        bringback.pages--
         sound.stop()
         remote?.let { remote ->
             bringback.later {
@@ -357,6 +387,9 @@ class ControlActivity : ComponentActivity() {
         const val IS_WIDE = "isWide"
         const val MICROPHONE = "isMicrophone"
         const val SPEAKER = "isSpeaker"
+        const val MICROPHONE_WISH = "microphoneWish"
+        const val SPEAKER_WISH = "speakerWish"
         const val PRIVATE = "isPrivate"
+        const val SIDEBAR = "sidebarWidth"
     }
 }

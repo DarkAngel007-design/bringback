@@ -61,6 +61,18 @@ public class Desk(identity: PhoneIdentity, mac: Fingerprint) {
         send(address, token, json.encodeToString(Message(1, "desk.do", newId(), ChooseBody(item.path, item.title)))) !=
             null
 
+    /** A part of a display in shares, from its top left corner. */
+    @Serializable
+    public data class Area(val x: Float, val y: Float, val width: Float, val height: Float)
+
+    /**
+     * Lets the Mac take a picture of [area], or of everything on that [display]. It arrives here like every other
+     * file. Returns false if the Mac may not do that, is too old for it, or does not answer.
+     */
+    public suspend fun snip(address: MacAddress, token: String, display: Int, area: Area?): Boolean =
+        send(address, token, json.encodeToString(Message(1, "snip.take", newId(), SnipBody(display, area))), "snip") !=
+            null
+
     private suspend fun ask(address: MacAddress, token: String, want: String): StateBody? {
         val answer = send(address, token, json.encodeToString(Message(1, "desk.ask", newId(), AskBody(want))))
         return try {
@@ -72,8 +84,8 @@ public class Desk(identity: PhoneIdentity, mac: Fingerprint) {
         }
     }
 
-    private suspend fun send(address: MacAddress, token: String, message: String): String? {
-        val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port).addPathSegments("v1/desk")
+    private suspend fun send(address: MacAddress, token: String, message: String, path: String = "desk"): String? {
+        val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port).addPathSegments("v1/$path")
         val request = Request.Builder().url(url.build()).header("Control-Token", token)
             .post(message.toRequestBody(jsonType)).build()
         return try {
@@ -109,6 +121,9 @@ public class Desk(identity: PhoneIdentity, mac: Fingerprint) {
 
     @Serializable
     private data class ChooseBody(val path: List<Int>, val title: String)
+
+    @Serializable
+    private data class SnipBody(val display: Int, val area: Area?)
 
     @Serializable
     private data class StateBody(val app: String, val apps: List<AppBody>? = null, val menus: List<ItemBody>? = null)
