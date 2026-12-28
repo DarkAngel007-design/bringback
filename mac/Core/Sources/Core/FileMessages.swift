@@ -35,7 +35,7 @@ struct FileOffer: Codable, Equatable, Sendable {
             let body: FileOffer
             enum CodingKeys: String, CodingKey { case v, type, id, body, jobID = "job_id" }
         }
-        guard let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+        guard let object = MessageText.object(json),
               Set(object.keys).subtracting(["job_id"]) == ["v", "type", "id", "body"],
               let body = object["body"] as? [String: Any],
               Set(body.keys) == ["file_id", "name", "size_bytes", "sha256", "mime_type"],
@@ -67,13 +67,31 @@ struct FileOffer: Codable, Equatable, Sendable {
         }
     }
 
+    /// As the schema says. It also leaves room to calculate with, because a sum that is too large ends the app.
+    static let largest: Int64 = 9_007_199_254_740_991
+
     private var isValid: Bool {
         Self.isID(fileID, prefix: "file_")
             && Self.isSafe(name: name)
-            && size >= 0
+            && (0...Self.largest).contains(size)
             && [UInt8](hexDigits: sha256)?.count == 32
             && (3...127).contains(mimeType.utf8.count)
             && mimeType.range(of: "^[a-z]+/[0-9A-Za-z!#$&^_.+/-]*\\z", options: .regularExpression) != nil
+    }
+
+    /// The name as it is shown and saved here. Nothing in it is invisible, turns the letters around or hides the file:
+    /// "photo\u{202E}gpj.app" would look like a picture, and nobody sees a file that begins with a dot.
+    var cleanName: String { Self.clean(name) }
+
+    static func clean(_ name: String) -> String {
+        let tricks: [ClosedRange<UInt32>] = [
+            0x80...0x9F, 0xAD...0xAD, 0x61C...0x61C, 0x200B...0x200B, 0x200E...0x200F, 0x2028...0x202E,
+            0x2060...0x2060, 0x2066...0x2069, 0xFEFF...0xFEFF
+        ]
+        let kept = name.unicodeScalars.filter { scalar in !tricks.contains { $0.contains(scalar.value) } }
+        let clean = String(String.UnicodeScalarView(kept))
+        if clean.allSatisfy(\.isWhitespace) { return "file" }
+        return clean.hasPrefix(".") ? "_" + clean : clean
     }
 
     /// A bare name, never a path.
@@ -108,7 +126,9 @@ enum FileReply: Equatable, Sendable {
             let nextStep: String?
             enum CodingKeys: String, CodingKey { case v, state, offset, message, nextStep = "next_step" }
         }
-        guard let fields = try? JSONDecoder().decode(Fields.self, from: Data(json.utf8)), fields.v == 1 else {
+        guard MessageText.isShallow(Data(json.utf8)),
+              let fields = try? JSONDecoder().decode(Fields.self, from: Data(json.utf8)), fields.v == 1
+        else {
             return nil
         }
         switch (fields.state, fields.offset, fields.message, fields.nextStep) {

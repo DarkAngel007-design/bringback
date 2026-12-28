@@ -63,7 +63,7 @@ public final class ClipModel {
         clipboard.write(sent.text, isSecret: sent.isCode)
         clearing?.cancel()
         onText?(sent, .received)
-        if sent.opens, let link = sent.link {
+        if sent.opens, let link = sent.link, !sent.isNearby {
             open(link)
             show(.opened(host: link.host() ?? ""))
         } else if sent.isCode {

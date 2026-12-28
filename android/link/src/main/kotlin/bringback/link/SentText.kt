@@ -56,7 +56,7 @@ public data class SentText internal constructor(val text: String, val opens: Boo
             val link =
                 links.findAll(shared).singleOrNull()?.value?.trimEnd('.', ',', ')', '"', '\'', '>') ?: return null
             if (shared.trim().length - link.length > LONGEST_CAPTION || !isLink(link)) return null
-            return SentText(link, true)
+            return SentText(link, opens = !isNearby(link))
         }
 
         /** Null for anything that the schema refuses. */
@@ -71,6 +71,26 @@ public data class SentText internal constructor(val text: String, val opens: Boo
             if (body.open && !isLink(body.text)) return null
             return of(body.text)?.copy(opens = body.open)
         }
+
+        /**
+         * Whether the link leads to the Mac itself or to a device in the same network, such as the router. Every app
+         * on this phone can share a link, so the Mac does not open such a one by itself. It only gets copied.
+         */
+        internal fun isNearby(link: String): Boolean {
+            val host = link.toHttpUrlOrNull()?.host?.trimEnd('.') ?: return true
+            if (':' in host) return host == "::1" || host == "::" || nearSix.containsMatchIn(host)
+            if (four.matches(host)) return nearFour.containsMatchIn(host)
+            // No name ends in a number, so 127.1 and 0x7f.0.0.1 are odd ways to write an address.
+            val isOdd = host.substringAfterLast('.').first().isDigit()
+            return isOdd || '.' !in host || nearNames.any(host::endsWith)
+        }
+
+        private val four = Regex("""\d{1,3}(\.\d{1,3}){3}""")
+        private val nearFour = Regex(
+            """^(0|10|127|192\.168|169\.254|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])|2[2-5]\d)\."""
+        )
+        private val nearSix = Regex("^(f[cd]|fe[89ab]|::ffff:)")
+        private val nearNames = listOf(".local", ".localhost", ".lan", ".home", ".internal", ".home.arpa", ".box")
 
         /** Other kinds of links could start other apps. */
         private fun isLink(text: String) =

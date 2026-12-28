@@ -337,7 +337,9 @@ class PhoneServerTest {
 
             // What the finger does gets there too.
             val id = LiveMessage.newDragId()
-            assertTrue(line.say(LiveMessage.DragStart(id, "a/b.jpg", 2, ByteArray(500) { 7 })))
+            // The Mac takes nothing but a JPEG, and knows it by its first bytes.
+            val jpeg = byteArrayOf(-1, -40, -1) + ByteArray(497) { 7 }
+            assertTrue(line.say(LiveMessage.DragStart(id, "a/b.jpg", 2, jpeg)))
             line.say(LiveMessage.DragMove(id, 0.25f, 1.7f))
             line.say(LiveMessage.DragEnd(id, dropped = true))
             val start = real.ask("live")

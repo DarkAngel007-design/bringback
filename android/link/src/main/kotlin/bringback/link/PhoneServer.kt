@@ -10,6 +10,7 @@ import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -81,6 +82,9 @@ public class PhoneServer internal constructor(
     private val listener = ServerSocket()
     private val open = ConcurrentHashMap.newKeySet<Socket>()
 
+    /** Those who have not shown the Mac's key yet, in the order in which they came. */
+    private val strangers = LinkedBlockingDeque<Socket>()
+
     // Whoever is on the Wi-Fi can knock. So the number of visitors at a time is limited.
     private val workers: ExecutorService =
         ThreadPoolExecutor(0, MOST_VISITORS, 10, TimeUnit.SECONDS, SynchronousQueue())
@@ -102,13 +106,45 @@ public class PhoneServer internal constructor(
                 continue
             }
             open += visitor
+            strangers += visitor
+            if (!isTaken(visitor)) visitor.leaveAfter { }
+        }
+    }
+
+    /**
+     * If everybody is busy, whoever has waited longest without a key has to go. Otherwise a few silent strangers on
+     * the Wi-Fi could keep the Mac out for good.
+     */
+    private fun isTaken(visitor: Socket): Boolean {
+        repeat(TRIES) {
             try {
                 workers.execute { visitor.leaveAfter(::serve) }
+                return true
             } catch (_: RejectedExecutionException) {
-                // Too many at once. The Mac tries again after a moment.
-                visitor.leaveAfter { }
+                val oldest = strangers.peek()?.takeIf { it != visitor }
+                if (oldest != null) {
+                    strangers -= oldest
+                    quietly(oldest::close)
+                }
+                // Its worker needs a moment to notice.
+                if (!pause()) return false
             }
         }
+        return false
+    }
+
+    /** False if this server is closing. */
+    private fun pause(): Boolean = try {
+        Thread.sleep(PAUSE)
+        true
+    } catch (_: InterruptedException) {
+        false
+    }
+
+    private fun quietly(action: () -> Unit) = try {
+        action()
+    } catch (_: IOException) {
+        // It was closing already.
     }
 
     private fun Socket.leaveAfter(visit: (Socket) -> Unit) = try {
@@ -117,6 +153,7 @@ public class PhoneServer internal constructor(
         // A stranger, or a connection that broke. Whoever sends starts again.
     } finally {
         open -= this
+        strangers -= this
     }
 
     private fun serve(plain: Socket) {
@@ -130,6 +167,7 @@ public class PhoneServer internal constructor(
             // Checked once more, so that nothing depends on how a TLS library calls us.
             val key = it.session.peerCertificates.firstOrNull()?.let(Fingerprint::of)
             if (it.session.protocol != "TLSv1.3" || key != mac) return
+            strangers -= plain
             macSeenAt(plain.inetAddress)
             val input = BufferedInputStream(it.inputStream, 65_536)
             val request = readRequest(input, plain::close) ?: return it.reply(PhoneReply(400, "{}"))
@@ -210,6 +248,8 @@ public class PhoneServer internal constructor(
 
     private companion object {
         const val MOST_VISITORS = 8
+        const val TRIES = 20
+        const val PAUSE = 10L
         const val LONGEST_HEAD = 16_384
     }
 }

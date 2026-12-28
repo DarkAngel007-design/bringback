@@ -66,7 +66,7 @@ public actor PairingSession {
         let hosts = try hosts ?? LocalAddress.reachable()
         guard !hosts.isEmpty else { throw PairingError.noNetwork }
         let server = LinkServer(
-            identity: identity, limits: .init(), log: log, isTrusted: { _ in true }, handler: answer
+            identity: identity, limits: .init(isOpenToAll: true), log: log, isTrusted: { _ in true }, handler: answer
         )
         self.server = server
         let port = try await server.start(host: address)

@@ -45,7 +45,7 @@ internal data class FileOffer(
                 (message.jobId == null || isId(message.jobId, "job_")) &&
                 isId(body.id, "file_") &&
                 isSafe(body.name) &&
-                body.size >= 0 &&
+                body.size in 0..LARGEST &&
                 Fingerprint.parse(body.sha256) != null &&
                 body.mimeType.length in 3..127 &&
                 anyMimeType.matches(body.mimeType)
@@ -60,6 +60,26 @@ internal data class FileOffer(
             name != "." &&
             name != ".." &&
             name.none { it == '/' || it == '\\' || it < ' ' || it == '\u007f' }
+
+        /** As the schema says. It also leaves room to calculate with. */
+        const val LARGEST = 9_007_199_254_740_991L
+
+        // Turned around or invisible, so "photo\u202Egpj.apk" would look like a picture.
+        private val tricks = Regex(
+            "[\\u0080-\\u009f\\u00ad\\u061c\\u200b\\u200e\\u200f\\u2028-\\u202e\\u2060\\u2066-\\u2069\\ufeff]"
+        )
+
+        /** The name as it is shown and saved here. A dot at the start would hide the file. */
+        fun cleanName(name: String): String {
+            val clean = tricks.replace(name, "")
+            return if (clean.isBlank()) {
+                "file"
+            } else if (clean.startsWith(".")) {
+                "_$clean"
+            } else {
+                clean
+            }
+        }
 
         fun newId(): String = "file_${UUID.randomUUID()}"
 

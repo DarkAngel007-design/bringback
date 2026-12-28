@@ -15,7 +15,7 @@ public struct DisplayRequest: Equatable, Sendable {
 
     /// Refuses anything the schema refuses.
     init?(json: Data) {
-        guard let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+        guard let object = MessageText.object(json),
               Set(object.keys) == ["v", "type", "id", "body"], object["v"] as? Int == 1,
               object["type"] as? String == "display.open",
               let id = object["id"] as? String, FileOffer.isID(id, prefix: "msg_"),

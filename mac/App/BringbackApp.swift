@@ -207,6 +207,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await pairing.load() }
     }
 
+    /// Unlocked from the phone, with nobody here. Without this app, nothing would lock it again.
+    func applicationWillTerminate(_ notification: Notification) { unlocking.phoneLeft() }
+
     /// Tells everyone whenever a phone was paired or removed, or when another one is in use.
     private func followPhone() {
         withObservationTracking {
