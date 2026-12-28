@@ -63,6 +63,9 @@ class ControlActivity : ComponentActivity() {
     private var staysUnlocked = false
     private var isLeaving by mutableStateOf(false)
 
+    /** Whether the Mac's own screen is black meanwhile, so that nobody there sees what happens here. */
+    private var isPrivate by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -78,11 +81,13 @@ class ControlActivity : ComponentActivity() {
         val last = getPreferences(MODE_PRIVATE)
         sound.speaker(last.getBoolean(SPEAKER, false))
         sound.microphone(last.getBoolean(MICROPHONE, false) && mayRecord)
+        isPrivate = last.getBoolean(PRIVATE, false)
         setContent {
             BringbackTheme {
                 BackHandler { leave() }
                 val choice = SoundChoice(sound.isMicrophone, sound.isSpeaker, ::chooseMicrophone, ::chooseSpeaker)
-                ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, choice, ::turn, ::leave)
+                val privacy = Privacy(isPrivate, ::choosePrivate)
+                ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, choice, privacy, ::turn, ::leave)
                 LaunchedEffect(state) {
                     val open = state as? State.Open
                     if (open == null) sound.stop() else sound.start(MacAddress(open.address, open.port), open.token)
@@ -124,6 +129,31 @@ class ControlActivity : ComponentActivity() {
     private fun chooseSpeaker(isPhone: Boolean) {
         getPreferences(MODE_PRIVATE).edit { putBoolean(SPEAKER, isPhone) }
         sound.speaker(isPhone)
+    }
+
+    private fun choosePrivate(isOn: Boolean) {
+        getPreferences(MODE_PRIVATE).edit { putBoolean(PRIVATE, isOn) }
+        isPrivate = isOn
+        // A locked Mac is covered right before it is unlocked.
+        if (state !is State.Open) return
+        lifecycleScope.launch {
+            if (isOn) coverOrSay() else remote?.command(RemoteAction.UNCOVER)
+        }
+    }
+
+    /** True once the Mac's screen is black, or if nobody has asked for that. */
+    private suspend fun cover(): Boolean =
+        !isPrivate || (remote?.command(RemoteAction.COVER) as? RemoteState.Open)?.isCovered == true
+
+    /** For a Mac that everybody can see already. Nothing is worse than before, but the person has to know. */
+    private suspend fun coverOrSay() {
+        val isBlack = cover()
+        if (!isBlack) isPrivate = false
+        if (isPrivate) {
+            toast(R.string.private_on)
+        } else if (!isBlack) {
+            toast(R.string.private_failed)
+        }
     }
 
     private fun toast(text: Int) =
@@ -183,6 +213,8 @@ class ControlActivity : ComponentActivity() {
         val address = bringback.macAddress() ?: return still(R.string.text_away)
         val word = typed ?: password.read(mac)
             ?: return still(if (password.isSaved) R.string.control_not_unlocked else R.string.unlock_type_again)
+        // Before anything of it can be seen in the room.
+        if (!cover()) return still(R.string.private_not_unlocked)
         return when (remote?.unlock(word)) {
             UnlockResult.UNLOCKED -> {
                 hasUnlocked = true
@@ -221,7 +253,10 @@ class ControlActivity : ComponentActivity() {
         val token = remote.token
         return when (now) {
             is RemoteState.Open if token != null && now.isLocked -> State.MacLocked(password.isSaved)
-            is RemoteState.Open if token != null -> State.Open(address.host, address.port, token)
+            is RemoteState.Open if token != null -> {
+                if (isPrivate) coverOrSay()
+                State.Open(address.host, address.port, token)
+            }
             RemoteState.Off, RemoteState.Refused -> State.Locked(R.string.remote_refused)
             RemoteState.Away -> State.Locked(R.string.text_away)
             RemoteState.OldMac -> State.Locked(R.string.line_old)
@@ -299,5 +334,6 @@ class ControlActivity : ComponentActivity() {
         const val IS_WIDE = "isWide"
         const val MICROPHONE = "isMicrophone"
         const val SPEAKER = "isSpeaker"
+        const val PRIVATE = "isPrivate"
     }
 }

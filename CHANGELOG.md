@@ -9,6 +9,7 @@ Versions follow [semantic versioning](https://semver.org).
 - Cancel a file while it is on its way, at the notch and on the phone's sending page. The other device throws away what it has of it at once (decision 073)
 - Another app at the notch no longer catches the files meant for Bringback. While you drag, Bringback opens beside that app, or on top of it, whichever you choose in the menu bar panel (decision 074)
 - Pick the folder for received files, on each device: in the menu bar panel on the Mac, and under History on the phone. If it isn't there, for example because its disk is not connected, files go to Downloads until it is back (decision 075)
+- Private: while you control the Mac from the phone, its own displays are black, so nobody in the room sees what you do. If somebody touches the Mac, it locks (decision 076)
 
 ### Fixed
 

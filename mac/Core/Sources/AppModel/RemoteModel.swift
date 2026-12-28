@@ -34,6 +34,9 @@ public final class RemoteModel {
     /// Called when the person on the phone wants this Mac to stay unlocked after they leave.
     @ObservationIgnored public var onKeepUnlocked: (() -> Void)?
 
+    /// Makes the displays black or not, or with nil only says how it is. For control only.
+    @ObservationIgnored public var curtain: ((Bool?) async -> Bool)?
+
     /// Turns the watch of this Mac on or off, or with nil only says how it is.
     @ObservationIgnored public var watch: ((Bool?) -> RemoteStatus.Watch)?
 
@@ -129,11 +132,16 @@ public final class RemoteModel {
         }
     }
 
-    private func act(_ action: RemoteAction) -> RemoteStatus {
-        if purpose == .control, action == .keepUnlocked { onKeepUnlocked?() }
+    private func act(_ action: RemoteAction) async -> RemoteStatus {
+        var isCovered = false
+        if purpose == .control {
+            if action == .keepUnlocked { onKeepUnlocked?() }
+            let wanted: Bool? = if case .curtain(let isOn) = action { isOn } else { nil }
+            isCovered = await curtain?(wanted) ?? false
+        }
         // Its key says nothing about these. They have a lock of their own.
         switch purpose == .remote ? action : .status {
-        case .status, .keepUnlocked: break
+        case .status, .keepUnlocked, .curtain: break
         case .lock: controls.lock()
         case .awake(let isKept): stayAwake(isKept)
         case .volume(let volume): controls.volume = volume
@@ -141,7 +149,7 @@ public final class RemoteModel {
         }
         return RemoteStatus(
             volume: controls.volume, isAwake: controls.isKeptAwake, isLocked: controls.isLocked,
-            watch: watch?(nil) ?? .notAllowed
+            watch: watch?(nil) ?? .notAllowed, isCovered: isCovered
         )
     }
 

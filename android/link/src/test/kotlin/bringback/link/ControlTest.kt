@@ -106,6 +106,18 @@ class ControlTest {
     }
 
     @Test
+    fun `covers the Mac only when control is open`() = with { _, control, _ ->
+        control.command(RemoteAction.COVER)
+        control.unlock()
+        fun covered(action: RemoteAction) =
+            runBlocking { assertIs<RemoteState.Open>(control.command(action)).isCovered }
+        assertEquals(false, covered(RemoteAction.STATUS))
+        assertTrue(covered(RemoteAction.COVER))
+        assertTrue(covered(RemoteAction.STATUS))
+        assertEquals(false, covered(RemoteAction.UNCOVER))
+    }
+
+    @Test
     fun `the key for the remote does not open control`() = with { mac, control, address ->
         val ready = assertIs<RemoteState.Ready>(control.enroll(keys.public.encoded))
         val remote = Remote(phone, mac.key) { address }

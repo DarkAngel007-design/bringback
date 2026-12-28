@@ -1229,6 +1229,23 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 076: A black screen at the Mac while the phone controls it
+**Status:** Asked for by the owner on 2026-12-28. That a touch locks the Mac is Claude's proposal, and still to be confirmed by him
+
+**What:** With Private on, the Mac's displays are black for everybody in the room, while the phone sees everything. The phone remembers the choice. A locked Mac turns black before the phone unlocks it, and if it can't, it stays locked.
+
+**A touch locks the Mac:** The wish was that the screen comes back when somebody uses the trackpad. Then anybody in the room could see the work by touching it. So the Mac locks first, and what comes back is its lock screen. Its owner unlocks it as always, and the black is gone. Small movements, as from a table that shakes, do not count.
+
+**When the phone leaves,** the Mac locks as well, unless the person has chosen to leave it unlocked.
+
+**How:** Black windows over every display, which the recording for the phone leaves out. The displays are also darkened, because no window can cover the pointer. That is not part of any recording. What the phone does carries the number of our process, and what a hand does carries none, so the two can be told apart.
+
+**Other options:** Only darkening, which other apps undo. Turning the display off, which also ends the picture for the phone. Another user session, as in Apple's Remote Desktop, which only Apple can do.
+
+**Cost:** If the app ends by itself while the screen is black, macOS shows the screen again without locking it. Sound is not hidden, but it can play on the phone. Whoever stands behind the phone still sees it.
+
+---
+
 ## Still open
 
 | Question | Needed by |

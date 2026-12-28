@@ -30,7 +30,9 @@ public sealed interface RemoteState {
         val isAwake: Boolean,
         /** The Mac shows its lock screen. Said for control only. */
         val isLocked: Boolean = false,
-        val watch: Watch = Watch.OFF
+        val watch: Watch = Watch.OFF,
+        /** Its displays are black for everybody in the room. Said for control only. */
+        val isCovered: Boolean = false
     ) : RemoteState
 
     /** Whether the Mac watches itself while it is locked. */
@@ -60,6 +62,10 @@ public enum class RemoteAction(internal val word: String) {
 
     /** For control only. A Mac that this phone has unlocked stays so when it leaves. */
     KEEP_UNLOCKED("keep_unlocked"),
+
+    /** For control only. The displays of the Mac turn black for everybody in the room, and this phone sees all. */
+    COVER("curtain_on"),
+    UNCOVER("curtain_off"),
     CLOSE("close")
 }
 
@@ -196,7 +202,14 @@ public class Remote(
                 null
             } else {
                 val watch = RemoteState.Watch.entries.find { it.word == body.guard } ?: RemoteState.Watch.OFF
-                RemoteState.Open(body.seconds, body.volume?.coerceIn(0, 100), body.awake, body.locked == true, watch)
+                RemoteState.Open(
+                    body.seconds,
+                    body.volume?.coerceIn(0, 100),
+                    body.awake,
+                    body.locked == true,
+                    watch,
+                    body.curtain == true
+                )
             }
             else -> null
         }
@@ -240,7 +253,8 @@ public class Remote(
         val volume: Int? = null,
         val awake: Boolean? = null,
         val locked: Boolean? = null,
-        val guard: String? = null
+        val guard: String? = null,
+        val curtain: Boolean? = null
     )
 
     @Serializable

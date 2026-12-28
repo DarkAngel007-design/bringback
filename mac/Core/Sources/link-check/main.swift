@@ -100,6 +100,7 @@ let gate = RemoteGate(store: MemoryStore(), hooks: .init(
 ))
 /// "mac-locked" shows a pretend lock screen. The password is "right".
 nonisolated(unsafe) var isMacLocked = false
+nonisolated(unsafe) var isCovered = false
 @Sendable func pretendUnlock(_ password: UnlockPassword) -> UnlockResult {
     if password.text == "right" { isMacLocked = false }
     remoteLog.continuation.yield(isMacLocked ? "wrong password" : "unlocked")
@@ -108,7 +109,8 @@ nonisolated(unsafe) var isMacLocked = false
 let controlGate = RemoteGate(store: MemoryStore(), purpose: .control, hooks: .init(
     ask: { welcomesRemote }, act: { action in
         if action == .keepUnlocked { remoteLog.continuation.yield("stays unlocked") }
-        return RemoteStatus(volume: nil, isAwake: false, isLocked: isMacLocked)
+        if case .curtain(let isOn) = action { isCovered = isOn }
+        return RemoteStatus(volume: nil, isAwake: false, isLocked: isMacLocked, isCovered: isCovered)
     },
     openUntil: { remoteLog.continuation.yield($0 == nil ? "control closed" : "control open") }
 ))

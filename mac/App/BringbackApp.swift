@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let turns: PhoneTurns
     private let macDesk = MacDesk()
     private let unlocking = UnlockModel(screen: RealMacLock())
+    private let curtain = CurtainModel(curtain: BlackCurtain(), screen: RealMacLock())
     private let screenWindow: ScreenWindow
     private var notch: NotchController?
     private var slide: SlideWindow?
@@ -103,8 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ))
         self.display = display
         receiving.display = display
-        control = Self.makeControl(live: live, pairing: pairing, secrets: secrets, unlocking: unlocking)
-        Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking)
+        control = Self.makeControl(live: live, pairing: pairing, secrets: secrets, unlocking, curtain)
+        Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking, curtain: curtain)
         guarding = Self.makeGuard(live: live, pairing: pairing, remote: remote, control: control)
         let agent = AgentService(program: Self.agent, log: { Self.logger.info("\($0)") })
         voice = Self.makeVoice(agent: agent, clip: clip, sending: sending)
@@ -127,11 +128,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// What the phone may ask for once its person has opened the control of this Mac.
     private static func open(
-        _ receiving: ReceiveModel, to control: ControlModel, desk: MacDesk, unlocking: UnlockModel
+        _ receiving: ReceiveModel, to control: ControlModel, desk: MacDesk, unlocking: UnlockModel,
+        curtain: CurtainModel
     ) {
         receiving.control = control.remote.gate
         receiving.giveScreen = { await control.screen($0) }
-        receiving.unlock = { await unlocking.unlock($0) }
+        receiving.unlock = { password in await curtain.unlocking { await unlocking.unlock(password) } }
         receiving.desk = { try await desk.answer($0) }
     }
 
@@ -150,14 +152,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static func makeControl(
-        live: LivePhone, pairing: PairingModel, secrets: SecretVault, unlocking: UnlockModel
+        live: LivePhone, pairing: PairingModel, secrets: SecretVault, _ unlocking: UnlockModel,
+        _ curtain: CurtainModel
     ) -> ControlModel {
         let pointer = MacPointer()
         let remote = RemoteModel(
             store: secrets, purpose: .control, controls: RealMacControls(), phone: { pairing.phone }
         )
-        remote.onClosed = { unlocking.phoneLeft() }
-        remote.onKeepUnlocked = { unlocking.keepUnlocked() }
+        remote.onClosed = {
+            unlocking.phoneLeft()
+            curtain.phoneLeft()
+        }
+        remote.onKeepUnlocked = {
+            unlocking.keepUnlocked()
+            curtain.keepUnlocked()
+        }
+        remote.curtain = { wanted in
+            switch wanted {
+            case true: return await curtain.draw()
+            case false: curtain.lift()
+            case nil: break
+            }
+            return curtain.isDrawn
+        }
         // Both questions of macOS come while the person is here, and not once they are away.
         remote.onAllowed = {
             _ = pointer.isAllowed(asks: true)
@@ -200,7 +217,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.slide = slide
         notch = NotchController(models: models, share: share) { await slide.swallow($0, on: $1) }
         shortcut = SendShortcut { [clip] in Task { await clip.send() } }
-        lockWatch = LockWatch { [voice] in voice.lockChanged(isLocked: $0) }
+        lockWatch = LockWatch { [voice, curtain] isLocked in
+            voice.lockChanged(isLocked: isLocked)
+            if !isLocked { curtain.macUnlocked() }
+        }
         receiving.sound = sound
         sound.onMicrophone = { [voice] in voice.microphoneChanged() }
         followPhone()
@@ -210,7 +230,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Unlocked from the phone, with nobody here. Without this app, nothing would lock it again.
-    func applicationWillTerminate(_ notification: Notification) { unlocking.phoneLeft() }
+    func applicationWillTerminate(_ notification: Notification) {
+        unlocking.phoneLeft()
+        curtain.phoneLeft()
+    }
 
     /// The folder for received files may be on a disk that comes and goes.
     private func followDisks() {
