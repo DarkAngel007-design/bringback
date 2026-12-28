@@ -23,10 +23,14 @@ import Testing
         UserDefaults.standard.removePersistentDomain(forName: suite)
     }
 
-    private func model(ask: String = plans, first: Duration = .seconds(30)) async throws -> VoiceModel {
+    /// `doing` is the window in which a follow-up with no name still counts. The real app waits seconds; the
+    /// tests keep it short to stay quick, but long enough that a busy machine does not close it mid-test.
+    private func model(
+        ask: String = plans, first: Duration = .seconds(30), doing: Duration = .milliseconds(400)
+    ) async throws -> VoiceModel {
         var pauses = VoiceModel.Pauses()
         (pauses.more, pauses.retry, pauses.first) = (.milliseconds(60), .milliseconds(20), first)
-        (pauses.doing, pauses.settled) = (.milliseconds(60), .milliseconds(60))
+        (pauses.doing, pauses.settled) = (doing, .milliseconds(60))
         let agent = AgentService(program: try FakeAgent.program(in: folder, ask: ask))
         let model = VoiceModel(ears: ears, hands: hands, agent: agent, defaults: defaults, pauses: pauses)
         await model.turn(on: true)
@@ -34,8 +38,15 @@ import Testing
         return model
     }
 
-    private func until(_ isRight: () -> Bool) async throws {
-        while !isRight() { try await Task.sleep(for: .milliseconds(5)) }
+    /// Waits until it is true, or fails clearly instead of letting the suite's time limit end it with no clue.
+    private func until(
+        _ isRight: () -> Bool, within: Duration = .seconds(30), _ line: Int = #line
+    ) async throws {
+        let end = ContinuousClock.now + within
+        while !isRight() {
+            try #require(ContinuousClock.now < end, "Still not true after \(within) (line \(line))")
+            try await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     /// The words of every request that reached the agent.
@@ -293,7 +304,8 @@ extension VoiceModelTests {
     @Test func itThinksAheadButWaitsForThePause() async throws {
         let steps = #"{"tool":"lock_mac","args":{}}"#
         var pauses = VoiceModel.Pauses()
-        pauses.more = .milliseconds(500)
+        // Long enough that a busy machine cannot close the window before the second sentence is said.
+        pauses.more = .seconds(3)
         let agent = AgentService(program: try FakeAgent.program(in: folder, ask: Self.planned(steps)))
         let model = VoiceModel(ears: ears, hands: hands, agent: agent, defaults: defaults, pauses: pauses)
         await model.turn(on: true)
@@ -309,7 +321,8 @@ extension VoiceModelTests {
     }
 
     @Test func moreCanFollowAfterABreath() async throws {
-        let model = try await model()
+        // A wide doing window, so the follow-up is still welcome when a loaded machine gets there.
+        let model = try await model(doing: .seconds(2))
         ears.say("Hey, bring back, open Spotify.")
         try await until { self.hands.did == ["open Spotify"] }
         ears.say("And lock the Mac.")

@@ -107,7 +107,7 @@ public actor FileReceiver {
                 let reached = Int(Double(received) / Double(file.offer.size) * 100)
                 guard reached > percent else { continue }
                 percent = reached
-                report(.arriving(id: id, name: file.offer.name, progress: Double(reached) / 100))
+                report(.arriving(id: id, name: file.offer.cleanName, progress: Double(reached) / 100))
             }
             guard await file.received == file.offer.size else { return .send(from: await file.received) }
             switch try await file.finish(turn: turn, in: folder) {

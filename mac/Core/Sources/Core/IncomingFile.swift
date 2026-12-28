@@ -89,7 +89,7 @@ actor IncomingFile {
             kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload
         ]
         try data.setResourceValues(values)
-        return .saved(try FileMover.move(data, to: destination, named: offer.name))
+        return .saved(try FileMover.move(data, to: destination, named: offer.cleanName))
     }
 
     private func startAgain() throws {

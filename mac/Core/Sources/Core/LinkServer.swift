@@ -15,7 +15,7 @@ public actor LinkServer {
     private let turns: PhoneTurns?
     private let handler: RequestHandler
     private var channel: (any Channel)?
-    private let connections = OpenConnections()
+    private let connections: OpenConnections
 
     struct Limits: Sendable {
         /// Time to finish the TLS handshake and start asking.
@@ -24,6 +24,10 @@ public actor LinkServer {
         var silence: TimeAmount = .seconds(30)
         /// Longest silence on the phone's open line.
         var liveSilence: TimeAmount = .seconds(60)
+        /// How many may be on their way in at once, before their key is checked. The phone needs a few.
+        var mostComing = 48
+        /// While pairing, every key may ask. Then a key says nothing, and everybody counts as on the way in.
+        var isOpenToAll = false
     }
 
     /// The main server, for the paired phone. It takes files if there is a `receiver`, and answers
@@ -97,6 +101,7 @@ public actor LinkServer {
         self.log = log
         self.isTrusted = isTrusted
         self.handler = handler
+        connections = OpenConnections(mostComing: limits.mostComing)
     }
 
     /// Starts listening and returns the port. Port 0 picks a free one.
@@ -116,7 +121,9 @@ public actor LinkServer {
                     let first = try Self.awaitFirstRequest(on: channel, allowsLive: live != nil)
                     Task {
                         do {
-                            switch try await first.get() {
+                            let incoming = try await first.get()
+                            if !limits.isOpenToAll { connections.isIn(channel) }
+                            switch incoming {
                             case .request(let stream):
                                 await LinkConnection(stream: stream, limits: limits, log: log, handler: handler)
                                     .serve(connecting: connecting)
@@ -197,20 +204,5 @@ public actor LinkServer {
     public func cutOff() async throws {
         try await stop()
         connections.closeAll()
-    }
-}
-
-private final class OpenConnections: @unchecked Sendable {
-    private let lock = NSLock()
-    private var channels: [ObjectIdentifier: any Channel] = [:]
-
-    func add(_ channel: any Channel) {
-        let id = ObjectIdentifier(channel)
-        lock.withLock { channels[id] = channel }
-        channel.closeFuture.whenComplete { [self] _ in lock.withLock { channels[id] = nil } }
-    }
-
-    func closeAll() {
-        for channel in lock.withLock({ Array(channels.values) }) { channel.close(promise: nil) }
     }
 }

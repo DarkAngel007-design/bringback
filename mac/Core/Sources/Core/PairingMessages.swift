@@ -23,7 +23,7 @@ struct PairRequest {
 
     /// Refuses anything the schema refuses, because this comes from a device we do not trust yet.
     init?(json: Data) {
-        guard let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+        guard let object = MessageText.object(json),
               Set(object.keys) == ["v", "secret", "name"],
               let fields = try? JSONDecoder().decode(Fields.self, from: json),
               fields.v == 1, PairingSecret(hex: fields.secret) != nil, Self.isSafe(name: fields.name)

@@ -157,7 +157,7 @@ public class FileReceiver(
         val earlier = readNote(offer.id, OFFER)
         if (earlier != null && earlier.offer != offer) return null
         val slot = earlier?.let { shelf.reopen(it.place) }
-            ?: shelf.create(offer.name, offer.mimeType).also { writeNote(Note(offer, it.place)) }
+            ?: shelf.create(FileOffer.cleanName(offer.name), offer.mimeType).also { writeNote(Note(offer, it.place)) }
         val coming = Coming(offer, slot)
         // After a restart, read back what is there, because the check at the end covers all of it.
         if (slot.size() > offer.size) slot.clear()
@@ -224,7 +224,7 @@ public class FileReceiver(
                 val reached = (coming.received * 100 / offer.size).toInt()
                 if (reached > percent) {
                     percent = reached
-                    report(Arrival.Coming(offer.id, offer.name, reached / 100f))
+                    report(Arrival.Coming(offer.id, FileOffer.cleanName(offer.name), reached / 100f))
                 }
             }
         }
@@ -249,7 +249,7 @@ public class FileReceiver(
         // If our answer gets lost, the Mac asks again, and must not end up sending a second copy.
         note(offer.id, OFFER).renameTo(note(offer.id, DONE))
         synchronized(arriving) { arriving.remove(offer.id) }
-        report(Arrival.Saved(offer.id, offer.name, offer.mimeType, coming.slot.place))
+        report(Arrival.Saved(offer.id, FileOffer.cleanName(offer.name), offer.mimeType, coming.slot.place))
         return FileReply.Done
     }
 

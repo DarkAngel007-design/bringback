@@ -58,21 +58,24 @@ def test_20_files_in_a_row(mac: Mac, phone: FakePhone, port: int, folder: Path) 
 
 
 @pytest.mark.parametrize(
-    "name",
+    ("name", "saved"),
     [
-        "film.mkv",
-        "app.apk",
-        "no ending",
-        "archive.tar.gz",
-        "données été.txt",
-        "写真 📷.heic",
-        ".hidden",
+        ("film.mkv", "film.mkv"),
+        ("app.apk", "app.apk"),
+        ("no ending", "no ending"),
+        ("archive.tar.gz", "archive.tar.gz"),
+        ("données été.txt", "données été.txt"),
+        ("写真 📷.heic", "写真 📷.heic"),
+        # A leading dot would hide the file, so the Mac keeps it visible. See decision 072.
+        (".hidden", "_.hidden"),
     ],
 )
-def test_any_type_of_file(mac: Mac, phone: FakePhone, port: int, folder: Path, name: str) -> None:
+def test_any_type_of_file(
+    mac: Mac, phone: FakePhone, port: int, folder: Path, name: str, saved: str
+) -> None:
     content = os.urandom(1000)
     assert phone.send(port, mac.fingerprint, Outgoing(name, content))["state"] == "done"
-    assert (folder / name).read_bytes() == content
+    assert (folder / saved).read_bytes() == content
 
 
 def test_lost_connection_continues_where_it_stopped(

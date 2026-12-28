@@ -142,7 +142,7 @@ struct PlanDecision: Equatable {
     let isApproved: Bool
 
     init?(json: Data) {
-        guard let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+        guard let object = MessageText.object(json),
               Set(object.keys) == ["v", "type", "id", "job_id", "body"],
               object["v"] as? Int == 1, object["type"] as? String == "plan.decision",
               let id = object["id"] as? String, FileOffer.isID(id, prefix: "msg_"),

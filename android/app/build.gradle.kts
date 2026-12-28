@@ -71,6 +71,11 @@ dependencies {
     implementation(libs.zxing)
     // Pinned, because the Mac has to speak the same version. See decision 053.
     implementation(libs.iroh)
+    constraints {
+        implementation(libs.guava) {
+            because("the camera library brings an older one, with a known hole (GHSA-xxph-c9ww-hj94)")
+        }
+    }
     debugImplementation(libs.compose.tooling)
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.coroutines.test)

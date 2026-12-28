@@ -82,7 +82,7 @@ public enum LiveMessage: Equatable, Sendable {
 
     /// Refuses anything the schemas refuse.
     init?(json: Data) {
-        guard let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+        guard let object = MessageText.object(json),
               Set(object.keys) == ["v", "type", "id", "body"],
               object["v"] as? Int == 1,
               let id = object["id"] as? String, FileOffer.isID(id, prefix: "msg_"),
@@ -106,11 +106,13 @@ public enum LiveMessage: Equatable, Sendable {
             var preview: Data?
             if let text = body.fields["preview"] {
                 guard let text = text as? String, (4...90_000).contains(text.utf8.count),
-                      let data = Data(base64Encoded: text)
+                      let data = Data(base64Encoded: text),
+                      // Only what our phone makes. macOS reads many older kinds too, and those had holes.
+                      data.starts(with: [0xFF, 0xD8, 0xFF])
                 else { return nil }
                 preview = data
             }
-            return .dragStarted(Drag(id: id, name: name, count: count, preview: preview))
+            return .dragStarted(Drag(id: id, name: FileOffer.clean(name), count: count, preview: preview))
         case "drag.move":
             guard body.has(["drag_id", "across", "out"]),
                   let id = body.dragID, let across = body.share("across"), let out = body.share("out")

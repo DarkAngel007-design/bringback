@@ -294,7 +294,7 @@ enum RemoteMessage: Equatable {
 
     /// Refuses anything the schemas refuse.
     init?(json: Data) {
-        guard let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+        guard let object = MessageText.object(json),
               Set(object.keys) == ["v", "type", "id", "body"], object["v"] as? Int == 1,
               let id = object["id"] as? String, FileOffer.isID(id, prefix: "msg_"),
               let body = object["body"] as? [String: Any]

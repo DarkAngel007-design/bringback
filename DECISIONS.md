@@ -1160,6 +1160,28 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 072: A security review of the beta, and its fixes
+**Status:** Accepted by the owner on 2026-12-28
+
+**What:** Before wider testing, the whole link between the two devices and the way files are taken in were attacked on purpose: a stranger's connection, a paired phone gone bad, broken and forged messages, absurd sizes, tricky file names, home-network links, and a flood of silent connections. The holes that turned up were fixed, each with a test that fails without the fix. See `HostileTests.swift` (Mac) and `HostileTest.kt` (phone).
+
+**What was found and fixed:**
+- A message with deeply nested brackets ended the app, also before anybody was paired, because reading it used up the memory for calls. Now the depth is checked first (`MessageText`), on every message from outside.
+- Many silent connections from the same place on the Wi-Fi could keep the real phone out, on both devices. Now the oldest unchecked one makes room.
+- A file name could be turned around or made invisible, so a program could look like a picture, or a file could hide. The name is now cleaned before it is shown or saved.
+- A shared web link that led to the router or another device at home was opened by itself. Such a link is now only copied, never opened.
+- A file size just below the largest whole number slipped past a check and then overflowed a sum. The size is now held to what the schema allows.
+- A preview in a drag was any picture that macOS reads; now only a JPEG, as the phone makes.
+- If the app was quit while a phone had unlocked the Mac from away, it stayed unlocked. It now locks again on quit.
+
+**What held:** pairing, the mutual TLS and the saved-key check, the locks on remote control and unlocking, and the agent, which treated instructions hidden in a photo or a file name as plain text and ignored them.
+
+**A known limit of the beta:** the Mac app has only an ad-hoc signature and no hardened runtime (071), so another program already running as the person could inject code into it. The paid certificate and notarization before release close that. The dependency from the camera library with a known hole (Guava) was pinned to a fixed version.
+
+**Still off:** on GitHub, Dependabot and secret scanning. Turning them on is free for a public repository and is worth doing.
+
+---
+
 ## Still open
 
 | Question | Needed by |
