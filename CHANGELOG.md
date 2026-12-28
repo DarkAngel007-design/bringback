@@ -4,6 +4,10 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
+### Added
+
+- Cancel a file while it is on its way, at the notch and on the phone's sending page. The other device throws away what it has of it at once (decision 073)
+
 ### Fixed
 
 - Both apps say exactly which beta they are. Until now every beta called itself 0.1.0

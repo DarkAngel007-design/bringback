@@ -45,7 +45,7 @@ val List<Sending>.isAllSent: Boolean get() = isNotEmpty() && all { it.state is S
 
 /** The whole screen for what is on its way: the picture in the light, and the rest on a panel. */
 @Composable
-fun SendingPage(files: List<Sending>, hide: () -> Unit) {
+fun SendingPage(files: List<Sending>, hide: () -> Unit, cancel: () -> Unit) {
     BackHandler(onBack = hide)
     val feel = LocalHapticFeedback.current
     val isAllSent = files.isAllSent
@@ -59,7 +59,9 @@ fun SendingPage(files: List<Sending>, hide: () -> Unit) {
                     if (isAllSent) Confetti(Modifier.size(220.dp))
                 }
                 Panel(Modifier.weight(1f).align(Alignment.CenterVertically), MaterialTheme.shapes.extraLarge) {
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) { Details(files, hide) }
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
+                        Details(files, hide, cancel)
+                    }
                 }
             }
         } else {
@@ -72,7 +74,7 @@ fun SendingPage(files: List<Sending>, hide: () -> Unit) {
                 Panel(Modifier.fillMaxWidth(), RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)) {
                     Box(contentAlignment = Alignment.TopCenter) {
                         Column(Modifier.widthIn(max = 560.dp).navigationBarsPadding().padding(24.dp)) {
-                            Details(files, hide)
+                            Details(files, hide, cancel)
                         }
                     }
                 }
@@ -83,7 +85,7 @@ fun SendingPage(files: List<Sending>, hide: () -> Unit) {
 
 /** What is going on, the files, and the way out. */
 @Composable
-fun Details(files: List<Sending>, close: () -> Unit) {
+fun Details(files: List<Sending>, close: () -> Unit, cancel: () -> Unit) {
     val failed = files.filter { it.state is Sending.State.Failed }
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -125,7 +127,11 @@ fun Details(files: List<Sending>, close: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        BigButton(stringResource(if (files.all { it.isOver }) R.string.done else R.string.hide), close)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val isOver = files.all { it.isOver }
+            BigButton(stringResource(if (isOver) R.string.done else R.string.hide), close)
+            if (!isOver) QuietButton(stringResource(R.string.cancel_sending), cancel)
+        }
     }
 }
 

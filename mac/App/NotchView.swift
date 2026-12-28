@@ -273,7 +273,7 @@ private struct NotchContent: View {
                 button: "OK"
             ) { sending.clearFailed() }
         case .sending(let name, let progress, let more):
-            NotchProgress(symbol: "arrow.up", name: name, progress: progress, more: more)
+            NotchProgress(symbol: "arrow.up", name: name, progress: progress, more: more) { sending.removeCurrent() }
         case .waiting(let phone, let count):
             NotchMessage(
                 symbol: "clock", title: "Waiting for \(phone)",
@@ -317,6 +317,7 @@ private struct NotchProgress: View {
     let name: String
     let progress: Double?
     let more: Int
+    var cancel: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -325,6 +326,11 @@ private struct NotchProgress: View {
                 Text(name).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 if more > 0 { Text("+\(more)").foregroundStyle(.secondary) }
+                if let cancel {
+                    Button("Cancel \(name)", systemImage: "xmark.circle.fill", action: cancel)
+                        .labelStyle(.iconOnly).buttonStyle(.plain).font(.title3).foregroundStyle(.secondary)
+                        .help("Cancel")
+                }
             }
             .font(.callout.weight(.medium))
             ProgressView(value: progress).tint(.white)

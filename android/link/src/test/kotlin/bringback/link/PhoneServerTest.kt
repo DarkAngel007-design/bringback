@@ -26,7 +26,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 
@@ -143,6 +145,73 @@ class PhoneServerTest {
         assertEquals(FileReply.Send(200_000), uploaded(later, offer, content, from = 0))
         assertEquals(FileReply.Done, uploaded(later, offer, content.copyOfRange(200_000, 500_000), from = 200_000))
         assertContentEquals(content, File(inbox, "note.txt").readBytes())
+    }
+
+    private fun forgotten(port: Int, id: String): Boolean =
+        call(port, { url(it.addPathSegments("v1/files/").build().toString() + id).delete() }) == """{"v":1}"""
+
+    @Test
+    fun `a cancelled file leaves nothing behind, also after a restart`() {
+        val content = Random(4).nextBytes(500_000)
+        val offer = offer(content)
+        val port = serve()
+        offered(port, offer)
+        uploaded(port, offer, content.copyOf(200_000))
+        assertTrue(forgotten(port, offer.id))
+        assertEquals(emptyList(), inbox.listFiles()!!.toList())
+        assertEquals(offer.id, assertIs<Arrival.Stopped>(arrivals.last()).id)
+        assertTrue(!forgotten(port, offer.id))
+
+        val old = offer(content, "old.txt")
+        offered(port, old)
+        uploaded(port, old, content.copyOf(200_000))
+        assertTrue(forgotten(serve(receiver()), old.id))
+        assertEquals(emptyList(), inbox.listFiles()!!.toList())
+    }
+
+    @Test
+    fun `a file can be cancelled while the old connection is still open`() {
+        val content = Random(5).nextBytes(500_000)
+        val offer = offer(content)
+        val port = serve()
+        offered(port, offer)
+        val held = CountDownLatch(1)
+        val pieces = object : RequestBody() {
+            override fun contentType() = null
+
+            override fun contentLength() = content.size.toLong()
+
+            override fun writeTo(sink: BufferedSink) {
+                sink.write(content, 0, 300_000).flush()
+                held.await(20, TimeUnit.SECONDS)
+            }
+        }
+        val sending = thread {
+            // The phone hangs up in the middle of it.
+            assertFailsWith<IOException> {
+                call(port, {
+                    url(it.addPathSegments("v1/files/${offer.id}").build()).header("Upload-Offset", "0").put(pieces)
+                })
+            }
+        }
+        while (arrivals.none { it is Arrival.Coming }) Thread.sleep(5)
+        assertTrue(forgotten(port, offer.id))
+        assertEquals(emptyList(), inbox.listFiles()!!.toList())
+        assertIs<Arrival.Stopped>(arrivals.last())
+        held.countDown()
+        sending.join()
+    }
+
+    @Test
+    fun `what has arrived cannot be taken back, and an ID is never a path`() {
+        val port = serve()
+        val content = ByteArray(1000) { 1 }
+        val offer = offer(content)
+        offered(port, offer)
+        uploaded(port, offer, content)
+        assertTrue(!forgotten(port, offer.id))
+        assertContentEquals(content, File(inbox, "note.txt").readBytes())
+        for (id in listOf("", "x", "file_%2e%2e", "file_a%2f..%2fsecret")) assertTrue(!forgotten(port, id), id)
     }
 
     @Test

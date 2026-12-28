@@ -48,6 +48,13 @@ class SendQueueTest {
             }
             arrived += file.size
         }
+
+        /** The sizes of the files, and how many were still being sent at that moment. */
+        val forgotten = mutableListOf<Pair<Long, Int>>()
+
+        override suspend fun forget(file: PreparedFile) {
+            forgotten += file.size to active
+        }
     }
 
     private val world = World()
@@ -147,6 +154,20 @@ class SendQueueTest {
         queue.add(listOf(Memory("c", 7)))
         queue.until { list -> list.isNotEmpty() && list.all { it.isOver } }
         assertEquals(listOf(7L), world.arrived)
+    }
+
+    @Test
+    fun `stopping tells the Mac to forget the half of the file it has, once that is no longer sent`() = test {
+        world.answers += listOf(CompletableDeferred(Unit), CompletableDeferred())
+        val queue = queue()
+        queue.add(listOf(Memory("there", 1), Memory("half", 2), Memory("waiting", 3)))
+        queue.until { world.active == 1 && it[1].state == State.Looking }
+        queue.stop()
+        queue.until { world.forgotten.isNotEmpty() }
+        assertEquals(listOf(2L to 0), world.forgotten)
+        queue.stop()
+        delay(20.milliseconds)
+        assertEquals(1, world.forgotten.size)
     }
 
     @Test

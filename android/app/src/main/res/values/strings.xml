@@ -265,6 +265,7 @@
     <string name="problem_changed">The file changed while it was being sent. Share it again.</string>
     <string name="problem_refused">%1$s %2$s</string>
     <string name="hide">Hide</string>
+    <string name="cancel_sending">Cancel sending</string>
     <string name="done">Done</string>
     <string name="stop">Stop</string>
     <string name="not_paired_title">Pair with your Mac first</string>

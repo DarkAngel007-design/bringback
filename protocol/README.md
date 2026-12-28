@@ -106,6 +106,7 @@ Messages about sliding, `job.status` and `anywhere.*` travel over that WebSocket
 1. `POST /v1/files` with a `file.offer`. The answer is a `file.reply`
 2. If its state is `send`, `PUT /v1/files/<file_id>` with the bytes from `offset` on, and that offset in the header `Upload-Offset`. The answer is a `file.reply` again
 3. If the connection is lost, start again at step 1 with the same `file_id`
+4. If the person cancels, `DELETE /v1/files/<file_id>`. The receiver throws away what it has and answers 200 with `{"v":1}`, or 404 if it has no unfinished file with that ID from this device. A finished file stays
 
 | `file.reply` | Says |
 | --- | --- |

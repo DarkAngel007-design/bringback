@@ -52,7 +52,7 @@ internal data class FileOffer(
             return body.takeIf { isRight }
         }
 
-        private fun isId(text: String, prefix: String) =
+        internal fun isId(text: String, prefix: String) =
             text.startsWith(prefix) && text.length in 6..64 && safeId.matches(text)
 
         /** A bare name, never a path. */

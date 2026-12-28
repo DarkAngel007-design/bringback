@@ -135,7 +135,10 @@ class ShareActivity : ComponentActivity() {
             WavePicture(files, 200.dp, Modifier.padding(vertical = 12.dp))
             if (isAllSent) Confetti(Modifier.size(200.dp))
         }
-        Details(files, ::finish)
+        Details(files, ::finish) {
+            bringback.queue.stop()
+            finish()
+        }
         val feel = LocalHapticFeedback.current
         LaunchedEffect(isAllSent) {
             if (isAllSent) {

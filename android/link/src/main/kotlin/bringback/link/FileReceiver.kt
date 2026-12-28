@@ -90,6 +90,9 @@ public class FileReceiver(
         /** True while a piece is only half written, for example because the phone is full. */
         var isTorn = false
 
+        /** It was cancelled, and there is no place for its bytes any more. */
+        var isGone = false
+
         fun takeOver(): Int {
             val mine = ++turn
             // The older connection may be broken without knowing it. Do not wait for that.
@@ -117,7 +120,30 @@ public class FileReceiver(
                 take(request.path.removePrefix(UPLOAD), offset, request)?.http() ?: PhoneReply(404, "{}")
             }
         }
+        request.method == "DELETE" && request.path.startsWith(UPLOAD) ->
+            if (forget(request.path.removePrefix(UPLOAD))) PhoneReply(200, """{"v":1}""") else PhoneReply(404, "{}")
         else -> PhoneReply(404, "{}")
+    }
+
+    /** The person has cancelled on the Mac, so what arrived is of no use. A finished file is never touched. */
+    private fun forget(id: String): Boolean {
+        if (!FileOffer.isId(id, "file_")) return false
+        val coming = synchronized(arriving) { arriving.remove(id) }
+        // The older connection holds the lock below until it has stopped.
+        coming?.takeOver()
+        return synchronized(coming ?: this) {
+            try {
+                val note = readNote(id, OFFER) ?: return false
+                (coming?.slot ?: shelf.reopen(note.place))?.delete()
+                coming?.isGone = true
+                note(id, OFFER).delete()
+            } catch (error: IOException) {
+                log("Could not remove a cancelled file", error)
+                return false
+            }
+            report(Arrival.Stopped(id))
+            true
+        }
     }
 
     private fun PhoneRequest.shortBody(): String? {
@@ -178,6 +204,7 @@ public class FileReceiver(
         val coming = synchronized(arriving) { arriving[id] } ?: return null
         val turn = coming.takeOver()
         return synchronized(coming) {
+            if (coming.isGone) return null
             if (offset != coming.received) return FileReply.Send(coming.received)
             coming.hangUp = request.hangUp
             try {
@@ -285,12 +312,6 @@ public class FileReceiver(
             }
             file.delete()
         }
-    }
-
-    private fun forget(id: String) = try {
-        readNote(id, OFFER)?.let { shelf.reopen(it.place)?.delete() }
-    } catch (_: IOException) {
-        // The note is damaged, so there is nothing left to find with it.
     }
 
     private companion object {

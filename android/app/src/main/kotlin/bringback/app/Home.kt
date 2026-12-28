@@ -94,7 +94,7 @@ fun Home(transfers: Transfers, actions: PairingActions) {
                     cancel = { app.picked = emptyList() }
                 )
             }
-            Showing.SENDING -> SendingPage(files) { app.saw(files) }
+            Showing.SENDING -> SendingPage(files, hide = { app.saw(files) }, cancel = app.queue::stop)
             Showing.MY_MAC -> MyMac({ isMyMacOpen = false }, actions.unpair)
             Showing.TABS -> WithTabs(tab, jobState == JobState.AWAITING_APPROVAL, { tab = it }) {
                 Swap(tab, "tab") { now ->

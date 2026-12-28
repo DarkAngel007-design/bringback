@@ -1182,6 +1182,21 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 073: Cancelling a file leaves nothing behind
+**Status:** Accepted by the owner on 2026-12-28, who asked for a way to cancel
+
+**What:** A file on its way can be cancelled where its progress is shown: at the notch, and on the phone's sending page. The sender then asks the other device to throw away what it has, with `DELETE /v1/files/<file_id>`.
+
+**Why:** Cancelling was only in the menu bar panel and in the phone's notification, where nobody looks. And a cancelled film left up to its whole size in a hidden folder for seven days (033).
+
+**How it stays safe:** Only the device that offered a file can remove it, only while it is unfinished, and the ID is checked before it is used as a path.
+
+**Other options:** Keep the half for a while, so that sending again continues. That would need its own rule for when to give up, and the person has just said that they don't want it.
+
+**Cost:** If the other device is out of reach at that moment, or has an older version, the half stays for the seven days as before. On the phone, one button cancels everything that has not arrived. On the Mac it is one file at a time. Only the sender can cancel so far.
+
+---
+
 ## Still open
 
 | Question | Needed by |

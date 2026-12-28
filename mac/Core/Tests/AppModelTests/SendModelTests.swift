@@ -174,6 +174,32 @@ private final class TestFinder: PhoneFinder, @unchecked Sendable {
         try await server.stop()
     }
 
+    @Test func cancellingHalfwayLeavesNothingOnThePhoneAndTheNextFileGoes() async throws {
+        let model = try model()
+        let film = folder.appending(path: "film.mp4")
+        try Data().write(to: film)
+        // Takes long enough to be caught on its way, and no space on the disk.
+        let handle = try FileHandle(forWritingTo: film)
+        try handle.truncate(atOffset: 600_000_000)
+        try handle.close()
+        let (server, address) = try await startPhone()
+        finder.say(.found(address))
+        model.add([film, try file("b.txt")])
+        try await wait(model) { if case .sending(let done) = $0.items.first?.status { done > 0 } else { false } }
+        model.removeCurrent()
+        #expect(model.items.map(\.name) == ["b.txt"])
+        try await wait(model) { $0.items.allSatisfy { $0.status == .sent } }
+        #expect(try arrived() == ["b.txt"])
+        while try !halves().isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        try await server.stop()
+    }
+
+    /// What is left of files that have not fully arrived.
+    private func halves() throws -> [String] {
+        try FileManager.default.subpathsOfDirectory(atPath: inbox.appending(path: ".arriving").path)
+            .filter { $0.hasSuffix("/data") }
+    }
+
     @Test func waitingFileGoesToANewlyPairedPhone() async throws {
         let stranger = PairedPhone(fingerprint: try DeviceIdentity.generate().fingerprint, name: "Old phone")
         var paired = stranger

@@ -338,4 +338,11 @@ private class RealCourier(private val app: BringbackApp) : Courier {
             withContext(Dispatchers.IO) { app.pairedMac.moved(mac.key, host) }
         }
     }
+
+    override suspend fun forget(file: PreparedFile) {
+        val (identity, mac) = withContext(Dispatchers.IO) { KeystoreIdentity.load() to app.pairedMac.load() }
+        if (mac == null) return
+        val address = app.macAddress() ?: finder.find(mac.key, mac.host) ?: return
+        FileSender(identity, mac.key).forget(file, address)
+    }
 }

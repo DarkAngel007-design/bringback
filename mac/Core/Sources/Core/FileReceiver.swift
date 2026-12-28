@@ -64,7 +64,26 @@ public actor FileReceiver {
             }
             return await take(id, from: offset, request: request)?.http ?? LinkReply(status: 404)
         }
+        if request.method == "DELETE", request.path.hasPrefix(upload) {
+            let isGone = await forget(String(request.path.dropFirst(upload.count)), from: request.device)
+            return isGone ? LinkReply(status: 200, json: ["v": 1]) : LinkReply(status: 404)
+        }
         return LinkReply(status: 404)
+    }
+
+    /// The sender's person has cancelled, so what has arrived is of no use. A finished file is never touched.
+    private func forget(_ id: String, from device: Fingerprint) async -> Bool {
+        guard (try? saved(id, "offer"))?.device == device else { return false }
+        // First out of the list, so the older connection reports nothing more.
+        _ = await arriving.removeValue(forKey: id)?.takeOver()
+        do {
+            try FileManager.default.removeItem(at: place(id))
+        } catch {
+            log("Could not remove a cancelled file: \(error)")
+            return false
+        }
+        report(.stopped(id: id))
+        return true
     }
 
     /// Decides whether to take a file, and from which byte.
@@ -105,7 +124,7 @@ public actor FileReceiver {
             while let piece = try await request.body.next() {
                 let received = try await file.append(piece, turn: turn)
                 let reached = Int(Double(received) / Double(file.offer.size) * 100)
-                guard reached > percent else { continue }
+                guard reached > percent, arriving[id] === file else { continue }
                 percent = reached
                 report(.arriving(id: id, name: file.offer.cleanName, progress: Double(reached) / 100))
             }
