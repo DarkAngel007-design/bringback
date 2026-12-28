@@ -4,6 +4,8 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
+## 0.1.0-beta.3, 2026-12-28
+
 ### Added
 
 - Cancel a file while it is on its way, at the notch and on the phone's sending page. The other device throws away what it has of it at once (decision 073)
