@@ -62,10 +62,10 @@ public final class CurtainModel {
     /// The person on the phone wants this Mac to stay open after they leave.
     public func keepUnlocked() { staysUnlocked = true }
 
-    /// Does the unlocking for the phone, during which the screen stays black.
+    /// Does the unlocking for the phone. Nobody in the room sees how long the password is, also without the curtain.
     public func unlocking(_ work: () async -> UnlockResult) async -> UnlockResult {
         isPhoneUnlocking = true
-        if isDrawn { curtain.hideLockScreen(true) }
+        curtain.hideLockScreen(true)
         defer {
             isPhoneUnlocking = false
             // If it did not work, somebody at the Mac may need to see it.

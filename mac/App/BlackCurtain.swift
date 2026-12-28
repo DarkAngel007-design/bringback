@@ -42,6 +42,8 @@ final class BlackCurtain: MacCurtain {
     }
 
     func lift() {
+        // Also in the middle of the typing, or nobody would light the display up again.
+        let isDark = hidesLockScreen || !covers.isEmpty
         darkening?.cancel()
         darkening = nil
         hidesLockScreen = false
@@ -49,7 +51,7 @@ final class BlackCurtain: MacCurtain {
         monitors = []
         if let changes { NotificationCenter.default.removeObserver(changes) }
         changes = nil
-        guard !covers.isEmpty else { return }
+        guard isDark else { return }
         CGDisplayRestoreColorSyncSettings()
         covers.forEach { $0.close() }
         covers = []
@@ -57,9 +59,13 @@ final class BlackCurtain: MacCurtain {
     }
 
     func hideLockScreen(_ isHidden: Bool) {
-        guard isHidden != hidesLockScreen, !covers.isEmpty || !isHidden else { return }
+        guard isHidden != hidesLockScreen else { return }
         hidesLockScreen = isHidden
-        if !covers.isEmpty { startDarkening() }
+        if isHidden || !covers.isEmpty { return startDarkening() }
+        // Without the covers, the typing was all there was to hide.
+        darkening?.cancel()
+        darkening = nil
+        CGDisplayRestoreColorSyncSettings()
     }
 
     /// The new covers are invisible until the phone's picture leaves them out, or it would turn black as well.

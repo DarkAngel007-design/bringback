@@ -100,12 +100,14 @@ import Testing
         #expect(!curtain.hidesLockScreen)
     }
 
-    @Test func withoutTheCurtainTheLockScreenStaysAsItIs() async {
+    /// The person may not mind that others see the screen. The password is another matter.
+    @Test func alsoWithoutTheCurtainNobodySeesTheDots() async {
         let model = model()
         _ = await model.unlocking {
-            #expect(!curtain.hidesLockScreen)
+            #expect(curtain.hidesLockScreen)
             return .unlocked
         }
+        #expect(!curtain.hidesLockScreen && !curtain.isThere && !model.isDrawn)
     }
 
     /// The phone has unlocked it, somebody touches it at once, and then its person is back with Touch ID.
