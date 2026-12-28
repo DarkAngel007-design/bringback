@@ -122,7 +122,7 @@ fun Details(files: List<Sending>, close: () -> Unit, cancel: () -> Unit) {
         }
         if (files.isAllSent) {
             Text(
-                stringResource(R.string.where_text, stringResource(R.string.app_name)),
+                stringResource(R.string.where_text),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

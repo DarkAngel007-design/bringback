@@ -72,6 +72,7 @@ fun HistoryPage(open: (Arrived) -> Unit, close: () -> Unit) {
                 )
                 if (all.isNotEmpty()) Clear(history)
             }
+            FolderCard(Modifier.widthIn(max = 560.dp).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp))
             if (all.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
                     Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.titleLarge)

@@ -205,6 +205,12 @@ public actor FileReceiver {
         }
     }
 
+    /// Call when files go to another folder from now on. Finished files stay, and the sender starts the rest again.
+    public static func throwAwayHalves(in folder: URL) {
+        // If the disk is gone, they are gone from here as well.
+        try? FileManager.default.removeItem(at: waiting(in: folder))
+    }
+
     /// Removes files that stopped arriving long ago.
     private static func tidy(_ folder: URL) throws {
         let keys: [URLResourceKey] = [.contentModificationDateKey]

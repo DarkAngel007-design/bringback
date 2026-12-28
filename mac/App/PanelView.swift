@@ -41,6 +41,7 @@ struct PanelView: View {
                 GuardRow(guarding: guarding)
             }
             VoiceRow(voice: voice)
+            if pairing.pair != nil { FolderRow(receiving: receiving) }
             NotchShareRow(share: share)
             if let problem { permission(problem) }
             SendingView(sending: sending)

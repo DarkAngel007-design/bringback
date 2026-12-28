@@ -64,6 +64,9 @@ class BringbackApp : Application() {
 
     val arrivals = Arrivals()
 
+    /** Where files from the Mac are kept. */
+    val folder by lazy { PickedFolder(this) }
+
     /** Who was at the Mac while it was locked. They stay after unpairing, or a thief could delete them there. */
     val alerts by lazy { Alerts(noBackupFilesDir.resolve("alerts")) }
 

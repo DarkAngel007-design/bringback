@@ -204,12 +204,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         receiving.sound = sound
         sound.onMicrophone = { [voice] in voice.microphoneChanged() }
         followPhone()
+        followDisks()
         // The notch must know at once whether a phone is paired, before the panel is ever opened.
         Task { await pairing.load() }
     }
 
     /// Unlocked from the phone, with nobody here. Without this app, nothing would lock it again.
     func applicationWillTerminate(_ notification: Notification) { unlocking.phoneLeft() }
+
+    /// The folder for received files may be on a disk that comes and goes.
+    private func followDisks() {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [receiving] _ in
+                MainActor.assumeIsolated { receiving.disksChanged() }
+            }
+        }
+    }
 
     /// Tells everyone whenever a phone was paired or removed, or when another one is in use.
     private func followPhone() {

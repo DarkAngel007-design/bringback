@@ -48,8 +48,73 @@ private final class TestAnnouncer: MacAnnouncer, @unchecked Sendable {
 
     private func model(folder: URL? = nil, linger: Duration = .seconds(30)) -> ReceiveModel {
         ReceiveModel(
-            network: network, folder: folder ?? inbox, announcer: announcer, bindTo: "127.0.0.1", linger: linger
+            network: network, folder: folder ?? inbox, announcer: announcer, bindTo: "127.0.0.1", linger: linger,
+            defaults: UserDefaults(suiteName: suite) ?? .standard
         )
+    }
+
+    private func names(in folder: URL) -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()) ?? []
+    }
+
+    @Test func filesGoWhereThePersonWantsThemAlsoAfterARestart() async throws {
+        network.proceed()
+        let first = model()
+        first.phoneChanged((mac, paired), trust: trust())
+        try await send("a.txt")
+        try await wait { first.recent.count == 1 }
+        let films = folder.appending(path: "Films", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: films, withIntermediateDirectories: true)
+        let port = announcer.port
+        first.keep(in: films)
+        try await wait { announcer.port != nil && announcer.port != port }
+        #expect(first.place.path == films.path && !first.isFolderAway)
+        try await send("b.txt")
+        try await wait { first.recent.count == 2 }
+        #expect(names(in: films) == [".arriving", "b.txt"])
+        // What is there stays, and nothing hidden is left behind.
+        try await wait { names(in: inbox) == ["a.txt"] }
+        first.phoneChanged(nil, trust: { _ in false })
+        try await wait { announcer.port == nil }
+
+        let second = model()
+        #expect(second.chosen?.path == films.path)
+        second.phoneChanged((mac, paired), trust: trust())
+        try await send("c.txt")
+        try await wait { second.recent.count == 1 }
+        #expect(names(in: films).contains("c.txt"))
+        second.keep(in: nil)
+        #expect(second.place == inbox)
+        #expect(model().chosen == nil)
+    }
+
+    @Test func ifTheFolderIsAwayFilesGoToTheUsualOneUntilItIsBack() async throws {
+        network.proceed()
+        // Nothing can be made inside of a file, as with a disk that is not connected.
+        let disk = folder.appending(path: "Disk"), films = disk.appending(path: "Films", directoryHint: .isDirectory)
+        try Data().write(to: disk)
+        let model = model()
+        model.keep(in: films)
+        model.phoneChanged((mac, paired), trust: trust())
+        try await send("a.txt")
+        try await wait { model.recent.count == 1 }
+        #expect(model.isFolderAway && model.place == inbox && model.chosen?.path == films.path)
+        #expect(names(in: inbox).contains("a.txt"))
+
+        try FileManager.default.removeItem(at: disk)
+        try FileManager.default.createDirectory(at: films, withIntermediateDirectories: true)
+        let port = announcer.port
+        model.disksChanged()
+        try await wait { announcer.port != nil && announcer.port != port }
+        try await send("b.txt")
+        try await wait { model.recent.count == 2 }
+        #expect(!model.isFolderAway)
+        #expect(names(in: films).contains("b.txt"))
+        // Nothing has changed, so nobody is cut off.
+        let same = announcer.port
+        model.disksChanged()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(announcer.port == same)
     }
 
     private func trust() -> TrustCheck { { [phone] in $0 == phone.fingerprint } }

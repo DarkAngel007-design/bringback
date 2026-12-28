@@ -51,17 +51,6 @@ class DownloadsShelf(context: Context) : Shelf {
 
     override fun freeSpace(): Long = StatFs(Environment.getExternalStorageDirectory().path).availableBytes
 
-    /** Android says no in many ways. To whoever sends the file, they all mean the same. */
-    private fun <T> guarded(action: () -> T): T = try {
-        action()
-    } catch (error: IllegalArgumentException) {
-        throw IOException(error)
-    } catch (error: IllegalStateException) {
-        throw IOException(error)
-    } catch (error: SecurityException) {
-        throw IOException(error)
-    }
-
     private inner class Slot(private val uri: Uri) : Shelf.Slot {
         // Only ever our own, whatever a damaged note may say.
         init {

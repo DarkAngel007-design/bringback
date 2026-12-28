@@ -1212,6 +1212,23 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 075: The person picks the folder for received files
+**Status:** Accepted by the owner on 2026-12-28, who asked for it on both devices. Changes the last part of 035
+
+**What:** Each device has its own setting. Without one, files go to `Downloads/Bringback` as before. Files that have already arrived stay where they are.
+
+**On the Mac:** any folder, also on another disk. Half-finished files wait in a hidden folder inside it, so a large film needs no space on the Mac's own disk. A change starts the receiver again, and the phone comes back by itself.
+
+**On the phone:** a folder that was picked in Android's own picker, which is the only way for an app to write outside of Downloads without access to all files. Only the phone's own storage and its memory card, because a cloud folder cannot continue a file. Until a file is complete, it has a hidden name there.
+
+**If the folder is gone:** files go to Downloads, and the setting says so. The other way would be to refuse them, and then a disk that is not connected would stop everything.
+
+**Other options:** Ask each time, which is a lot of asking. Access to all files on the phone, which is far more than this needs.
+
+**Cost:** Some folders cannot be picked, because Android forbids it: the top of the storage, and Downloads itself. What the agent makes still goes to `Downloads/Bringback` on the Mac.
+
+---
+
 ## Still open
 
 | Question | Needed by |
