@@ -9,6 +9,8 @@ public protocol MacCurtain {
     /// never of what the phone does.
     func draw(onTouch: @escaping @MainActor () -> Void) async -> Bool
     func lift()
+    /// No window can cover the lock screen. This darkens it as well, for the moment in which the phone types.
+    func hideLockScreen(_ isHidden: Bool)
 }
 
 /// Keeps others in the room from seeing what the phone does on this Mac. See decision 076.
@@ -63,7 +65,12 @@ public final class CurtainModel {
     /// Does the unlocking for the phone, during which the screen stays black.
     public func unlocking(_ work: () async -> UnlockResult) async -> UnlockResult {
         isPhoneUnlocking = true
-        defer { isPhoneUnlocking = false }
+        if isDrawn { curtain.hideLockScreen(true) }
+        defer {
+            isPhoneUnlocking = false
+            // If it did not work, somebody at the Mac may need to see it.
+            curtain.hideLockScreen(false)
+        }
         let result = await work()
         if result == .unlocked { lastUnlock = .now }
         return result

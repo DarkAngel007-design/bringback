@@ -15,6 +15,9 @@ import Testing
     }
 
     func lift() { isThere = false }
+
+    var hidesLockScreen = false
+    func hideLockScreen(_ isHidden: Bool) { hidesLockScreen = isHidden }
 }
 
 @MainActor private final class FakeLock: MacLock {
@@ -81,6 +84,28 @@ import Testing
         // macOS may say so a little later.
         model.macUnlocked()
         #expect(result == .unlocked && curtain.isThere && model.isDrawn)
+    }
+
+    /// The dots would tell how long the password is. If it was wrong, somebody may need the lock screen.
+    @Test(arguments: [UnlockResult.unlocked, .wrong, .paused, .failed])
+    func nobodySeesThePhoneTyping(result: UnlockResult) async {
+        let model = model()
+        screen.isLocked = true
+        #expect(await model.draw())
+        #expect(!curtain.hidesLockScreen)
+        _ = await model.unlocking {
+            #expect(curtain.hidesLockScreen)
+            return result
+        }
+        #expect(!curtain.hidesLockScreen)
+    }
+
+    @Test func withoutTheCurtainTheLockScreenStaysAsItIs() async {
+        let model = model()
+        _ = await model.unlocking {
+            #expect(!curtain.hidesLockScreen)
+            return .unlocked
+        }
     }
 
     /// The phone has unlocked it, somebody touches it at once, and then its person is back with Touch ID.

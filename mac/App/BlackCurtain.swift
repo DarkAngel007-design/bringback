@@ -10,6 +10,7 @@ final class BlackCurtain: MacCurtain {
     private var monitors: [Any] = []
     private var changes: (any NSObjectProtocol)?
     private var darkening: Task<Void, Never>?
+    private var hidesLockScreen = false
     /// A table that shakes also moves the mouse a little.
     private var moved = 0.0
     private var lastMove = Date.distantPast
@@ -24,19 +25,26 @@ final class BlackCurtain: MacCurtain {
         ) { [weak self] _ in
             MainActor.assumeIsolated { _ = Task { await self?.cover() } }
         }
+        startDarkening()
+        return true
+    }
+
+    /// Starts at once, also if it is waiting for its next time.
+    private func startDarkening() {
+        darkening?.cancel()
         darkening = Task { [weak self] in
-            // macOS and other apps set it back now and then.
+            // macOS and other apps set it back now and then, and macOS also when a display wakes up.
             while !Task.isCancelled {
                 self?.darken()
-                try? await Task.sleep(for: .milliseconds(500))
+                try? await Task.sleep(for: .milliseconds(self?.hidesLockScreen == true ? 30 : 500))
             }
         }
-        return true
     }
 
     func lift() {
         darkening?.cancel()
         darkening = nil
+        hidesLockScreen = false
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         if let changes { NotificationCenter.default.removeObserver(changes) }
@@ -46,6 +54,12 @@ final class BlackCurtain: MacCurtain {
         covers.forEach { $0.close() }
         covers = []
         Task { try? await PhoneScreen.leaveOut([]) }
+    }
+
+    func hideLockScreen(_ isHidden: Bool) {
+        guard isHidden != hidesLockScreen, !covers.isEmpty || !isHidden else { return }
+        hidesLockScreen = isHidden
+        if !covers.isEmpty { startDarkening() }
     }
 
     /// The new covers are invisible until the phone's picture leaves them out, or it would turn black as well.
@@ -99,8 +113,8 @@ final class BlackCurtain: MacCurtain {
     }
 
     private func darken() {
-        // The lock screen has nothing to hide, and whoever wants to unlock this Mac has to see it.
-        guard !LockScreen.isLocked else { return CGDisplayRestoreColorSyncSettings() }
+        // Whoever wants to unlock this Mac has to see the lock screen. Only while the phone types, it is hidden.
+        guard hidesLockScreen || !LockScreen.isLocked else { return CGDisplayRestoreColorSyncSettings() }
         var ids = [CGDirectDisplayID](repeating: 0, count: 16)
         var count: UInt32 = 0
         CGGetActiveDisplayList(16, &ids, &count)
