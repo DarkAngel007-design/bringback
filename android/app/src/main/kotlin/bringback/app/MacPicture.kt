@@ -53,7 +53,8 @@ class MacPicture(
             val decoder = decoder ?: return start(setup)
             decoder.draw(content)
             if (decoder.hasDrawn) undrawn.clear()
-        } catch (error: IllegalStateException) {
+        } catch (error: RuntimeException) {
+            // Which kind of error it is depends on the phone.
             if (decoder?.hasDrawn == true || decoders.isEmpty()) throw error
             Log.w(TAG, "This decoder does not work, so try the next one", error)
             decoder?.close()
@@ -109,7 +110,7 @@ class MacPicture(
             try {
                 codec.configure(format, surface, null, 0)
                 codec.start()
-            } catch (error: IllegalStateException) {
+            } catch (error: RuntimeException) {
                 codec.release()
                 throw error
             }
@@ -140,25 +141,5 @@ class MacPicture(
 
     companion object {
         private const val TAG = "Display"
-
-        /** Pixels on the longer side. Every phone can draw this many, and text on a large screen gets a bit soft. */
-        const val SMALLEST = 2400
-
-        /** The most that a Mac can send, and that this phone can draw sixty times a second. */
-        fun sharpest(): Int {
-            val able = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-                .filter { !it.isEncoder && MediaFormat.MIMETYPE_VIDEO_AVC in it.supportedTypes }
-                .mapNotNull { it.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities }
-
-            // A 4K screen, and the higher one of a MacBook.
-            fun fits(vararg sizes: Pair<Int, Int>) = able.any { decoder ->
-                sizes.all { (width, height) -> decoder.areSizeAndRateSupported(width, height, 60.0) }
-            }
-            return when {
-                fits(3840 to 2160, 3456 to 2234) -> 3840
-                fits(3200 to 1800, 3200 to 2070) -> 3200
-                else -> SMALLEST
-            }
-        }
     }
 }

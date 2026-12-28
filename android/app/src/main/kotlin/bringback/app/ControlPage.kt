@@ -564,24 +564,22 @@ private class Source(
         val surface = Surface(texture)
 
         /** Null if this phone could not draw it. */
-        fun show(longest: Int): DisplayLine.End? = try {
-            val screen = DisplayLine.Screen(longest, longest, address.isFar, display)
-            MacPicture(surface, longest, min(longest * 2 / 3, 2400), { width, height ->
+        fun show(room: PictureRoom): DisplayLine.End? = try {
+            val screen = DisplayLine.Screen(room.width, room.height, address.isFar, display)
+            MacPicture(surface, room.width, min(room.height, room.width * 2 / 3), { width, height ->
                 texture.setDefaultBufferSize(width, height)
                 if (!isStopped) look.shape = width.toFloat() / height
             }).use { holding.hold(address, screen, open.token, { look.displays = it }, it::take) }
-        } catch (error: IllegalStateException) {
-            Log.w("Control", "Could not draw the Mac with $longest pixels", error)
+        } catch (error: RuntimeException) {
+            Log.w("Control", "Could not draw the Mac with $room", error)
             null
         } catch (error: IOException) {
             Log.w("Control", "Lost the Mac", error)
             DisplayLine.End.LOST
         }
         return try {
-            val best = MacPicture.sharpest()
-            // A phone may promise more than it can do. The smaller picture works on all of them.
-            show(best) ?: (if (best > MacPicture.SMALLEST && !isStopped) show(MacPicture.SMALLEST) else null)
-                ?: DisplayLine.End.LOST
+            // A phone may promise more than it can do.
+            PictureRoom.all().firstNotNullOfOrNull { if (isStopped) null else show(it) } ?: DisplayLine.End.LOST
         } finally {
             surface.release()
         }

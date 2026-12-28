@@ -163,13 +163,26 @@ class ConnectionService : Service() {
         val connection = StayConnected(
             object : Line {
                 override suspend fun find(isThorough: Boolean): MacAddress? {
-                    val host = withContext(Dispatchers.IO) { bringback.pairedMac.load()?.host } ?: mac.host
+                    val host = lastHost() ?: mac.host
                     // A quick look at home first. Only if that fails, the long way round.
                     // This phone's own hotspot does not count as a Wi-Fi, but the Mac may be in it.
                     val mayBeNear = wifis.isNotEmpty() || withContext(Dispatchers.IO) { isNextTo(host) }
                     val near = if (mayBeNear) finder.find(mac.key, host, isThorough = false) else null
                     return near ?: bringback.anywhere.find()
                         ?: if (mayBeNear && isThorough) finder.find(mac.key, host) else null
+                }
+
+                override suspend fun hasBetter(address: MacAddress, isThorough: Boolean): Boolean {
+                    if (!address.isFar || bringback.isInUse || wifis.isEmpty()) return false
+                    val host = lastHost() ?: mac.host
+                    val near = finder.find(mac.key, host, isThorough) ?: return false
+                    withContext(Dispatchers.IO) { bringback.pairedMac.moved(mac.key, near.host) }
+                    // The person may have opened something meanwhile.
+                    return !bringback.isInUse
+                }
+
+                override fun hangUp() {
+                    bringback.line?.hangUp()
                 }
 
                 override suspend fun hold(address: MacAddress, opened: () -> Unit) = line.hold(address, port, {
@@ -204,6 +217,16 @@ class ConnectionService : Service() {
                 .collect { notifications.notify(STATUS, status(it)) }
         }
         connection.run()
+    }
+
+    /** Null also if the note about the Mac cannot be read. It is only a hint. */
+    private suspend fun lastHost(): String? = withContext(Dispatchers.IO) {
+        try {
+            bringback.pairedMac.load()?.host
+        } catch (error: IOException) {
+            Log.w(TAG, "Could not read where the Mac was", error)
+            null
+        }
     }
 
     private fun events(mac: Fingerprint) = object : PhoneServer.Events {

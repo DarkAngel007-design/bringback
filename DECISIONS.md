@@ -1309,6 +1309,19 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 082: No more pixels than the phone's video chip can draw
+**Status:** Done on 2026-12-28, after the app closed on a OnePlus with Android 14
+
+**Why:** The app took 2400 pixels for something that every phone can draw, and asked for 4K if any decoder promised it. Phones also have a decoder in software, which promises a lot and is far too slow. The chip of a common mid-range phone stops at 1920 × 1088 and refuses more with an error that the app did not expect.
+
+**How:** Only the video chip is asked. The phone names a box, and the Mac makes its picture small enough for both sides of it. If a phone refuses all the same, the next smaller box is tried. As a display, the phone asks for its own shape in a size that it can draw.
+
+**Other options:** HEVC, which many chips draw in larger sizes. It would need a second way through encoder and decoder. Drawing in software, which is too slow for a screen that moves.
+
+**Cost:** On such phones, small text on a large Mac display is softer, and one has to zoom in more. The picture has not been seen on such a phone yet.
+
+---
+
 ## Still open
 
 | Question | Needed by |

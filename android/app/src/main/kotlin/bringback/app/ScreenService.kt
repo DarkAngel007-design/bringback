@@ -105,7 +105,7 @@ class ScreenService : Service() {
             line.hold(address, capture::run)
         } catch (error: IOException) {
             Log.w(TAG, "Could not share the screen", error)
-        } catch (error: IllegalStateException) {
+        } catch (error: RuntimeException) {
             // Also what the encoder throws when it fails.
             Log.w(TAG, "The screen cannot be recorded", error)
         }

@@ -8,6 +8,8 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Fixed
 
+- See and Control no longer closes the app on phones whose video chip stops at 1920 × 1088, which many do. The phone only asks for what it can draw, and the Mac fits its picture into that (decision 082)
+- After a restart of the Mac app, a phone at home goes back to the short way over the Wi-Fi. It could stay on the longer one over the internet until its Wi-Fi changed
 - "Hey Bringback" no longer wakes up when somebody only says the name, or "bring back" in an ordinary sentence. It needs the greeting, and goes away again if the sentence turns out to be about something else (decision 064)
 
 ## 0.1.0-beta.4, 2026-12-28

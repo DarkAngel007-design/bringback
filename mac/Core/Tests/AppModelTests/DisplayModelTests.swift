@@ -17,6 +17,19 @@ private actor FakeSource: ScreenSource {
     private let source = FakeSource()
     private let request = DisplayRequest(width: 2340, height: 1080, isLow: false)
 
+    /// A picture that is one line too high for its video chip once ended the phone app.
+    @Test func aDisplayFitsIntoWhatThePhoneCanDraw() {
+        let phone = DisplayRequest(width: 1920, height: 1088, isLow: false)
+        for (width, height) in [(3456.0, 2234.0), (3840, 2160), (2560, 1664), (2160, 3840)] {
+            let scale = phone.scale(width: width, height: height)
+            #expect(max(width, height) * scale <= 1920.001 && min(width, height) * scale <= 1088.001)
+        }
+        #expect(phone.scale(width: 1280, height: 800) == 1)
+        // As the versions before ask, only the longer side counts.
+        let square = DisplayRequest(width: 2400, height: 2400, isLow: false)
+        #expect(abs(square.scale(width: 3456, height: 2234) * 3456 - 2400) < 0.001)
+    }
+
     private func connect() {
         let line = live.opened {} say: { [said] text in said.with { $0.append(text) } }
         _ = live.received(.ready(port: 1), on: line, from: "10.0.0.2")

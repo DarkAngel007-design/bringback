@@ -60,8 +60,9 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
         let display = MacDisplays.id(request.number)
         guard let mode = CGDisplayCopyDisplayMode(display) else { throw Failure(what: "There is no such display") }
         let (width, height) = (Double(mode.pixelWidth), Double(mode.pixelHeight))
-        let longest = min(request.isLow ? far : .infinity, Double(max(request.width, request.height)))
-        let scale = min(1, longest / max(width, height), (most / (width * height)).squareRoot())
+        let slow = request.isLow ? far / max(width, height) : 1
+        let fits = request.scale(width: width, height: height)
+        let scale = min(1, fits, slow, (most / (width * height)).squareRoot())
         let (wide, high) = (Int(width * scale) / 2 * 2, Int(height * scale) / 2 * 2)
         let screen = PhoneScreen(
             display: nil, id: display, encoder: try ScreenEncoder(width: wide, height: high, isLow: request.isLow)

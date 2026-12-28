@@ -36,6 +36,38 @@ class StayConnectedTest {
             end.await()
             return LiveLine.End.LOST
         }
+
+        val looks = mutableListOf<Boolean>()
+
+        override suspend fun hasBetter(address: MacAddress, isThorough: Boolean): Boolean {
+            looks += isThorough
+            return address != mac
+        }
+
+        override fun hangUp() {
+            end.complete(Unit)
+            end = CompletableDeferred()
+        }
+    }
+
+    /** After a restart of the Mac, phones at home once stayed on the long way over the internet. */
+    @Test
+    fun `goes to the short way once it is there`() = runTest {
+        val far = MacAddress(Anywhere.HERE, 1)
+        world.mac = far
+        val connection = start()
+        advanceTimeBy(20.seconds)
+        assertEquals(far, connection.address)
+        assertEquals(listOf(false, false), world.looks)
+        world.mac = place
+        advanceTimeBy(30.seconds)
+        runCurrent()
+        assertEquals(place, connection.address)
+        assertEquals(true, world.looks[2])
+        // And it stays there.
+        val searches = world.searches.size
+        advanceTimeBy(20.minutes)
+        assertEquals(searches, world.searches.size)
     }
 
     private val world = World()

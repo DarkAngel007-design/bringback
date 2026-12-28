@@ -69,6 +69,7 @@ class ControlActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        bringback.pages++
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // What is on the Mac does not belong into the list of recent apps, or into a screenshot by accident.
@@ -352,6 +353,7 @@ class ControlActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        bringback.pages--
         sound.stop()
         remote?.let { remote ->
             bringback.later {

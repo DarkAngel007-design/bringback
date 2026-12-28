@@ -17,6 +17,13 @@ public struct DisplayRequest: Equatable, Sendable {
         self.isLow = isLow
     }
 
+    /// How much smaller a display has to become to fit into what the phone can draw. A display may stand upright, and
+    /// video chips do not mind. Never more than 1.
+    public func scale(width: Double, height: Double) -> Double {
+        let (long, short) = (Double(max(self.width, self.height)), Double(min(self.width, self.height)))
+        return min(1, long / max(width, height), short / min(width, height))
+    }
+
     /// Refuses anything the schema refuses.
     init?(json: Data) {
         guard let object = MessageText.object(json),
