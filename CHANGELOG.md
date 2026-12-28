@@ -4,6 +4,8 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
+## 0.1.0-beta.5, 2026-12-28
+
 ### Added
 
 - Quick Controls play, pause and skip whatever plays on the Mac, mute it, turn its display off, and show its battery (decision 083)
@@ -13,8 +15,6 @@ Versions follow [semantic versioning](https://semver.org).
 ### Changed
 
 - See and Control shows five large buttons in place of about twenty small ones: Keyboard, Shortcuts, Apps, Snip and More. Shortcuts are sorted into groups, and everything else is under More (decision 086)
-
-## 0.1.0-beta.5, 2026-12-28
 
 ### Fixed
 
