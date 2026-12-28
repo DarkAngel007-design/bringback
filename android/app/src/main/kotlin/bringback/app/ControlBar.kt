@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -131,13 +132,19 @@ fun ViewRow(place: Place, view: ViewTools, signs: @Composable () -> Unit) {
     val close = stringResource(R.string.control_close)
     val rotate = stringResource(R.string.control_rotate)
     if (place == Place.ROW) {
-        Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
             Round(R.drawable.ic_close, close, onClick = view.close)
-            Spacer(Modifier.weight(1f))
-            signs()
-            if (view.displays > 1) Pill(R.drawable.ic_displays, display, view.nextDisplay)
-            Pill(R.drawable.ic_zoom, zoom, view.closer)
-            Round(R.drawable.ic_rotate, rotate, onClick = view.turn)
+            // With both signs and a second display, a small phone needs another line.
+            FlowRow(
+                Modifier.weight(1f),
+                Arrangement.spacedBy(8.dp, Alignment.End),
+                Arrangement.spacedBy(8.dp)
+            ) {
+                signs()
+                if (view.displays > 1) Pill(R.drawable.ic_displays, display, view.nextDisplay)
+                Pill(R.drawable.ic_zoom, zoom, view.closer)
+                Round(R.drawable.ic_rotate, rotate, onClick = view.turn)
+            }
         }
         return
     }
