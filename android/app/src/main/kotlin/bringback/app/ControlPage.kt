@@ -90,6 +90,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Whether the Mac's own screen is black while this phone uses it. */
+class Privacy(val isOn: Boolean, val choose: (Boolean) -> Unit)
+
 /** The Mac on this phone. [line] gets its picture, and [say] tells it what the fingers do. */
 @Composable
 fun ControlPage(
@@ -100,15 +103,16 @@ fun ControlPage(
     unlock: () -> Unit,
     unlockMac: (String?) -> Unit,
     sound: SoundChoice,
+    privacy: Privacy,
     turn: () -> Unit,
     close: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when (state) {
-            is State.Open -> Workplace(state, say, line, tools, sound, turn, close)
+            is State.Open -> Workplace(state, say, line, tools, sound, privacy, turn, close)
             is State.Opening -> Waiting(if (state.isAsking) R.string.control_asking else null, null, close)
             is State.Locked -> Waiting(state.text, unlock, close)
-            is State.MacLocked -> UnlockPage(state, unlockMac, close)
+            is State.MacLocked -> UnlockPage(state, unlockMac, privacy, close)
         }
     }
 }
@@ -180,6 +184,7 @@ private fun Workplace(
     line: () -> DisplayLine?,
     tools: DeskTools,
     sound: SoundChoice,
+    privacy: Privacy,
     turn: () -> Unit,
     close: () -> Unit
 ) {
@@ -204,7 +209,8 @@ private fun Workplace(
             }
         }
         val edge: @Composable (Boolean) -> Unit = {
-            Edge(it, sound, drawer == Drawer.SOUND, { drawer = Drawer.SOUND.takeIf { drawer != it } }, turn, close)
+            val openSound = { drawer = Drawer.SOUND.takeIf { drawer != it } }
+            Edge(it, sound, drawer == Drawer.SOUND, openSound, privacy, turn, close)
         }
         if (isWide) {
             Row {
@@ -300,22 +306,27 @@ private fun Edge(
     sound: SoundChoice,
     isSoundOpen: Boolean,
     openSound: () -> Unit,
+    privacy: Privacy,
     turn: () -> Unit,
     close: () -> Unit
 ) {
     // The microphone matters most, because it hears the person.
     val icon = if (sound.isMicrophone) R.drawable.ic_microphone else R.drawable.ic_volume
     val names = listOf(R.string.control_close, R.string.tab_sound, R.string.control_rotate).map { stringResource(it) }
+    val hidden = stringResource(R.string.tab_private)
+    val hide = { privacy.choose(!privacy.isOn) }
     if (isGrid) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Tab(R.drawable.ic_close, names[0], false, Modifier.weight(1f), close)
             Tab(icon, names[1], isSoundOpen, Modifier.weight(1f), openSound)
+            Tab(R.drawable.ic_private, hidden, privacy.isOn, Modifier.weight(1f), hide)
             Tab(R.drawable.ic_rotate, names[2], false, Modifier.weight(1f), turn)
         }
     } else {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             EdgeButton(R.drawable.ic_close, names[0], onClick = close)
             EdgeButton(icon, names[1], isSoundOpen, openSound)
+            EdgeButton(R.drawable.ic_private, hidden, privacy.isOn, hide)
             EdgeButton(R.drawable.ic_rotate, names[2], onClick = turn)
         }
     }
@@ -327,8 +338,8 @@ private fun EdgeButton(icon: Int, name: String, isOn: Boolean = false, onClick: 
     Row(
         Modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (isOn) MaterialTheme.berry.wave else KEY)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 11.dp),
+        Arrangement.spacedBy(6.dp),
         Alignment.CenterVertically
     ) {
         Icon(painterResource(icon), null, Modifier.size(20.dp), ink)

@@ -19,6 +19,7 @@ struct PanelView: View {
     let guarding: GuardModel
     let voice: VoiceModel
     let sound: SoundModel
+    let share: NotchShare
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -40,6 +41,8 @@ struct PanelView: View {
                 GuardRow(guarding: guarding)
             }
             VoiceRow(voice: voice)
+            if pairing.pair != nil { FolderRow(receiving: receiving) }
+            NotchShareRow(share: share)
             if let problem { permission(problem) }
             SendingView(sending: sending)
             ReceivedView(files: receiving.recent)
@@ -49,6 +52,14 @@ struct PanelView: View {
         .frame(width: 300)
         // Tries again if the Keychain could not be read when the app opened.
         .task { await pairing.load() }
+        .task {
+            // While the panel is open, so that it also notices when the other app has quit.
+            while !Task.isCancelled {
+                let found = NotchController.homeScreen.flatMap(NotchNeighbour.find)
+                if found != share.neighbour { share.neighbour = found }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
     }
 
     private var problem: Notice? { display.problem ?? control.problem ?? guarding.problem ?? voice.problem }

@@ -86,17 +86,51 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
         configuration.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         configuration.queueDepth = 5
         configuration.showsCursor = true
-        let filter = SCContentFilter(display: source, excludingWindows: [])
+        let left = Self.leftOut
+        let filter = SCContentFilter(display: source, excludingWindows: try await Self.windows(left))
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: DispatchQueue(label: "second-screen"))
         try await stream.startCapture()
         self.stream = stream
+        Self.open.add(self)
+        // It may have changed while macOS was getting ready.
+        if Self.leftOut != left { try await leaveOut(Self.leftOut) }
         repeating = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
                 self?.repeatLast()
             }
         }
+    }
+
+    /// Windows of this app that no phone gets to see, although they cover this Mac's displays.
+    @MainActor private static var leftOut: Set<CGWindowID> = []
+    @MainActor private static let open = NSHashTable<PhoneScreen>.weakObjects()
+
+    /// Returns once no picture shows these windows any more. Everything else stays in it. With `isSure`, it also
+    /// throws if nobody is looking and macOS could not leave them out. Every new picture leaves them out or fails.
+    @MainActor public static func leaveOut(_ windows: Set<CGWindowID>, isSure: Bool = true) async throws {
+        leftOut = windows
+        if isSure { _ = try await Self.windows(windows) }
+        for screen in open.allObjects { try await screen.leaveOut(windows) }
+    }
+
+    @MainActor private func leaveOut(_ windows: Set<CGWindowID>) async throws {
+        guard let stream else { return }
+        let filter = SCContentFilter(display: try await find(), excludingWindows: try await Self.windows(windows))
+        try await stream.updateContentFilter(filter)
+    }
+
+    /// macOS takes a moment to take in a new window.
+    private static func windows(_ ids: Set<CGWindowID>) async throws -> [SCWindow] {
+        guard !ids.isEmpty else { return [] }
+        for _ in 0..<20 {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+            let found = content.windows.filter { ids.contains($0.windowID) }
+            if found.count == ids.count { return found }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        throw Failure(what: "The windows to leave out did not appear")
     }
 
     /// macOS takes a moment to take in a new display.

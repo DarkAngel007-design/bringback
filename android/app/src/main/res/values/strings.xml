@@ -113,6 +113,14 @@
     <string name="sound_speaker_phone">Your Mac\'s sound plays here, and your Mac is silent.</string>
     <string name="sound_not_allowed">Android does not let %1$s record. Allow the microphone in this app\'s settings.</string>
     <string name="sound_missing">Your Mac can\'t hear this phone yet. On the Mac, click the %1$s icon in the menu bar, then Install next to “Phone as microphone”.</string>
+    <string name="tab_private">Private</string>
+    <string name="private_on">Your Mac\'s own screen is black now. If somebody touches your Mac, it locks.</string>
+    <string name="private_over">Your Mac was unlocked there, so its screen can be seen again.</string>
+    <string name="unlock_touched">Your Mac has locked itself, probably because somebody touched it. Unlock it from here, or at the Mac.</string>
+    <string name="private_failed">Your Mac can\'t make its screen black. Others in the room see what you do.</string>
+    <string name="private_not_unlocked">Your Mac can\'t make its screen black, so it stayed locked. Turn that off to unlock it anyway.</string>
+    <string name="private_is_on">Black screen at the Mac: On</string>
+    <string name="private_is_off">Black screen at the Mac: Off</string>
     <string name="leave_title">Lock your Mac?</string>
     <string name="leave_text">It was locked before. Left unlocked, anyone near it can use it.</string>
     <string name="leave_unlocked">Leave Unlocked</string>
@@ -200,14 +208,20 @@
     <string name="today">Today, %1$s</string>
     <string name="yesterday">Yesterday, %1$s</string>
     <string name="gone">This file is not on your phone any more, or it was moved.</string>
-    <string name="no_app">No app on this phone opens this file. It is in Downloads.</string>
+    <string name="folder_title">Files from your Mac go to</string>
+    <string name="folder_usual">Downloads › %1$s</string>
+    <string name="folder_change">Change</string>
+    <string name="folder_reset">Use Downloads</string>
+    <string name="folder_away">Downloads, because “%1$s” isn’t there right now</string>
+    <string name="folder_not_here">This folder can’t be used. Pick one in this phone’s own storage.</string>
+    <string name="no_app">No app on this phone opens this file. You can still find it in your files.</string>
     <string name="unpair">Unpair</string>
     <string name="unpair_sure">Tap again to unpair</string>
     <string name="joined_title">You two are a pair!</string>
     <string name="joined_text">Whatever you send from here lands on your Mac.</string>
     <string name="lets_go">Let’s go</string>
     <string name="my_mac_title">You and your Mac</string>
-    <string name="my_mac_text">Whatever you send lands in Downloads, in the folder %1$s. On your Mac, and on this phone.</string>
+    <string name="my_mac_text">Whatever you send lands on the other one. You find where %1$s keeps files on this phone under History.</string>
     <string name="pull_title">Breaking up?</string>
     <string name="pull_text">Pull the two apart until the cord snaps, or tap Unpair. Your Mac lets go at the same moment.</string>
     <string name="snapped_title">And… it’s over.</string>
@@ -246,7 +260,7 @@
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
     </plurals>
-    <string name="where_text">In Downloads on your Mac, in the folder %1$s.</string>
+    <string name="where_text">Saved on your Mac, in Downloads or the folder you picked there.</string>
     <plurals name="sent_of">
         <item quantity="one">%1$d of %2$d file</item>
         <item quantity="other">%1$d of %2$d files</item>
@@ -265,6 +279,7 @@
     <string name="problem_changed">The file changed while it was being sent. Share it again.</string>
     <string name="problem_refused">%1$s %2$s</string>
     <string name="hide">Hide</string>
+    <string name="cancel_sending">Cancel sending</string>
     <string name="done">Done</string>
     <string name="stop">Stop</string>
     <string name="not_paired_title">Pair with your Mac first</string>

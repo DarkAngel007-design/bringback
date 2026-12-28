@@ -89,6 +89,19 @@ private struct NoScreen: ScreenSource {
         #expect(input.done.last == .release)
     }
 
+    @Test func onlyAnOpenControlHearsThatTheMacHasLocked() async throws {
+        let model = model()
+        let said = Locked([String]())
+        let line = live.opened(hangUp: {}, say: { text in said.with { $0.append(text) } })
+        _ = live.received(.ready(port: 1), on: line, from: "10.0.0.2")
+        model.lockChanged(isLocked: true, isCovered: false)
+        #expect(said.with { $0 }.isEmpty)
+        _ = try await open(model.remote)
+        model.lockChanged(isLocked: true, isCovered: true)
+        let text = try #require(said.with { $0 }.first)
+        #expect(text.contains("control.state") && text.contains("\"locked\":true") && text.contains("\"curtain\":true"))
+    }
+
     /// The person may be away, so what is missing is only noted down for when they are back.
     @Test func saysWhatMacOSDoesNotAllowInsteadOfAsking() async {
         let model = model()

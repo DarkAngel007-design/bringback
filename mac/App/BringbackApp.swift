@@ -23,7 +23,7 @@ struct BringbackApp: App {
                 presence: delegate.presence, network: delegate.network, clip: delegate.clip,
                 remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen,
                 display: delegate.display, control: delegate.control, savedPhones: delegate.savedPhones,
-                guarding: delegate.guarding, voice: delegate.voice, sound: delegate.sound
+                guarding: delegate.guarding, voice: delegate.voice, sound: delegate.sound, share: delegate.share
             )
         } label: {
             Image("MenuBar")
@@ -52,9 +52,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let guarding: GuardModel
     let voice: VoiceModel
     let sound = SoundModel(sound: RealMacSound())
+    let share = NotchShare()
     private let turns: PhoneTurns
     private let macDesk = MacDesk()
     private let unlocking = UnlockModel(screen: RealMacLock())
+    private let curtain = CurtainModel(curtain: BlackCurtain(), screen: RealMacLock())
     private let screenWindow: ScreenWindow
     private var notch: NotchController?
     private var slide: SlideWindow?
@@ -102,8 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ))
         self.display = display
         receiving.display = display
-        control = Self.makeControl(live: live, pairing: pairing, secrets: secrets, unlocking: unlocking)
-        Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking)
+        control = Self.makeControl(live: live, pairing: pairing, secrets: secrets, unlocking, curtain)
+        Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking, curtain: curtain)
         guarding = Self.makeGuard(live: live, pairing: pairing, remote: remote, control: control)
         let agent = AgentService(program: Self.agent, log: { Self.logger.info("\($0)") })
         voice = Self.makeVoice(agent: agent, clip: clip, sending: sending)
@@ -126,11 +128,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// What the phone may ask for once its person has opened the control of this Mac.
     private static func open(
-        _ receiving: ReceiveModel, to control: ControlModel, desk: MacDesk, unlocking: UnlockModel
+        _ receiving: ReceiveModel, to control: ControlModel, desk: MacDesk, unlocking: UnlockModel,
+        curtain: CurtainModel
     ) {
         receiving.control = control.remote.gate
         receiving.giveScreen = { await control.screen($0) }
-        receiving.unlock = { await unlocking.unlock($0) }
+        receiving.unlock = { password in await curtain.unlocking { await unlocking.unlock(password) } }
         receiving.desk = { try await desk.answer($0) }
     }
 
@@ -149,14 +152,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static func makeControl(
-        live: LivePhone, pairing: PairingModel, secrets: SecretVault, unlocking: UnlockModel
+        live: LivePhone, pairing: PairingModel, secrets: SecretVault, _ unlocking: UnlockModel,
+        _ curtain: CurtainModel
     ) -> ControlModel {
         let pointer = MacPointer()
         let remote = RemoteModel(
             store: secrets, purpose: .control, controls: RealMacControls(), phone: { pairing.phone }
         )
-        remote.onClosed = { unlocking.phoneLeft() }
-        remote.onKeepUnlocked = { unlocking.keepUnlocked() }
+        remote.onClosed = {
+            unlocking.phoneLeft()
+            curtain.phoneLeft()
+        }
+        remote.onKeepUnlocked = {
+            unlocking.keepUnlocked()
+            curtain.keepUnlocked()
+        }
+        remote.curtain = { wanted in
+            switch wanted {
+            case true: return await curtain.draw()
+            case false: curtain.lift()
+            case nil: break
+            }
+            return curtain.isDrawn
+        }
         // Both questions of macOS come while the person is here, and not once they are away.
         remote.onAllowed = {
             _ = pointer.isAllowed(asks: true)
@@ -197,18 +215,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let slide = SlideWindow(presence: presence)
         self.slide = slide
-        notch = NotchController(models: models) { await slide.swallow($0, on: $1) }
+        notch = NotchController(models: models, share: share) { await slide.swallow($0, on: $1) }
         shortcut = SendShortcut { [clip] in Task { await clip.send() } }
-        lockWatch = LockWatch { [voice] in voice.lockChanged(isLocked: $0) }
+        lockWatch = LockWatch { [voice, curtain, control] isLocked in
+            voice.lockChanged(isLocked: isLocked)
+            if !isLocked { curtain.macUnlocked() }
+            control.lockChanged(isLocked: isLocked, isCovered: curtain.isDrawn)
+        }
         receiving.sound = sound
         sound.onMicrophone = { [voice] in voice.microphoneChanged() }
         followPhone()
+        followDisks()
         // The notch must know at once whether a phone is paired, before the panel is ever opened.
         Task { await pairing.load() }
     }
 
     /// Unlocked from the phone, with nobody here. Without this app, nothing would lock it again.
-    func applicationWillTerminate(_ notification: Notification) { unlocking.phoneLeft() }
+    func applicationWillTerminate(_ notification: Notification) {
+        unlocking.phoneLeft()
+        curtain.phoneLeft()
+    }
+
+    /// The folder for received files may be on a disk that comes and goes.
+    private func followDisks() {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [receiving] _ in
+                MainActor.assumeIsolated { receiving.disksChanged() }
+            }
+        }
+    }
 
     /// Tells everyone whenever a phone was paired or removed, or when another one is in use.
     private func followPhone() {

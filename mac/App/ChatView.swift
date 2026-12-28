@@ -43,7 +43,7 @@ struct ChatView: View {
             if latest.isEmpty, models.sending.items.isEmpty {
                 ContentUnavailableView(
                     "Say hello to your phone", systemImage: "bubble.left.and.bubble.right",
-                    description: Text("What you type lands on your phone's clipboard. Files land in its Downloads.")
+                    description: Text("What you type lands on your phone's clipboard. Files are saved on it.")
                 )
             }
         }

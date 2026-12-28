@@ -143,9 +143,11 @@ class ConnectionService : Service() {
         val line = LiveLine(identity, mac.key)
         val port = try {
             withContext(Dispatchers.IO) {
+                val folder = bringback.folder
+                val picked = PickedShelf(this@ConnectionService, folder)
                 val receiver = FileReceiver(
                     noBackupFilesDir.resolve("arriving"),
-                    DownloadsShelf(this@ConnectionService),
+                    EitherShelf(DownloadsShelf(this@ConnectionService), picked, folder::isThere),
                     { text, error -> Log.w(TAG, text, error) },
                     ::take
                 )
@@ -271,6 +273,7 @@ class ConnectionService : Service() {
                     notifications.cancel(DISPLAY)
                 }
             }
+            is LiveNews.Control -> bringback.controlNews.tryEmit(news)
             is LiveNews.Touch -> scope.launch { touch(news.input) }
             is LiveNews.Screen -> scope.launch { if (news.isWanted) askForScreen() else stopScreen() }
         }

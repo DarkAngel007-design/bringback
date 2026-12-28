@@ -61,6 +61,8 @@ public final class SendModel {
     private let linger: Duration
     private let logger = Logger(subsystem: AppInfo.name, category: "sending")
     private var prepared: [UUID: PreparedFile] = [:]
+    /// Who offered a file to the phone. It may have part of these.
+    private var offered: [UUID: FileSender] = [:]
     private var current: (id: UUID, task: Task<Void, any Error>)?
     private var working: Task<Void, Never>?
 
@@ -115,11 +117,22 @@ public final class SendModel {
         work()
     }
 
-    /// Stops sending a file, or clears one that failed.
+    /// Stops sending a file, or clears one that failed. The phone throws away what it has of it.
     public func remove(_ id: UUID) {
-        if current?.id == id { current?.task.cancel() }
+        let sending = current?.id == id ? current?.task : nil
+        sending?.cancel()
         items.removeAll { $0.id == id }
-        prepared[id] = nil
+        guard let half = prepared.removeValue(forKey: id), let sender = offered.removeValue(forKey: id) else { return }
+        Task {
+            // Not before the bytes have stopped, or they could come after it.
+            _ = await sending?.result
+            await sender.forget(half)
+        }
+    }
+
+    /// Stops the file that is on its way right now. The ones after it still go.
+    public func removeCurrent() {
+        if let current { remove(current.id) }
     }
 
     public func clearFailed() {
@@ -182,7 +195,9 @@ public final class SendModel {
         let task = Task {
             set(id, .preparing)
             let file: PreparedFile = if let ready = prepared[id] { ready } else { try await PreparedFile(url) }
+            try Task.checkCancellation()
             prepared[id] = file
+            offered[id] = sender
             set(id, .sending(0))
             let steps = ProgressSteps()
             try await sender.send(file) { progress in
@@ -196,7 +211,7 @@ public final class SendModel {
             try await task.value
             set(id, .sent)
             onSent?(url)
-            prepared[id] = nil
+            (prepared[id], offered[id]) = (nil, nil)
             Task {
                 try? await Task.sleep(for: linger)
                 items.removeAll { $0.id == id }
@@ -212,7 +227,7 @@ public final class SendModel {
                 return true
             }
             logger.error("Could not send a file: \(error)")
-            prepared[id] = nil
+            (prepared[id], offered[id]) = (nil, nil)
             set(id, .failed(Notice(error)))
             return true
         }

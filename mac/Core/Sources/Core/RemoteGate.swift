@@ -11,6 +11,8 @@ public enum RemoteAction: Equatable, Sendable {
     case watch(Bool)
     /// The phone has unlocked this Mac, and its person wants it to stay so. For control only.
     case keepUnlocked
+    /// Whether the displays of this Mac are black for everybody in the room. For control only.
+    case curtain(Bool)
 }
 
 public struct RemoteStatus: Equatable, Sendable {
@@ -27,8 +29,13 @@ public struct RemoteStatus: Equatable, Sendable {
     /// Whether this Mac shows its lock screen.
     public let isLocked: Bool
     public let watch: Watch
+    /// Whether its displays are black, although the phone sees everything.
+    public let isCovered: Bool
 
-    public init(volume: Int?, isAwake: Bool, isLocked: Bool = false, watch: Watch = .off) {
+    public init(
+        volume: Int?, isAwake: Bool, isLocked: Bool = false, watch: Watch = .off, isCovered: Bool = false
+    ) {
+        self.isCovered = isCovered
         self.watch = watch
         self.volume = volume
         self.isAwake = isAwake
@@ -254,6 +261,7 @@ public actor RemoteGate {
         let status = await hooks.act(action)
         var body: [String: Any] = ["state": "open", "seconds": Int(purpose.patience), "awake": status.isAwake]
         if purpose == .control, status.isLocked { body["locked"] = true }
+        if purpose == .control, status.isCovered { body["curtain"] = true }
         if purpose == .remote { body["guard"] = status.watch.rawValue }
         if let volume = status.volume { body["volume"] = min(max(volume, 0), 100) }
         return reply(body.merging(extra) { $1 })
@@ -320,6 +328,8 @@ enum RemoteMessage: Equatable {
             case ("awake_on", true): self = .command(token: token, .awake(true))
             case ("awake_off", true): self = .command(token: token, .awake(false))
             case ("keep_unlocked", true): self = .command(token: token, .keepUnlocked)
+            case ("curtain_on", true): self = .command(token: token, .curtain(true))
+            case ("curtain_off", true): self = .command(token: token, .curtain(false))
             case ("guard_on", true): self = .command(token: token, .watch(true))
             case ("guard_off", true): self = .command(token: token, .watch(false))
             case ("volume", false):

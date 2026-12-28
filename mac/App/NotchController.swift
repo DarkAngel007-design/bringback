@@ -13,15 +13,18 @@ final class NotchController {
 
     private var sending: SendModel { models.sending }
     private let models: NotchModels
+    private let share: NotchShare
     private let window: NotchPanel
     private let shape = NotchShapeModel()
     private var monitors: [Any] = []
     /// The drag pasteboard keeps the last drag, so a new one is recognised by its count.
     private var lastDrag = NSPasteboard(name: .drag).changeCount
+    private var lastLook = ContinuousClock.now
 
     /// `onSend` shows how files that were dropped for the phone go into the notch of this screen.
-    init(models: NotchModels, onSend: @escaping ([URL], NSScreen?) async -> Void) {
+    init(models: NotchModels, share: NotchShare, onSend: @escaping ([URL], NSScreen?) async -> Void) {
         self.models = models
+        self.share = share
         window = NotchPanel(
             contentRect: CGRect(origin: .zero, size: Self.roomy),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
@@ -85,8 +88,19 @@ final class NotchController {
     }
 
     private func resize(to size: CGSize, on screen: NSScreen) {
-        let origin = CGPoint(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height)
-        window.setFrame(CGRect(origin: origin, size: size), display: true)
+        let middle = CGPoint(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height)
+        // Only a drop can go to the wrong app. Everything else is shown below the notch, where it can be read.
+        let frame = sending.isDragging
+            ? share.frame(for: size, on: screen.frame) : CGRect(origin: middle, size: size)
+        if frame != window.frame { window.setFrame(frame, display: true) }
+    }
+
+    /// Makes sure that a file can be dropped here, also if another app is at the notch.
+    private func makeRoom(on screen: NSScreen) {
+        lastLook = .now
+        share.neighbour = NotchNeighbour.find(on: screen)
+        window.level = NSWindow.Level(rawValue: share.level(usual: NSWindow.Level.statusBar.rawValue))
+        resize(to: window.frame.size, on: screen)
     }
 
     /// Mouse events can be watched without any permission. Key presses would need one.
@@ -101,12 +115,18 @@ final class NotchController {
     }
 
     private func mouseDragged() {
-        guard !sending.isDragging else { return }
+        if sending.isDragging {
+            // The other app may grow while the file comes closer. Looking a few times a second is enough.
+            if ContinuousClock.now - lastLook > .milliseconds(80), let screen = window.screen { makeRoom(on: screen) }
+            return
+        }
         let drag = NSPasteboard(name: .drag)
         guard drag.changeCount != lastDrag, drag.types?.contains(.fileURL) == true else { return }
         let mouse = NSEvent.mouseLocation
-        place(on: NSScreen.screens.first { $0.frame.contains(mouse) } ?? Self.homeScreen)
+        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? Self.homeScreen
+        place(on: screen)
         sending.isDragging = true
+        if let screen { makeRoom(on: screen) }
     }
 
     private func mouseReleased() {
@@ -116,6 +136,8 @@ final class NotchController {
             // The drop itself arrives just after the button is released.
             try? await Task.sleep(for: .milliseconds(300))
             sending.isDragging = false
+            window.level = .statusBar
+            if let screen = window.screen { resize(to: window.frame.size, on: screen) }
         }
     }
 }

@@ -45,6 +45,7 @@ EXPECTED_FAILURES = {
     "display.open": ("$.body.height", "minimum"),  # is as flat as a line
     "sound.open": ("$.body.quality", "enum"),  # wants it louder
     "control.input": ("$.body.key", "enum"),  # wants a key that nobody offers
+    "control.state": ("$.body", "required"),  # does not say whether the room can see it
     "touch.input": ("$.body.y", "maximum"),  # a finger next to the phone
     "phone.turn": ("$.body.state", "enum"),  # neither in use nor waiting
     "phone.take": ("$.body", "additionalProperties"),  # tries to speak for another phone

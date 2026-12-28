@@ -120,6 +120,12 @@ public final class LivePhone: Sendable {
         say("display.ask", ["wanted": isWanted])
     }
 
+    /// Tells the phone that controls this Mac whether the lock screen is there, and whether the displays are black.
+    @discardableResult
+    public func sayControl(isLocked: Bool, isCovered: Bool) -> Bool {
+        say("control.state", ["locked": isLocked, "curtain": isCovered])
+    }
+
     // MARK: Called by the server
 
     func opened(

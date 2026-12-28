@@ -36,6 +36,7 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `display.open` | Phone to Mac | This is how large my screen is. Sent with `POST /v1/display`, and the answer is the picture |
 | `sound.open` | Phone to Mac | Let me play your sound. Sent with `POST /v1/sound`, and the answer is the sound |
 | `control.input` | Phone to Mac | Move the pointer, click, scroll or type this |
+| `control.state` | Mac to phone | I have locked, or I am open again, while you control me |
 | `touch.input` | Mac to phone | Put a finger here, move it, lift it, or type this, while I show your screen |
 | `desk.ask` | Phone to Mac | Which apps are open, or what is in the menus? This and the next one are sent with `POST /v1/desk` |
 | `desk.do` | Phone to Mac | Bring this app to the front, or choose this in its menu |
@@ -106,6 +107,7 @@ Messages about sliding, `job.status` and `anywhere.*` travel over that WebSocket
 1. `POST /v1/files` with a `file.offer`. The answer is a `file.reply`
 2. If its state is `send`, `PUT /v1/files/<file_id>` with the bytes from `offset` on, and that offset in the header `Upload-Offset`. The answer is a `file.reply` again
 3. If the connection is lost, start again at step 1 with the same `file_id`
+4. If the person cancels, `DELETE /v1/files/<file_id>`. The receiver throws away what it has and answers 200 with `{"v":1}`, or 404 if it has no unfinished file with that ID from this device. A finished file stays
 
 | `file.reply` | Says |
 | --- | --- |

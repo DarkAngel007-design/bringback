@@ -145,6 +145,57 @@ def test_damaged_file_is_never_shown(mac: Mac, phone: FakePhone, port: int, fold
     assert visible(folder) == {}
 
 
+def forget(phone: FakePhone, port: int, mac: Mac, file_id: str) -> int:
+    return phone.request(port, mac.fingerprint, "DELETE", f"/v1/files/{file_id}").status
+
+
+def test_cancelled_file_leaves_nothing_behind(
+    mac: Mac, phone: FakePhone, port: int, folder: Path
+) -> None:
+    file = Outgoing("film.mp4", os.urandom(3 * MB))
+    phone.offer(port, mac.fingerprint, file)
+    with pytest.raises(Dropped):
+        phone.upload(port, mac.fingerprint, file, 0, stop_after=2 * MB)
+    arrived(phone, port, mac, file, at_least=2 * MB)
+    assert forget(phone, port, mac, file.file_id) == 200
+    assert list((folder / ".arriving").iterdir()) == []
+    assert forget(phone, port, mac, file.file_id) == 404
+    # The person may change their mind. Then it starts from the beginning.
+    assert phone.offer(port, mac.fingerprint, file)["offset"] == 0
+    assert phone.send(port, mac.fingerprint, file)["state"] == "done"
+    assert visible(folder) == {"film.mp4": file.content}
+
+
+def test_a_file_that_has_arrived_cannot_be_taken_back(
+    mac: Mac, phone: FakePhone, port: int, folder: Path
+) -> None:
+    file = Outgoing("photo.jpg", b"content")
+    assert phone.send(port, mac.fingerprint, file)["state"] == "done"
+    assert forget(phone, port, mac, file.file_id) == 404
+    assert visible(folder) == {"photo.jpg": b"content"}
+
+
+def test_only_its_own_phone_can_cancel_a_file(
+    mac: Mac, phone: FakePhone, port: int, folder: Path, tmp_path: Path
+) -> None:
+    file = Outgoing("film.mp4", os.urandom(MB))
+    assert phone.offer(port, mac.fingerprint, file)["state"] == "send"
+    # Paired as well, and now the one in use.
+    other = FakePhone.create(tmp_path)
+    mac.ask(f"trust {other.fingerprint}")
+    assert forget(other, port, mac, file.file_id) == 404
+    assert (folder / ".arriving" / file.file_id / "data").exists()
+
+
+@pytest.mark.parametrize("file_id", ["", "..", "file_../../x", "file_%2e%2e", "other_1"])
+def test_cancelling_cannot_reach_other_folders(
+    mac: Mac, phone: FakePhone, port: int, folder: Path, file_id: str
+) -> None:
+    phone.send(port, mac.fingerprint, Outgoing("photo.jpg", b"content"))
+    assert forget(phone, port, mac, file_id) == 404
+    assert visible(folder) == {"photo.jpg": b"content"}
+
+
 def test_same_name_never_replaces_a_file(
     mac: Mac, phone: FakePhone, port: int, folder: Path
 ) -> None:

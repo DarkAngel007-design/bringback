@@ -97,6 +97,15 @@ public struct FileSender: Sendable {
         }
     }
 
+    /// Tells the other device to throw away what it has of a file that was cancelled. If it is out of reach or
+    /// older than this, it does so by itself after some days.
+    public func forget(_ file: PreparedFile) async {
+        let request = OutgoingRequest(
+            method: .DELETE, path: "/v1/files/\(file.offer.fileID)", host: host, patience: .seconds(5)
+        )
+        _ = try? await client.send(request, port: port, expecting: expecting)
+    }
+
     /// The connection was lost. `reached` is how much the other side had when this try began.
     private struct Interruption: Error { let reached: Int64 }
 

@@ -28,6 +28,9 @@ public sealed interface LiveNews {
     /** The person at the Mac wants to see this screen, or does not any more. */
     public data class Screen(val isWanted: Boolean) : LiveNews
 
+    /** While this phone controls the Mac: whether it shows its lock screen, and whether its displays are black. */
+    public data class Control(val isLocked: Boolean, val isCovered: Boolean) : LiveNews
+
     /** For this phone's screen, while the Mac shows it. */
     public data class Touch(val input: TouchInput) : LiveNews
 
@@ -48,6 +51,8 @@ public sealed interface LiveNews {
                     else -> null
                 }
                 "display.ask" -> Display(strictJson.decodeFromJsonElement<ScreenBody>(body).wanted)
+                "control.state" ->
+                    strictJson.decodeFromJsonElement<ControlBody>(body).run { Control(locked, curtain) }
                 "touch.input" -> strictJson.decodeFromJsonElement<TouchBody>(body).read()?.let(::Touch)
                 "screen.ask" -> Screen(strictJson.decodeFromJsonElement<ScreenBody>(body).wanted)
                 else -> null
@@ -55,6 +60,9 @@ public sealed interface LiveNews {
         }
     }
 }
+
+@Serializable
+private data class ControlBody(val locked: Boolean, val curtain: Boolean)
 
 @Serializable
 public enum class JobState {

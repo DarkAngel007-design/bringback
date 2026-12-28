@@ -21,6 +21,7 @@ import bringback.link.Job
 import bringback.link.JobState
 import bringback.link.LiveLine
 import bringback.link.LiveMessage
+import bringback.link.LiveNews
 import bringback.link.MacAddress
 import bringback.link.PreparedFile
 import bringback.link.Remote
@@ -64,6 +65,9 @@ class BringbackApp : Application() {
 
     val arrivals = Arrivals()
 
+    /** Where files from the Mac are kept. */
+    val folder by lazy { PickedFolder(this) }
+
     /** Who was at the Mac while it was locked. They stay after unpairing, or a thief could delete them there. */
     val alerts by lazy { Alerts(noBackupFilesDir.resolve("alerts")) }
 
@@ -72,6 +76,9 @@ class BringbackApp : Application() {
 
     /** What the agent on the Mac is doing, without what it is about. */
     val jobState = MutableStateFlow<JobState?>(null)
+
+    /** Each time the Mac locks or opens while this phone controls it. */
+    val controlNews = MutableSharedFlow<LiveNews.Control>(extraBufferCapacity = 8)
 
     /** Whether the person at the Mac wants to use this phone as a display. */
     val isDisplayWanted = MutableStateFlow(false)
@@ -266,7 +273,12 @@ class BringbackApp : Application() {
             intent.clipData = clip
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        ContextCompat.startForegroundService(this, intent)
+        try {
+            ContextCompat.startForegroundService(this, intent)
+        } catch (_: SecurityException) {
+            // The other app has no right to pass this on. Reading it will fail, and then the person hears why.
+            ContextCompat.startForegroundService(this, intent.setFlags(0))
+        }
     }
 }
 
@@ -337,5 +349,12 @@ private class RealCourier(private val app: BringbackApp) : Courier {
         ) {
             withContext(Dispatchers.IO) { app.pairedMac.moved(mac.key, host) }
         }
+    }
+
+    override suspend fun forget(file: PreparedFile) {
+        val (identity, mac) = withContext(Dispatchers.IO) { KeystoreIdentity.load() to app.pairedMac.load() }
+        if (mac == null) return
+        val address = app.macAddress() ?: finder.find(mac.key, mac.host) ?: return
+        FileSender(identity, mac.key).forget(file, address)
     }
 }

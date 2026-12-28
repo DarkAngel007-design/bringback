@@ -27,7 +27,17 @@ public final class ReceiveModel {
     private var problem: Notice?
     private var isHeld = false
 
+    /// The folder that the person has picked, or nil for the usual one.
+    public private(set) var chosen: URL?
+    /// The picked folder cannot be used right now, for example because its disk is not connected.
+    public private(set) var isFolderAway = false
+    /// Where files go at the moment.
+    public var place: URL { isFolderAway ? folder : chosen ?? folder }
+
+    private static let key = "receivedFolder"
     private let folder: URL
+    private let defaults: UserDefaults
+    private var running: (mac: DeviceIdentity, trust: TrustCheck)?
     private let network: NetworkAccess
     private let announcer: any MacAnnouncer
     private let live: LivePhone?
@@ -78,8 +88,11 @@ public final class ReceiveModel {
         folder: URL = ReceiveModel.downloads,
         announcer: any MacAnnouncer = BonjourAnnouncer(),
         bindTo: String = "0.0.0.0",
-        linger: Duration = .seconds(10)
+        linger: Duration = .seconds(10),
+        defaults: UserDefaults = .standard
     ) {
+        self.defaults = defaults
+        chosen = defaults.string(forKey: Self.key).map { URL(filePath: $0, directoryHint: .isDirectory) }
         self.network = network
         self.live = live
         self.folder = folder
@@ -96,9 +109,39 @@ public final class ReceiveModel {
         return justArrived.isEmpty ? nil : .received(justArrived)
     }
 
+    /// Files go to this folder from now on, or to the usual one again. Those that have arrived stay where they are.
+    public func keep(in new: URL?) {
+        guard new?.path != chosen?.path else { return }
+        let old = place
+        chosen = new
+        isFolderAway = false
+        defaults.set(new?.path, forKey: Self.key)
+        startAgain(leaving: old)
+    }
+
+    /// Call when a disk was connected or is gone, because the picked folder may be on it.
+    public func disksChanged() {
+        guard let chosen, FileManager.default.fileExists(atPath: chosen.path) == isFolderAway else { return }
+        startAgain(leaving: place)
+    }
+
+    /// The phones come back by themselves, and continue with whatever was on its way.
+    private func startAgain(leaving old: URL) {
+        guard let running else { return }
+        let earlier = change
+        change = Task {
+            await earlier?.value
+            guard self.running != nil else { return }
+            await stop()
+            await start(as: running.mac, trust: running.trust)
+            if place.path != old.path { await Task.detached { FileReceiver.throwAwayHalves(in: old) }.value }
+        }
+    }
+
     /// Listens for the saved phones, or stops. Call when a phone was paired or removed, or when another is in use.
     public func phoneChanged(_ pair: (mac: DeviceIdentity, phone: PairedPhone)?, trust: @escaping TrustCheck) {
         let earlier = change
+        running = pair.map { ($0.mac, trust) }
         change = Task {
             // One change at a time, so that two servers never run at once.
             await earlier?.value
@@ -140,9 +183,18 @@ public final class ReceiveModel {
             let log: @Sendable (String) -> Void = { [logger] in logger.info("\($0)") }
             let (reports, send) = AsyncStream<FileReceiver.Report>.makeStream()
             // The first time, macOS asks about the Downloads folder here. That must not block the interface.
-            let receiver = try await Task.detached { [folder] in
-                try FileReceiver(folder: folder, log: log, report: { send.yield($0) })
+            let (receiver, isAway) = try await Task.detached { [folder, chosen] in
+                let report: @Sendable (FileReceiver.Report) -> Void = { send.yield($0) }
+                if let chosen {
+                    do {
+                        return (try FileReceiver(folder: chosen, log: log, report: report), false)
+                    } catch {
+                        log("The picked folder cannot be used: \(error)")
+                    }
+                }
+                return (try FileReceiver(folder: folder, log: log, report: report), chosen != nil)
             }.value
+            isFolderAway = isAway
             let server = LinkServer(
                 identity: mac, receiver: receiver, live: live,
                 takeText: { [weak self] text in await self?.take(text) },

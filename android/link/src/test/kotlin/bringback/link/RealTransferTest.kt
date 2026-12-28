@@ -153,6 +153,23 @@ class RealTransferTest {
     }
 
     @Test
+    fun `a cancelled file leaves nothing on the Mac`() = runBlocking {
+        val file = FileSender.prepare(Memory("film.mp4", Random.nextBytes(6_000_000)))
+        BadWifi(bytes = 3_000_000, times = 1).use { wifi ->
+            var tries = 0
+            assertFailsWith<TransferException.Unreachable> {
+                sender().send(file, { if (tries++ == 0) MacAddress("127.0.0.1", wifi.port) else null })
+            }
+        }
+        val halves = File(folder, ".arriving")
+        assertEquals(1, halves.listFiles()!!.size)
+        assertTrue(sender().forget(file, MacAddress("127.0.0.1", port)))
+        assertEquals(0, halves.listFiles()!!.size)
+        // Nobody is there. That is no reason to fail.
+        assertTrue(!sender().forget(file, MacAddress("127.0.0.1", 1)))
+    }
+
+    @Test
     fun `sending again after giving up continues and makes no second copy`() = runBlocking {
         val file = FileSender.prepare(Memory("film.mp4", Random.nextBytes(6_000_000)))
         var address: MacAddress? = MacAddress("127.0.0.1", port)

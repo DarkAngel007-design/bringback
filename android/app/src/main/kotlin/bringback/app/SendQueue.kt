@@ -67,6 +67,9 @@ interface Courier {
     suspend fun prepare(source: FileSource): PreparedFile
 
     suspend fun send(file: PreparedFile, progress: (Long) -> Unit)
+
+    /** It was cancelled, so the Mac can throw away what it has of it. */
+    suspend fun forget(file: PreparedFile)
 }
 
 /** Sends one file after the other, and says how far each one is. [arrived] is called once for each that is there. */
@@ -81,6 +84,9 @@ class SendQueue(
     private val waiting = ArrayDeque<Pair<Long, FileSource>>()
     private val ids = AtomicLong()
     private var work: Job? = null
+
+    /** The one on its way. The Mac may have part of it. */
+    private var moving: PreparedFile? = null
 
     /** Files that are over are cleared away when new ones come, so the list is always about now. */
     fun add(sources: List<FileSource>) {
@@ -97,10 +103,19 @@ class SendQueue(
 
     /** Stops and forgets everything that has not arrived. */
     fun stop() {
-        work?.cancel()
+        val stopped = work
+        val half = moving
+        stopped?.cancel()
         work = null
+        moving = null
         waiting.clear()
         mutableFiles.value = emptyList()
+        if (half == null) return
+        scope.launch {
+            // Not before the bytes have stopped, or they could come after it.
+            stopped?.join()
+            courier.forget(half)
+        }
     }
 
     private suspend fun sendAll() {
@@ -110,6 +125,7 @@ class SendQueue(
                 set(id, Sending.State.Reading)
                 val file = courier.prepare(source)
                 set(id, Sending.State.Looking)
+                moving = file
                 var shown = -1L
                 courier.send(file) { sent ->
                     // At most once per percent. The screen cannot show more than that.
@@ -123,6 +139,7 @@ class SendQueue(
             } catch (error: TransferException) {
                 Sending.State.Failed(error)
             }
+            moving = null
             set(id, end)
             if (end is Sending.State.Done) mutableFiles.value.firstOrNull { it.id == id }?.let(arrived)
         }

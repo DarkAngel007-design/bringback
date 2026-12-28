@@ -100,6 +100,7 @@ let gate = RemoteGate(store: MemoryStore(), hooks: .init(
 ))
 /// "mac-locked" shows a pretend lock screen. The password is "right".
 nonisolated(unsafe) var isMacLocked = false
+nonisolated(unsafe) var isCovered = false
 @Sendable func pretendUnlock(_ password: UnlockPassword) -> UnlockResult {
     if password.text == "right" { isMacLocked = false }
     remoteLog.continuation.yield(isMacLocked ? "wrong password" : "unlocked")
@@ -108,7 +109,8 @@ nonisolated(unsafe) var isMacLocked = false
 let controlGate = RemoteGate(store: MemoryStore(), purpose: .control, hooks: .init(
     ask: { welcomesRemote }, act: { action in
         if action == .keepUnlocked { remoteLog.continuation.yield("stays unlocked") }
-        return RemoteStatus(volume: nil, isAwake: false, isLocked: isMacLocked)
+        if case .curtain(let isOn) = action { isCovered = isOn }
+        return RemoteStatus(volume: nil, isAwake: false, isLocked: isMacLocked, isCovered: isCovered)
     },
     openUntil: { remoteLog.continuation.yield($0 == nil ? "control closed" : "control open") }
 ))
@@ -232,8 +234,15 @@ let sounds = Sounds()
 
 /// What happens at the lock screen of the pretend Mac.
 @MainActor func runLocked(_ words: [String]) async throws -> [String: Any] {
+    // As if its person was back at the Mac.
+    if words.first == "mac-unlocked" {
+        (isMacLocked, isCovered) = (false, false)
+        live.sayControl(isLocked: false, isCovered: false)
+        return ["ok": true]
+    }
     if words.first == "mac-locked" {
         isMacLocked = true
+        live.sayControl(isLocked: true, isCovered: isCovered)
         return ["ok": true]
     }
     // "alert wrong_password /path/to/photo.jpg", as if somebody was at the Mac.
@@ -358,7 +367,7 @@ func nextLine() async -> String? {
         await sounds.want(words[1])
         return ["ok": true]
     }
-    if ["alert", "mac-locked"].contains(words.first) { return try await runLocked(words) }
+    if ["alert", "mac-locked", "mac-unlocked"].contains(words.first) { return try await runLocked(words) }
     return ["use", "waiting"].contains(words.first) ? try await runTurns(words) : try await run(words)
 }
 

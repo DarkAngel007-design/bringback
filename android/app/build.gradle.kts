@@ -19,8 +19,8 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         // The Mac app and the changelog name the same version. scripts/tests/test_versions.py says how the
         // number is counted.
-        versionCode = 10002
-        versionName = "0.1.0-beta.2"
+        versionCode = 10003
+        versionName = "0.1.0-beta.3"
     }
 
     buildFeatures {

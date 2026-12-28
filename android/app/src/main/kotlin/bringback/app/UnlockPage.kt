@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 
 /** The Mac shows its lock screen. [unlock] gets a typed password, or null for the saved one. */
 @Composable
-fun UnlockPage(state: ControlActivity.State.MacLocked, unlock: (String?) -> Unit, close: () -> Unit) {
+fun UnlockPage(state: ControlActivity.State.MacLocked, unlock: (String?) -> Unit, privacy: Privacy, close: () -> Unit) {
     var wantsAnother by remember { mutableStateOf(false) }
     // On purpose only in memory, and gone when the page is.
     var password by remember { mutableStateOf("") }
@@ -89,6 +89,8 @@ fun UnlockPage(state: ControlActivity.State.MacLocked, unlock: (String?) -> Unit
             if (!usesSaved) PasswordField(password, { password = it }, send)
             BigButton(stringResource(R.string.unlock_mac), send)
             if (usesSaved) QuietButton(stringResource(R.string.unlock_another)) { wantsAnother = true }
+            val black = if (privacy.isOn) R.string.private_is_on else R.string.private_is_off
+            QuietButton(stringResource(black)) { privacy.choose(!privacy.isOn) }
             QuietButton(stringResource(R.string.back), close)
         }
     }

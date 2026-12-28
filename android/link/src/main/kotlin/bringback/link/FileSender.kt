@@ -117,6 +117,20 @@ public class FileSender internal constructor(
         }
     }
 
+    /**
+     * Tells the Mac to throw away what it has of a file that was cancelled, and returns whether it did. If it is out
+     * of reach or older than this, it does so by itself after some days.
+     */
+    public suspend fun forget(file: PreparedFile, address: MacAddress): Boolean {
+        val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port)
+            .addPathSegments("v1/files").addPathSegment(file.offer.id).build()
+        return try {
+            uploading.ask(Request.Builder().url(url).delete().build()) == TextSender.TAKEN
+        } catch (_: IOException) {
+            false
+        }
+    }
+
     /** One try: offer the file, then send whatever the Mac is missing. */
     private suspend fun deliver(
         file: PreparedFile,
