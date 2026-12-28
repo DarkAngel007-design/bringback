@@ -85,6 +85,29 @@ import Testing
         #expect(model.screen == .idle && asked().isEmpty)
     }
 
+    /// The words come one after the other, and half of such a sentence once sounded like the name.
+    @Test(arguments: ["Bring back", "Okay, bring back", "Bringback"])
+    func theBeginningOfAnotherSentenceDoesNotWakeIt(words: String) async throws {
+        let model = try await model()
+        ears.begin(words)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.screen == .idle)
+        ears.end("\(words) the old design, please.")
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.screen == .idle && asked().isEmpty)
+    }
+
+    @Test func itGoesAwayOnceTheSentenceTurnsOutToBeAnother() async throws {
+        let model = try await model()
+        ears.begin("Hey, bring back")
+        try await until { model.screen == .hearing("") }
+        ears.begin("Hey, bring back the")
+        try await until { model.screen == .idle }
+        ears.end("Hey, bring back the old design.")
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.screen == .idle && asked().isEmpty)
+    }
+
     @Test func wordsSurviveWhenMacOSChangesItsMindAboutTheName() async throws {
         let model = try await model()
         ears.begin("Hey bring back play Spotify")

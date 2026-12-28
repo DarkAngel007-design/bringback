@@ -7,29 +7,48 @@ enum WakeName {
     /// The person sees this on the switch.
     static let call = "Hey \(AppInfo.name)"
 
+    private static let name = AppInfo.spokenName.split(separator: " ").joined(separator: "[\\s-]*")
+    /// What follows when somebody only talks about the app, or about something else that comes back.
+    private static let ordinary = "\\s+(?:the|my|our|your|his|her|their|its|an?|that|this|those|these|some|all"
+        + "|it|him|them|everything|is|was|has|had|does|did|will|would|should|(?:is|was|does|did|has|wo)n['’]?t)\\b"
+    /// How a request begins.
+    private static let request = "(?:please|open|launch|start|put|send|share|lock|find|show|add|get|make|search|remind"
+        + "|play|copy|write|call|tell|turn|close|(?:can|could|will|would) you)\\b"
+
     /// It counts only where a sentence begins and only with a greeting, because "bring back" are also
     /// ordinary words: "we should bring back the old one" is not for us.
-    ///
-    /// macOS sometimes hears "Here", "He'd" or nothing in place of "Hey". That counts only as the very first thing
-    /// somebody says, and without a greeting only if a pause follows.
-    private static let pattern: NSRegularExpression? = {
-        let name = AppInfo.spokenName.split(separator: " ").joined(separator: "[\\s-]*")
-        let greeting = "(?:^|[.?!])\\s*(?:hey|hi|ok|okay)[\\s,.!]+\(name)\\b"
-        let misheard = "^\\s*(?:here|hay|he|he['’]?d|hate|a|eh)[\\s,.!]+\(name)\\b"
-        let bare = "^\\s*\(name)(?=\\s*(?:[,.!?]|$))"
-        return try? NSRegularExpression(
-            pattern: "(?:\(greeting)|\(misheard)|\(bare))[\\s,.!?:;-]*", options: .caseInsensitive
-        )
-    }()
+    private static let called = "(?:^|[.?!])\\s*hey[\\s,.!]+\(name)\\b"
 
-    /// What was said after the name, which can be nothing yet. Nil if the name was not said.
-    static func words(in text: String) -> String? {
+    /// macOS sometimes hears "Okay", "Here", "He'd" or nothing in place of "Hey". People say all of that in ordinary
+    /// sentences too, and so it counts only if a request follows.
+    private static let misheard = "(?:(?:^|[.?!])\\s*(?:hi|ok|okay)|^\\s*(?:here|hay|he|he['’]?d|hate|a|eh))[\\s,.!]+"
+        + "\(name)\\b(?=[\\s,.!?:;-]*\(request))|^\\s*\(name)\\s*(?=[,.!?:;-]+\\s*\(request))"
+
+    /// Or if nothing at all follows. While somebody still talks, nobody knows that.
+    private static let alone = "^\\s*(?:hi|ok|okay|here|hay|eh)[\\s,.!]+\(name)(?=[\\s,.!?]*$)"
+
+    private static let during = pattern("(?:\(called)(?!\(ordinary))|\(misheard))[\\s,.!?:;-]*")
+    private static let afterwards = pattern("(?:\(called)(?!\(ordinary))|\(misheard)|\(alone))[\\s,.!?:;-]*")
+    private static let another = pattern("\(called)\(ordinary)")
+
+    private static func pattern(_ text: String) -> NSRegularExpression? {
+        try? NSRegularExpression(pattern: text, options: .caseInsensitive)
+    }
+
+    /// What was said after the name, which can be nothing yet. Nil if the name was not said. Unless it `isFinal`, more
+    /// words are coming.
+    static func words(in text: String, isFinal: Bool = true) -> String? {
         let all = NSRange(text.startIndex..., in: text)
         // The last one, because who calls twice means the second time.
-        guard let found = pattern?.matches(in: text, range: all).last, let place = Range(found.range, in: text) else {
-            return nil
-        }
+        guard let found = (isFinal ? afterwards : during)?.matches(in: text, range: all).last,
+              let place = Range(found.range, in: text)
+        else { return nil }
         return text[place.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// True if it sounded like the name at first, and the next word shows that it was another sentence.
+    static func isAnother(_ text: String) -> Bool {
+        another?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
     /// True if the person did not mean to ask for anything: "never mind", "sorry, not you", "nothing".
