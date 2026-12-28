@@ -143,7 +143,7 @@ This checks every example message in [`protocol/`](protocol/README.md) against i
 | `evals/` | Test jobs and results |
 | `docs/` | Pictures for this page |
 
-`./scripts/make_beta.sh` makes the two files for testers, with the version that the apps have.
+`./scripts/make_beta.sh` makes the two files for testers, with the version that the apps have. The phone app in it leaves out the Mac's mouse and keyboard on the phone, because Google blocks downloads with an accessibility service in some countries. Built from here, it has them.
 
 [`DECISIONS.md`](DECISIONS.md) explains why each choice was made.
 

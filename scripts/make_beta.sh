@@ -30,7 +30,8 @@ xcodebuild -quiet -project mac/Bringback.xcodeproj -scheme Bringback -configurat
     OTHER_SWIFT_FLAGS="\$(inherited) -file-prefix-map $here=." DEBUG_INFORMATION_FORMAT=dwarf build
 
 echo "Building the phone app…"
-(cd android && ./gradlew --console=plain -q :app:assembleRelease)
+# Without the accessibility service, because Google blocks a download that has one in some countries.
+(cd android && ./gradlew --console=plain -q -PwithoutTouch :app:assembleRelease)
 
 echo "Packing…"
 disk="$(mktemp -d "$work/disk.XXXXXX")"
@@ -48,6 +49,16 @@ find "$app/Contents/Frameworks" -name '*.dylib' -exec codesign --force --sign - 
 codesign --force --sign - "$app/Contents/Resources/BringbackMicrophone.driver"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
+# Older versions of macOS do not have what the app brings along. If it does not look for that in itself, it does not
+# even open there, and a new Mac hides the mistake.
+if otool -L "$app/Contents/MacOS/Bringback" | grep -q '@rpath/' &&
+    ! otool -l "$app/Contents/MacOS/Bringback" | grep -A2 LC_RPATH | grep -q '@executable_path/../Frameworks'; then
+    echo "The Mac app would not open on older versions of macOS."
+    exit 1
+fi
+for library in $(otool -L "$app/Contents/MacOS/Bringback" | sed -n 's|^.*@rpath/\([^ ]*\) .*|\1|p'); do
+    lipo "$app/Contents/Frameworks/$library" -verify_arch arm64
+done
 ln -s /Applications "$disk/Applications"
 cp scripts/beta/first-start.txt "$disk/Read me first.txt"
 {
@@ -64,8 +75,13 @@ hdiutil create -quiet -ov -volname "Bringback" -srcfolder "$disk" -format UDZO "
 apk="$out/Bringback-$version.apk"
 tools="$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)"
 "$tools/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$work/aligned.apk"
-"$tools/apksigner" sign --v4-signing-enabled false --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out "$apk" "$work/aligned.apk"
+# Signed the older way as well, because some apps that open such files know only that one.
+"$tools/apksigner" sign --v4-signing-enabled false --v2-signing-enabled true --min-sdk-version 24 --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out "$apk" "$work/aligned.apk"
 "$tools/apksigner" verify "$apk"
+if "$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q BIND_ACCESSIBILITY_SERVICE; then
+    echo "The phone app has an accessibility service, so phones in some countries would refuse it."
+    exit 1
+fi
 
 echo "Looking for anything private…"
 private=(-e "$HOME" -e "$(git config user.email)")

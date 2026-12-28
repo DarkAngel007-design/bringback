@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val isWithoutTouch = providers.gradleProperty("withoutTouch").isPresent
+
 android {
     namespace = "bringback.app"
     compileSdk = 37
@@ -16,11 +18,21 @@ android {
         // tests can take pictures of it. Never install such a build on a real phone.
         val isForVirtualPhone = providers.gradleProperty("forVirtualPhone").isPresent
         buildConfigField("boolean", "IS_FOR_VIRTUAL_PHONE", isForVirtualPhone.toString())
+        // With -PwithoutTouch, the app has no accessibility service, or Google would block the download in some
+        // countries. See decision 081.
+        buildConfigField("boolean", "HAS_TOUCH", (!isWithoutTouch).toString())
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         // The Mac app and the changelog name the same version. scripts/tests/test_versions.py says how the
         // number is counted.
-        versionCode = 10003
-        versionName = "0.1.0-beta.3"
+        versionCode = 10005
+        versionName = "0.1.0-beta.5"
+    }
+
+    if (!isWithoutTouch) {
+        for (type in listOf("debug", "release")) {
+            sourceSets[type].manifest.srcFile("src/touch/AndroidManifest.xml")
+            sourceSets[type].res.srcDir("src/touch/res")
+        }
     }
 
     buildFeatures {
