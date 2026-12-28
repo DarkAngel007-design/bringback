@@ -5,6 +5,10 @@ import android.util.Log
 import android.view.Surface
 import android.view.TextureView
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +28,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,8 +43,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,7 +61,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -104,12 +114,13 @@ fun ControlPage(
     unlockMac: (String?) -> Unit,
     sound: SoundChoice,
     privacy: Privacy,
+    sidebar: Sidebar,
     turn: () -> Unit,
     close: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when (state) {
-            is State.Open -> Workplace(state, say, line, tools, sound, privacy, turn, close)
+            is State.Open -> Workplace(state, say, line, tools, sound, privacy, sidebar, turn, close)
             is State.Opening -> Waiting(if (state.isAsking) R.string.control_asking else null, null, close)
             is State.Locked -> Waiting(state.text, unlock, close)
             is State.MacLocked -> UnlockPage(state, unlockMac, privacy, close)
@@ -147,6 +158,16 @@ private class Look {
     /** Width over height, once the Mac has sent its first picture. */
     var shape by mutableFloatStateOf(1.6f)
 
+    /** Which of the Mac's displays this is, and how many there are. */
+    var display by mutableIntStateOf(0)
+        private set
+    var displays by mutableIntStateOf(1)
+
+    fun show(display: Int) {
+        this.display = display
+        pointer = Offset(0.5f, 0.5f)
+    }
+
     /** Closer step by step, and then back to everything. */
     fun closer() {
         zoom = when {
@@ -177,6 +198,9 @@ private class Look {
 /** What is open below the picture, or next to it. */
 private enum class Drawer { APPS, MENU, KEYS, TYPE, SOUND }
 
+/** How the buttons lie: above and below the picture, beside it, or beside it one below the other. */
+private enum class Place { ROW, GRID, STRIP }
+
 @Composable
 private fun Workplace(
     open: State.Open,
@@ -185,6 +209,7 @@ private fun Workplace(
     tools: DeskTools,
     sound: SoundChoice,
     privacy: Privacy,
+    sidebar: Sidebar,
     turn: () -> Unit,
     close: () -> Unit
 ) {
@@ -202,34 +227,55 @@ private fun Workplace(
         val view = remember(open) {
             movableContentOf { modifier: Modifier -> Screen(modifier, open, look, showsScreen, line, press, close) }
         }
-        val tabs: @Composable (Boolean) -> Unit = { isGrid ->
-            Tabs(isGrid, look, showsScreen, drawer, { showsScreen = !showsScreen }) {
+        val tabs: @Composable (Place) -> Unit = { place ->
+            Tabs(place, look, showsScreen, drawer, { showsScreen = !showsScreen }) {
                 drawer =
                     it.takeIf { drawer != it }
             }
         }
-        val edge: @Composable (Boolean) -> Unit = {
+        val edge: @Composable (Place) -> Unit = {
             val openSound = { drawer = Drawer.SOUND.takeIf { drawer != it } }
             Edge(it, sound, drawer == Drawer.SOUND, openSound, privacy, turn, close)
         }
         if (isWide) {
+            val room = maxWidth.value
+            val goal = sidebar.shown(room, drawer != null)
+            // It follows the finger at once, and otherwise the picture grows smoothly.
+            val moves = if (sidebar.isMoving ||
+                isStill()
+            ) {
+                snap()
+            } else {
+                spring<Float>(stiffness = Spring.StiffnessMediumLow)
+            }
+            val width by animateFloatAsState(goal, moves, label = "sidebar")
             Row {
                 view(Modifier.weight(1f).fillMaxHeight())
-                Column(Modifier.width(268.dp).fillMaxHeight().padding(10.dp), Arrangement.spacedBy(8.dp)) {
-                    edge(true)
-                    tabs(true)
-                    val content = Modifier.weight(1f)
-                    if (drawer == null) {
-                        Box(content.verticalScroll(rememberScrollState())) { Actions(held, true, press) }
-                    } else {
-                        Box(content) { Inside(drawer, held, tools, sound, press) { drawer = null } }
+                Grip(sidebar, room, drawer != null) { drawer = null }
+                val side = Modifier.width(width.dp).fillMaxHeight().padding(0.dp, 10.dp, 10.dp, 10.dp)
+                if (goal < Sidebar.LEAST) {
+                    Column(side.verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
+                        for (key in held.now) HeldCap(key, held, Modifier.fillMaxWidth())
+                        edge(Place.STRIP)
+                        tabs(Place.STRIP)
+                    }
+                } else {
+                    Column(side, Arrangement.spacedBy(8.dp)) {
+                        edge(Place.GRID)
+                        tabs(Place.GRID)
+                        val content = Modifier.weight(1f)
+                        if (drawer == null) {
+                            Box(content.verticalScroll(rememberScrollState())) { Actions(held, true, press) }
+                        } else {
+                            Box(content) { Inside(drawer, held, tools, sound, press) { drawer = null } }
+                        }
                     }
                 }
             }
         } else {
             val most = maxHeight * 0.46f
             Column {
-                Box(Modifier.padding(12.dp, 8.dp)) { edge(false) }
+                Box(Modifier.padding(12.dp, 8.dp)) { edge(Place.ROW) }
                 view(Modifier.weight(1f).fillMaxWidth())
                 if (drawer != null) {
                     Box(Modifier.fillMaxWidth().heightIn(max = most).padding(12.dp, 10.dp, 12.dp, 0.dp)) {
@@ -237,7 +283,7 @@ private fun Workplace(
                     }
                 }
                 Box(Modifier.padding(top = 10.dp)) { Actions(held, false, press) }
-                tabs(false)
+                tabs(Place.ROW)
             }
         }
     }
@@ -280,7 +326,12 @@ private fun Screen(
         val room = with(LocalDensity.current) { Size(maxWidth.toPx(), maxHeight.toPx()) }
         if (hasScreen) {
             Picture(open, look, room, line) { end ->
-                if (end == DisplayLine.End.NOT_ALLOWED) isAllowed = false else close()
+                when {
+                    end == DisplayLine.End.NOT_ALLOWED -> isAllowed = false
+                    // Somebody may have unplugged it.
+                    look.display != 0 && end == DisplayLine.End.OVER -> look.show(0)
+                    else -> close()
+                }
             }
             PointerRing(look, room)
         } else {
@@ -302,7 +353,7 @@ private fun Screen(
 /** Beside the picture and never on it, because everything there belongs to the Mac. */
 @Composable
 private fun Edge(
-    isGrid: Boolean,
+    place: Place,
     sound: SoundChoice,
     isSoundOpen: Boolean,
     openSound: () -> Unit,
@@ -315,13 +366,16 @@ private fun Edge(
     val names = listOf(R.string.control_close, R.string.tab_sound, R.string.control_rotate).map { stringResource(it) }
     val hidden = stringResource(R.string.tab_private)
     val hide = { privacy.choose(!privacy.isOn) }
-    if (isGrid) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tab(R.drawable.ic_close, names[0], false, Modifier.weight(1f), close)
-            Tab(icon, names[1], isSoundOpen, Modifier.weight(1f), openSound)
-            Tab(R.drawable.ic_private, hidden, privacy.isOn, Modifier.weight(1f), hide)
-            Tab(R.drawable.ic_rotate, names[2], false, Modifier.weight(1f), turn)
-        }
+    val all = listOf<@Composable (Modifier) -> Unit>(
+        { Tab(R.drawable.ic_close, names[0], false, it, close) },
+        { Tab(icon, names[1], isSoundOpen, it, openSound) },
+        { Tab(R.drawable.ic_private, hidden, privacy.isOn, it, hide) },
+        { Tab(R.drawable.ic_rotate, names[2], false, it, turn) }
+    )
+    if (place == Place.STRIP) {
+        for (tab in all) tab(Modifier.fillMaxWidth())
+    } else if (place == Place.GRID) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (tab in all) tab(Modifier.weight(1f)) }
     } else {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             EdgeButton(R.drawable.ic_close, names[0], onClick = close)
@@ -347,7 +401,10 @@ private fun EdgeButton(icon: Int, name: String, isOn: Boolean = false, onClick: 
     }
 }
 
-/** The Mac's own pointer is tiny on a phone. This shows where it is. */
+/**
+ * The Mac leaves its pointer out of the picture, because there it would follow the finger only once the picture has
+ * arrived. This one moves with it. The ring makes it easy to find on a phone.
+ */
 @Composable
 private fun PointerRing(look: Look, room: Size) {
     val color = MaterialTheme.berry.wave
@@ -360,13 +417,22 @@ private fun PointerRing(look: Look, room: Size) {
         )
         drawCircle(Color.Black.copy(alpha = 0.5f), 17.dp.toPx(), at, style = Stroke(5.dp.toPx()))
         drawCircle(color, 17.dp.toPx(), at, style = Stroke(2.5.dp.toPx()))
+        val arrow = Path().apply {
+            for ((index, point) in ARROW.withIndex()) {
+                val (x, y) = at + point * 1.dp.toPx()
+                if (index == 0) moveTo(x, y) else lineTo(x, y)
+            }
+            close()
+        }
+        drawPath(arrow, Color.White, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
+        drawPath(arrow, Color.Black)
     }
 }
 
 /** What to open, with words, because pictures alone would have to be learned. */
 @Composable
 private fun Tabs(
-    isGrid: Boolean,
+    place: Place,
     look: Look,
     showsScreen: Boolean,
     drawer: Drawer?,
@@ -391,12 +457,28 @@ private fun Tabs(
             Tab(icon, stringResource(name), drawer == which, modifier) { open(which) }
         }
     }
-    val all = listOf(rest[0], rest[1], rest[2], rest[3], zoom, pad)
-    if (isGrid) {
+    val next: @Composable (Modifier) -> Unit = {
+        Tab(R.drawable.ic_displays, stringResource(R.string.tab_display, look.display + 1), false, it) {
+            look.show((look.display + 1) % look.displays)
+        }
+    }
+    val all = rest + listOf(zoom, pad) + listOfNotNull(next.takeIf { look.displays > 1 })
+    if (place == Place.STRIP) {
+        // The strip scrolls, so what changes the picture comes first.
+        for (tab in all.drop(6) + all.take(6)) tab(Modifier.fillMaxWidth())
+    } else if (place == Place.GRID) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (row in all.chunked(3)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (tab in row) tab(Modifier.weight(1f)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (tab in row) tab(Modifier.weight(1f))
+                    if (row.size < 3) Spacer(Modifier.weight(3f - row.size))
+                }
             }
+        }
+    } else if (all.size > 6) {
+        // The words are not equally long, and seven equal parts would be too narrow for the longest.
+        Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween) {
+            for (tab in all) tab(Modifier.widthIn(min = 44.dp))
         }
     } else {
         Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(4.dp)) {
@@ -431,37 +513,41 @@ private fun Picture(
     ended: (DisplayLine.End) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val source = remember(open) { Source(open, line, scope, { look.shape = it }, ended) }
+    val source = remember(open, look.display) { Source(open, look, line, scope, ended) }
     DisposableEffect(source) { onDispose(source::stop) }
     val fit = look.fit(room)
     val name = stringResource(R.string.control_screen)
     with(LocalDensity.current) {
-        AndroidView(
-            { context -> TextureView(context).apply { surfaceTextureListener = source } },
-            Modifier.size(fit.width.toDp(), fit.height.toDp())
-                .graphicsLayer {
-                    scaleX = look.zoom
-                    scaleY = look.zoom
-                    look.shift(room).let {
-                        translationX = it.x
-                        translationY = it.y
+        // Another display needs another connection, and a view that has nothing on it yet.
+        key(source) {
+            AndroidView(
+                { context -> TextureView(context).apply { surfaceTextureListener = source } },
+                Modifier.size(fit.width.toDp(), fit.height.toDp())
+                    .graphicsLayer {
+                        scaleX = look.zoom
+                        scaleY = look.zoom
+                        look.shift(room).let {
+                            translationX = it.x
+                            translationY = it.y
+                        }
                     }
-                }
-                .semantics { contentDescription = name }
-        )
+                    .semantics { contentDescription = name }
+            )
+        }
     }
 }
 
 /** Gets the picture for as long as there is something to draw it on. */
 private class Source(
     private val open: State.Open,
+    private val look: Look,
     private val line: () -> DisplayLine?,
     private val scope: CoroutineScope,
-    private val shaped: (Float) -> Unit,
     private val ended: (DisplayLine.End) -> Unit
 ) : TextureView.SurfaceTextureListener {
     private var holding: DisplayLine? = null
     private var isStopped = false
+    private val display = look.display
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
         scope.launch(Dispatchers.IO) {
@@ -479,11 +565,11 @@ private class Source(
 
         /** Null if this phone could not draw it. */
         fun show(longest: Int): DisplayLine.End? = try {
-            val screen = DisplayLine.Screen(longest, longest, address.isFar)
+            val screen = DisplayLine.Screen(longest, longest, address.isFar, display)
             MacPicture(surface, longest, min(longest * 2 / 3, 2400), { width, height ->
                 texture.setDefaultBufferSize(width, height)
-                shaped(width.toFloat() / height)
-            }).use { holding.hold(address, screen, open.token, it::take) }
+                if (!isStopped) look.shape = width.toFloat() / height
+            }).use { holding.hold(address, screen, open.token, { look.displays = it }, it::take) }
         } catch (error: IllegalStateException) {
             Log.w("Control", "Could not draw the Mac with $longest pixels", error)
             null
@@ -652,6 +738,17 @@ private val nextToLetters = listOf(
     Key.DOWN to "↓",
     Key.UP to "↑",
     Key.RIGHT to "→"
+)
+
+/** The pointer of a Mac in dp, beginning at its tip. */
+private val ARROW = listOf(
+    Offset(0f, 0f),
+    Offset(0f, 17f),
+    Offset(4f, 13.4f),
+    Offset(6.7f, 19.5f),
+    Offset(9.4f, 18.3f),
+    Offset(6.8f, 12.4f),
+    Offset(12f, 12.4f)
 )
 
 private const val SCROLL = 1.6f

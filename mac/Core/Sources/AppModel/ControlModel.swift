@@ -8,6 +8,8 @@ public protocol MacInput {
     /// Whether macOS lets us. With `asks`, it also asks the person.
     func isAllowed(asks: Bool) -> Bool
     func perform(_ input: ControlInput)
+    /// Places are on this display from now on. 0 is the main one.
+    func look(at display: Int)
     /// Lights up a dark display.
     func wake()
 }
@@ -33,6 +35,12 @@ public final class ControlModel {
         self.input = input
         self.screen = screen
         self.phone = phone
+        // The page on the phone may close in the middle of a drag. Nobody would let go of the button any more.
+        let closed = remote.onClosed
+        remote.onClosed = {
+            input.perform(.release)
+            closed?()
+        }
         let events = live.events()
         following = Task { [weak self] in
             // One after the other, in the order of the fingers.
@@ -57,7 +65,9 @@ public final class ControlModel {
         }
         // Whoever wants to see it is away, and nothing else would light it up.
         input.wake()
-        return try? await screen.make(request)
+        guard let shown = try? await screen.make(request) else { return nil }
+        input.look(at: request.number)
+        return shown
     }
 
     /// Call when this Mac was locked or unlocked. The phone can then unlock it again, or go on.

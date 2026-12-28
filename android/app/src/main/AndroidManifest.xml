@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Only while the person has chosen this phone as the microphone of the Mac. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Without it, Android ignores that there is a call, and does not take the Mac's sound out of the voice. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- To unlock the remote with a finger. Android gives it without asking. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Keeps sending while the person does something else, and shows how far it is. -->
@@ -70,10 +72,11 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
-        <!-- The Mac's screen, with a trackpad and a keyboard. -->
+        <!-- The Mac's screen, with a trackpad and a keyboard. Starting it anew would lock the Mac, so nothing
+             does that: not the dark mode of the evening, and not a headset that also counts as a keyboard. -->
         <activity
             android:name=".ControlActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density|fontScale"
             android:excludeFromRecents="true"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
@@ -81,7 +84,7 @@
         <!-- One more display for the Mac. A phone lies on its side for that. -->
         <activity
             android:name=".DisplayActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density|fontScale"
             android:excludeFromRecents="true"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
@@ -99,20 +102,6 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity="" />
-
-        <!-- The Mac's mouse and keyboard on this phone, while the Mac shows its screen. Only Android may use it. -->
-        <service
-            android:name=".TouchService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/touch" />
-        </service>
 
         <!-- Invisible. It only lets Android ask whether the Mac may see the screen. -->
         <activity

@@ -3,6 +3,7 @@ package bringback.app
 import bringback.link.Job
 import bringback.link.RemoteAction
 import bringback.link.RemoteState
+import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job as Task
@@ -72,13 +73,18 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
         }
         mutableScreen.value = Screen.Working()
         work = scope.launch {
-            var state = world.hello()
-            if (state == RemoteState.Off) {
-                mutableScreen.value = Screen.Working(isAsking = true)
-                state = world.enroll()
+            try {
+                var state = world.hello()
+                if (state == RemoteState.Off) {
+                    mutableScreen.value = Screen.Working(isAsking = true)
+                    state = world.enroll()
+                }
+                if (state is RemoteState.Ready) state = world.open(state.nonce) ?: state
+                show(state)
+            } catch (_: IOException) {
+                // This phone's key store does not answer.
+                mutableScreen.value = Screen.Locked(Problem.NOT_UNLOCKED)
             }
-            if (state is RemoteState.Ready) state = world.open(state.nonce) ?: state
-            show(state)
         }
     }
 

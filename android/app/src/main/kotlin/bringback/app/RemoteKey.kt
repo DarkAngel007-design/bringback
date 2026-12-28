@@ -6,10 +6,11 @@ import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.hardware.biometrics.BiometricPrompt
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Log
 import bringback.link.RemotePurpose
-import java.security.GeneralSecurityException
+import java.io.IOException
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
@@ -37,27 +38,41 @@ class RemoteKey(private val context: Context, private val purpose: RemotePurpose
             BiometricManager.BIOMETRIC_SUCCESS
 
     /** The public half of the key that is there, or of a new one. */
-    fun load(): ByteArray = (store.getCertificate(name) ?: create()).publicKey.encoded
+    @Throws(IOException::class)
+    fun load(): ByteArray = keyStore { (store.getCertificate(name) ?: create()).publicKey.encoded }
 
-    fun forget() = store.deleteEntry(name)
+    fun forget() = try {
+        keyStore { store.deleteEntry(name) }
+    } catch (error: IOException) {
+        Log.w("Remote", "Could not remove the key of the remote", error)
+    }
 
     /** Asks the person to unlock, and then signs. Null if they did not, or if the key is gone. */
     suspend fun sign(bytes: ByteArray): ByteArray? {
         val signature = try {
-            val key = store.getKey(name, null) as? PrivateKey ?: return null
-            Signature.getInstance("SHA256withECDSA").apply { initSign(key) }
-        } catch (error: GeneralSecurityException) {
-            // The screen lock was removed at some time, and the key went with it.
-            Log.w("Remote", "The key of the remote does not work any more", error)
-            forget()
+            keyStore {
+                (store.getKey(name, null) as? PrivateKey)?.let { key ->
+                    Signature.getInstance("SHA256withECDSA").apply { initSign(key) }
+                }
+            } ?: return null
+        } catch (error: IOException) {
+            Log.w("Remote", "The key of the remote cannot be used", error)
+            // The screen lock was removed at some time, and the key went with it. After any other trouble, it stays.
+            if (error.cause is KeyPermanentlyInvalidatedException) forget()
             return null
         }
         val title = if (needsFinger) R.string.control_open else R.string.remote_unlock
-        return FingerQuestion(context, title, R.string.remote_unlock_text, needsFinger)
-            .ask(BiometricPrompt.CryptoObject(signature))?.signature?.run {
-                update(bytes)
-                sign()
+        val open = FingerQuestion(context, title, R.string.remote_unlock_text, needsFinger)
+            .ask(BiometricPrompt.CryptoObject(signature))?.signature ?: return null
+        return try {
+            keyStore {
+                open.update(bytes)
+                open.sign()
             }
+        } catch (error: IOException) {
+            Log.w("Remote", "The key did not sign", error)
+            null
+        }
     }
 
     private fun create() = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, PROVIDER).run {

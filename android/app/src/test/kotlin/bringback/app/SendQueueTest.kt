@@ -6,6 +6,7 @@ import bringback.link.FileSource
 import bringback.link.PreparedFile
 import bringback.link.TransferException
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -82,6 +83,17 @@ class SendQueueTest {
             while (!isRight(files.value)) delay(2.milliseconds)
         } ?: error("never happened: ${files.value}")
         return files.value
+    }
+
+    /** Such as a key store that does not answer. */
+    @Test
+    fun `an unexpected problem fails one file and not the app`() = test {
+        val queue = queue()
+        world.answers += CompletableDeferred<Unit>().also { it.completeExceptionally(IOException("No key")) }
+        queue.add(listOf(Memory("a"), Memory("b")))
+        queue.until { files -> files.all { it.isOver } }
+        assertIs<State.Failed>(queue.files.value.first().state)
+        assertEquals(listOf("b"), there)
     }
 
     @Test

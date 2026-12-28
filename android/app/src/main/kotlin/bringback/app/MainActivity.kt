@@ -166,9 +166,8 @@ class MainActivity : ComponentActivity() {
     /** The person may have deleted or moved it since it came. */
     private fun isThere(file: Arrived): Boolean = try {
         file.uri?.let { contentResolver.openFileDescriptor(it, "r")?.use { true } } ?: false
-    } catch (_: IOException) {
-        false
-    } catch (_: SecurityException) {
+    } catch (_: Exception) {
+        // It may be on a memory card that is gone, or belong to an app that is.
         false
     }
 

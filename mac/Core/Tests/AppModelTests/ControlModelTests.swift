@@ -14,6 +14,8 @@ import Testing
         return mayPoint
     }
     func perform(_ input: ControlInput) { done.append(input) }
+    var looks: [Int] = []
+    func look(at display: Int) { looks.append(display) }
     func wake() {}
 }
 
@@ -89,6 +91,19 @@ private struct NoScreen: ScreenSource {
         #expect(input.done.last == .release)
     }
 
+    /// The page on the phone may close in the middle of a drag, for example because somebody calls.
+    @Test func nothingStaysPressedOnceTheControlIsClosed() async throws {
+        let model = model()
+        let line = live.opened {}
+        _ = live.received(.ready(port: 1), on: line, from: "10.0.0.2")
+        let token = try #require(try await open(model.remote)["token"] as? String)
+        _ = live.received(.input(token: token, .press), on: line, from: "10.0.0.2")
+        while input.done.isEmpty { await Task.yield() }
+        let close = try message("remote.command", ["token": token, "action": "close"])
+        _ = await model.remote.gate.answer(close, from: phone.fingerprint, mac: mac)
+        #expect(input.done == [.press, .release])
+    }
+
     @Test func onlyAnOpenControlHearsThatTheMacHasLocked() async throws {
         let model = model()
         let said = Locked([String]())
@@ -114,6 +129,19 @@ private struct NoScreen: ScreenSource {
         #expect(await model.screen(request) != nil && model.problem == .mayNotPoint)
         input.mayPoint = true
         #expect(await model.screen(request) != nil && model.problem == nil && input.questions == 0)
+    }
+
+    /// Otherwise the pointer would move on another display than the one the phone shows.
+    @Test func thePointerFollowsToTheDisplayThatIsShown() async {
+        let model = model()
+        var request = DisplayRequest(width: 2400, height: 2400, isLow: false)
+        _ = await model.screen(request)
+        request.number = 1
+        _ = await model.screen(request)
+        input.mayRecord = false
+        request.number = 2
+        _ = await model.screen(request)
+        #expect(input.looks == [0, 1])
     }
 
     @Test func itsKeyDoesNotOpenTheRemoteAndObeysNothingElse() async throws {

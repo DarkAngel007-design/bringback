@@ -19,6 +19,9 @@
 //   call <port> <fingerprint>    connect to a device on this Mac and say hello
 //   find <fingerprint>           look for this phone on the network and report its address
 //   announce <port>              announce this Mac on the network, until the program ends
+//   microphone <seconds>         be a phone that is the microphone of this Mac, and report what apps hear. It needs the
+//                                driver, and really changes the microphone of this Mac for that long
+//   voice <seconds>              the same, without changing the microphone of this Mac
 //   memory                       the most memory this program has used, in MB
 //   pair <seconds>               start pairing and report the text of the QR code
 //   event                        wait for the next thing pairing would show the person
@@ -367,6 +370,8 @@ func nextLine() async -> String? {
         await sounds.want(words[1])
         return ["ok": true]
     }
+    if words.first == "voice" { return try await tryPlayer(seconds: words.last.flatMap(Double.init) ?? 2) }
+    if words.first == "microphone" { return try await tryMicrophone(seconds: words.last.flatMap(Double.init) ?? 2) }
     if ["alert", "mac-locked", "mac-unlocked"].contains(words.first) { return try await runLocked(words) }
     return ["use", "waiting"].contains(words.first) ? try await runTurns(words) : try await run(words)
 }

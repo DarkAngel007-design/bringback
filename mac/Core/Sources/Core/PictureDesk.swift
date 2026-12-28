@@ -58,9 +58,12 @@ public struct PictureDesk: Sendable {
         case "/v1/sound": return await answerSound(request)
         case "/v1/microphone": return await answerVoice(request)
         case "/v1/display":
-            guard let json = await request.body.message(), let wanted = DisplayRequest(json: json)
+            guard let json = await request.body.message(), var wanted = DisplayRequest(json: json)
             else { return LinkReply(status: 400) }
             if let token = request.headers.first(name: "Control-Token") {
+                // Earlier versions of the phone app do not say so, and still need it in the picture.
+                wanted.hidesPointer = request.headers.first(name: "Pointer") == "phone"
+                wanted.number = request.headers.first(name: "Display").flatMap(Int.init) ?? 0
                 return await show(wanted, to: request.device, token: token)
             }
             return await giveDisplay?(wanted).map(LinkReply.init(showing:)) ?? LinkReply(status: 409)

@@ -129,16 +129,7 @@ public actor FileReceiver {
                 report(.arriving(id: id, name: file.offer.cleanName, progress: Double(reached) / 100))
             }
             guard await file.received == file.offer.size else { return .send(from: await file.received) }
-            switch try await file.finish(turn: turn, in: folder) {
-            case .damaged:
-                log("A file arrived damaged and is being sent again")
-                return .send(from: 0)
-            case .saved(let url):
-                arriving[id] = nil
-                markDone(id)
-                report(.saved(id: id, url))
-                return .done
-            }
+            return try await finish(file, id, turn: turn)
         } catch IncomingFile.Failure.replaced {
             // The phone came back on a new connection, which reports from now on.
             return .send(from: await file.received)
@@ -153,6 +144,27 @@ public actor FileReceiver {
             log("A file stopped arriving: \(error)")
             report(.stopped(id: id))
             return .send(from: await file.received)
+        }
+    }
+
+    private func finish(_ file: IncomingFile, _ id: String, turn: Int) async throws -> FileReply {
+        do {
+            switch try await file.finish(turn: turn, in: folder) {
+            case .damaged:
+                log("A file arrived damaged and is being sent again")
+                return .send(from: 0)
+            case .saved(let url):
+                arriving[id] = nil
+                markDone(id)
+                report(.saved(id: id, url))
+                return .done
+            }
+        } catch IncomingFile.Failure.replaced {
+            throw IncomingFile.Failure.replaced
+        } catch {
+            // It is closed by now, so the next try has to open it again. Everything that arrived is still there.
+            if arriving[id] === file { arriving[id] = nil }
+            throw error
         }
     }
 

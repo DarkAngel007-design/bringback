@@ -119,7 +119,7 @@ fun Actions(held: HeldKeys, isWide: Boolean, say: (ControlInput) -> Unit) {
 }
 
 @Composable
-private fun HeldCap(key: Held, held: HeldKeys, modifier: Modifier = Modifier) {
+fun HeldCap(key: Held, held: HeldKeys, modifier: Modifier = Modifier) {
     val hold = held.of(key)
     val state = stringResource(
         when (hold) {

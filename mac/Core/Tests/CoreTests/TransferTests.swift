@@ -117,6 +117,19 @@ private let examples = URL(filePath: #filePath)
         await #expect(throws: TransferError.unreachable) { try await sender(port: port).send(file) }
     }
 
+    /// Such as a disk that was full, or a folder that was locked, right at the end.
+    @Test func aFileThatCouldNotBeSavedArrivesOnALaterTry() async throws {
+        let (server, port) = try await startServer()
+        let ready = try await PreparedFile(file("late.txt", Data("late".utf8)))
+        let manager = FileManager.default
+        try manager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: inbox.path)
+        await #expect(throws: (any Error).self) { try await self.sender(port: port).send(ready) }
+        try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: inbox.path)
+        try await sender(port: port).send(ready)
+        #expect(try Data(contentsOf: inbox.appending(path: "late.txt")) == Data("late".utf8))
+        try await server.stop()
+    }
+
     @Test func aLaterTryIsTheSameFileAndNotASecondCopy() async throws {
         let prepared = try await PreparedFile(try file("a.txt", Data("x".utf8)))
         let (server, port) = try await startServer()

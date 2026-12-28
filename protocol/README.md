@@ -67,7 +67,7 @@ The same parts go the other way when the phone is a display for the Mac. After `
 
 This has a lock of its own. The phone uses `remote.hello`, `remote.enroll`, `remote.open` and `remote.command` with `POST /v1/control` in place of `/v1/remote`, and signs `bringback control 1` in place of `bringback remote 1`, with another key that only a finger can use, and not the PIN. The only commands there are `status`, `close` and `keep_unlocked`.
 
-With the token from that, `control.input` goes over the open line. `POST /v1/display` with the header `Control-Token` answers with the picture of the Mac's main display, without anybody having to ask for it at the Mac.
+With the token from that, `control.input` goes over the open line. `POST /v1/display` with the header `Control-Token` answers with the picture of the Mac's main display, without anybody having to ask for it at the Mac. With the header `Pointer: phone`, the Mac leaves its pointer out of the picture, because the phone draws it where the finger wants it. A Mac that does not know this header still shows it. The header `Display` says which of the Mac's displays to show, with 0 for the main one. The Mac's answer says in `Displays` how many there are, and from then on `at` in `control.input` means a place on the one it shows
 
 ## Sound
 

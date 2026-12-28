@@ -1,14 +1,17 @@
 package bringback.link
 
 import java.io.File
+import java.io.IOException
 import java.net.Socket
 import java.util.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.junit.jupiter.api.Timeout
@@ -59,6 +62,45 @@ class HostileTest {
             Thread.setDefaultUncaughtExceptionHandler(before)
         }
         assertEquals(emptyList(), problems.toList())
+    }
+
+    /** On Android, an error that nobody catches ends the whole app. */
+    @Test
+    fun `one bad visit does not end the app`() {
+        val problems = mutableListOf<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, problem -> synchronized(problems) { problems += problem } }
+        val phone = RealMac.phone()
+        val mac = RealMac.phone()
+        var visits = 0
+        val answer = { _: PhoneRequest -> if (visits++ == 0) error("Something odd") else PhoneReply(200, "{}") }
+        try {
+            PhoneServer(phone, mac.fingerprint, PhoneServer.Patience(), {}, answer).use { server ->
+                val port = server.start("127.0.0.1")
+                val url = HttpUrl.Builder().scheme("https").host("127.0.0.1").port(port).build()
+                fun ask() = LinkTls.client(mac, phone.fingerprint).newCall(Request.Builder().url(url).build()).execute()
+                assertFailsWith<IOException> { ask().close() }
+                assertEquals(200, ask().use { it.code })
+            }
+            Thread.sleep(200)
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+        assertEquals(emptyList(), problems.toList())
+    }
+
+    /** Whatever another app does wrong when we read its file, this one must not end. */
+    @Test
+    fun `a file of a broken app is only unreadable`() {
+        for (problem in listOf(IllegalStateException(), IllegalArgumentException(), NullPointerException())) {
+            val source = object : FileSource {
+                override val name = "odd.bin"
+                override val mimeType = null
+
+                override fun open() = throw problem
+            }
+            assertFailsWith<TransferException.Unreadable> { runBlocking { FileSender.prepare(source) } }
+        }
     }
 
     @Test

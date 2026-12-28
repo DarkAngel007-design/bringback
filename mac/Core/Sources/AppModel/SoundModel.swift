@@ -52,7 +52,7 @@ public final class SoundModel {
         let mine = voice
         let current = ScreenFeed(from: feed) { [weak self] in await self?.voice == mine }
         hearsPhone = true
-        logger.info("The phone is the microphone")
+        logger.notice("The phone is the microphone")
         // It takes a moment until macOS uses it.
         let telling = Task {
             try? await Task.sleep(for: .milliseconds(300))
@@ -62,6 +62,7 @@ public final class SoundModel {
             telling.cancel()
             if voice == mine {
                 hearsPhone = false
+                logger.notice("The phone is not the microphone any more")
                 onMicrophone?()
             }
         }

@@ -1,6 +1,7 @@
 import AppKit
 import AppModel
 import Core
+import SecondScreen
 import os
 
 /// Moves the pointer and types, as a mouse and a keyboard would. macOS allows it under Accessibility.
@@ -11,6 +12,8 @@ final class MacPointer: MacInput {
     /// What the phone holds right now. Keys that are held on the Mac's own keyboard have nothing to do with it.
     private var flags: CGEventFlags = []
     private var isHeld = false
+    /// The one that the phone shows.
+    private var display = CGMainDisplayID()
     private var clicks = 0
     private var lastClick = (time: Date.distantPast, place: CGPoint.zero)
 
@@ -27,6 +30,8 @@ final class MacPointer: MacInput {
         AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": asks] as CFDictionary)
     }
 
+    func look(at display: Int) { self.display = MacDisplays.id(display) }
+
     func wake() { LockScreen.wake() }
 
     func perform(_ input: ControlInput) {
@@ -35,7 +40,7 @@ final class MacPointer: MacInput {
             let now = place
             go(to: CGPoint(x: now.x + across, y: now.y + down))
         case .place(let across, let down):
-            let screen = CGDisplayBounds(CGMainDisplayID())
+            let screen = CGDisplayBounds(CGDisplayIsActive(display) != 0 ? display : CGMainDisplayID())
             go(to: CGPoint(x: screen.minX + across * screen.width, y: screen.minY + down * screen.height))
         case .scroll(let across, let down): wheel.roll(across: across, down: down)
         case .click:

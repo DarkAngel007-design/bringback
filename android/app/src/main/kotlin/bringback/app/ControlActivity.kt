@@ -83,12 +83,15 @@ class ControlActivity : ComponentActivity() {
         sound.speaker(last.getBoolean(SPEAKER, false))
         sound.microphone(last.getBoolean(MICROPHONE, false) && mayRecord)
         isPrivate = last.getBoolean(PRIVATE, false)
+        val sidebar = Sidebar(last.getFloat(SIDEBAR, Sidebar.USUAL)) { last.edit { putFloat(SIDEBAR, it) } }
         setContent {
             BringbackTheme {
                 BackHandler { leave() }
                 val choice = SoundChoice(sound.isMicrophone, sound.isSpeaker, ::chooseMicrophone, ::chooseSpeaker)
                 val privacy = Privacy(isPrivate, ::choosePrivate)
-                ControlPage(state, ::say, ::line, tools, ::unlock, ::unlockMac, choice, privacy, ::turn, ::leave)
+                ControlPage(
+                    state, ::say, ::line, tools, ::unlock, ::unlockMac, choice, privacy, sidebar, ::turn, ::leave
+                )
                 LaunchedEffect(state) {
                     val open = state as? State.Open
                     if (open == null) sound.stop() else sound.start(MacAddress(open.address, open.port), open.token)
@@ -125,9 +128,10 @@ class ControlActivity : ComponentActivity() {
         }
     }
 
-    private val sound = MacSound(lifecycleScope, ::soundLine) {
-        chooseMicrophone(false)
-        toast(R.string.sound_missing)
+    private val speakerCall by lazy { SpeakerCall(this) }
+    private val sound = MacSound(lifecycleScope, { speakerCall }, ::soundLine) { isMicrophone ->
+        if (isMicrophone) chooseMicrophone(false) else chooseSpeaker(false)
+        toast(if (isMicrophone) R.string.sound_missing else R.string.sound_not_given)
     }
 
     private val mayRecord get() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PERMISSION_GRANTED
@@ -267,7 +271,12 @@ class ControlActivity : ComponentActivity() {
         var now = remote.hello()
         if (now == RemoteState.Off) {
             state = State.Opening(isAsking = true)
-            now = remote.enroll(withContext(Dispatchers.IO) { key.load() })
+            val new = try {
+                withContext(Dispatchers.IO) { key.load() }
+            } catch (_: IOException) {
+                return State.Locked(R.string.control_not_unlocked)
+            }
+            now = remote.enroll(new)
         }
         if (now is RemoteState.Ready) {
             val nonce = now.nonce
@@ -358,5 +367,6 @@ class ControlActivity : ComponentActivity() {
         const val MICROPHONE = "isMicrophone"
         const val SPEAKER = "isSpeaker"
         const val PRIVATE = "isPrivate"
+        const val SIDEBAR = "sidebarWidth"
     }
 }

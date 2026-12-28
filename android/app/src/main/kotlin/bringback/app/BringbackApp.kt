@@ -221,9 +221,14 @@ class BringbackApp : Application() {
             null
         }
         val address = connection?.address
-        val isHeard = line?.sayUnpaired() == true ||
-            (mac != null && address != null && Goodbye(KeystoreIdentity.load(), mac.key).say(address))
-        if (!isHeard && mac != null) goodbyes.save(mac)
+        try {
+            val isHeard = line?.sayUnpaired() == true ||
+                (mac != null && address != null && Goodbye(KeystoreIdentity.load(), mac.key).say(address))
+            if (!isHeard && mac != null) goodbyes.save(mac)
+        } catch (error: IOException) {
+            // The person wants to be rid of it, whether the Mac hears of it or not.
+            Log.w("Goodbye", "Could not tell the Mac", error)
+        }
         forgetMac()
         sayGoodbye()
     }

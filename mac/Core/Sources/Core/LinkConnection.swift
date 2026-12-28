@@ -71,7 +71,8 @@ struct LinkConnection: Sendable {
         to outbound: NIOAsyncChannelOutboundWriter<HTTPPart<HTTPResponseHead, ByteBuffer>>, silence: Watchdog
     ) async throws {
         let headers = HTTPHeaders([
-            ("content-type", "application/octet-stream"), ("transfer-encoding", "chunked"), ("connection", "close")
+            ("content-type", "application/octet-stream"), ("transfer-encoding", "chunked"), ("connection", "close"),
+            ("displays", String(source.displays))
         ])
         try await outbound.write(.head(HTTPResponseHead(version: .http1_1, status: .ok, headers: headers)))
         while let part = await source.next() {

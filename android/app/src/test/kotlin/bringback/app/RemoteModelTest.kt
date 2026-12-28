@@ -6,6 +6,7 @@ import bringback.link.Job
 import bringback.link.JobState
 import bringback.link.RemoteAction
 import bringback.link.RemoteState
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -37,7 +38,12 @@ class RemoteModelTest {
 
         override suspend fun hello() = state
 
-        override suspend fun enroll() = enrolled.also { said += "enroll" }
+        var problem: IOException? = null
+
+        override suspend fun enroll() = enrolled.also {
+            said += "enroll"
+            problem?.let { throw it }
+        }
 
         override suspend fun open(nonce: String) = if (isUnlocked) RemoteState.Open(120, 30, false) else null
 
@@ -58,6 +64,19 @@ class RemoteModelTest {
     private fun TestScope.unlocked() = RemoteModel(backgroundScope, world).apply {
         unlock()
         runCurrent()
+    }
+
+    /** It is a part of Android that can be busy or gone for a moment. */
+    @Test
+    fun `a key store that does not answer only keeps it locked`() = runTest {
+        world.state = RemoteState.Off
+        world.problem = IOException("No key")
+        val model = unlocked()
+        assertEquals(Screen.Locked(Problem.NOT_UNLOCKED), model.screen.value)
+        world.problem = null
+        model.unlock()
+        runCurrent()
+        assertIs<Screen.Open>(model.screen.value)
     }
 
     @Test

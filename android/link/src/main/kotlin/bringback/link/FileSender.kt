@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -236,9 +237,10 @@ public class FileSender internal constructor(
                         size += count
                     }
                 }
-            } catch (_: IOException) {
-                throw TransferException.Unreadable()
-            } catch (_: SecurityException) {
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Another app gives us the file, and whatever goes wrong there comes out here.
                 throw TransferException.Unreadable()
             }
             val offer = FileOffer(

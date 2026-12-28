@@ -13,8 +13,11 @@ import okio.BufferedSource
 
 /** Gets a picture of the Mac to show on this phone. See "The phone as a display" in `protocol/README.md`. */
 public class DisplayLine(identity: PhoneIdentity, mac: Fingerprint) {
-    /** The size of this screen in pixels. With [isLow], the Mac makes a smaller picture for a slow way. */
-    public data class Screen(val width: Int, val height: Int, val isLow: Boolean)
+    /**
+     * The size of this screen in pixels. With [isLow], the Mac makes a smaller picture for a slow way.
+     * [number] is the Mac's display to show, beginning with the main one.
+     */
+    public data class Screen(val width: Int, val height: Int, val isLow: Boolean, val number: Int = 0)
 
     public enum class End {
         /** The Mac did not want it, or not any more. */
@@ -39,12 +42,14 @@ public class DisplayLine(identity: PhoneIdentity, mac: Fingerprint) {
 
     /**
      * Connects, and hands every part to [take] until it is over. It blocks until then. With the token of an
-     * open [control], it shows the Mac's main display. Otherwise, this phone becomes one more display.
+     * open [control], it shows one of the Mac's own displays, and tells [found] how many there are. Otherwise, this
+     * phone becomes one more display.
      */
     public fun hold(
         address: MacAddress,
         screen: Screen,
         control: String? = null,
+        found: (Int) -> Unit = {},
         take: (Kind, ByteArray) -> Unit
     ): End {
         val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port).addPathSegments("v1/display")
@@ -52,11 +57,18 @@ public class DisplayLine(identity: PhoneIdentity, mac: Fingerprint) {
         val message = json.encodeToString(OpenMessage(1, "display.open", "msg_${UUID.randomUUID()}", body))
         return try {
             val request = Request.Builder().url(url.build()).post(message.toRequestBody(jsonType))
-            control?.let { request.header("Control-Token", it) }
+            // The pointer comes from here, so it would be late in the picture. This phone draws it.
+            control?.let {
+                request.header("Control-Token", it).header("Pointer", "phone").header("Display", "${screen.number}")
+            }
             val call = client.newCall(request.build())
             this.call = call
             call.execute().use { response ->
-                if (response.isSuccessful) read(response.body.source(), take)
+                if (response.isSuccessful) {
+                    // Earlier versions of the Mac app do not say it, and show only the main one.
+                    found(response.header("Displays")?.toIntOrNull() ?: 1)
+                    read(response.body.source(), take)
+                }
                 if (response.code == CONFLICT && control != null) End.NOT_ALLOWED else End.OVER
             }
         } catch (_: IOException) {

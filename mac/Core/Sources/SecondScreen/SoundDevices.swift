@@ -1,9 +1,10 @@
+import AudioToolbox
 import Core
 import CoreAudio
 import Foundation
 
 /// The microphones and speakers that macOS uses.
-enum SoundDevices {
+package enum SoundDevices {
     static var input: AudioDeviceID? {
         get { device(kAudioHardwarePropertyDefaultInputDevice) }
         set {
@@ -28,6 +29,15 @@ enum SoundDevices {
             )
         }
         return result == noErr && found != kAudioObjectUnknown ? found : nil
+    }
+
+    /// It plays to this device from now on, or records from it, whatever the person uses otherwise.
+    package static func tie(_ queue: AudioQueueRef, to uid: String) -> OSStatus {
+        var name = uid as CFString
+        return withUnsafeMutablePointer(to: &name) { name in
+            let size = UInt32(MemoryLayout<CFString>.size)
+            return AudioQueueSetProperty(queue, kAudioQueueProperty_CurrentDevice, name, size)
+        }
     }
 
     static func uid(of device: AudioDeviceID) -> String? {

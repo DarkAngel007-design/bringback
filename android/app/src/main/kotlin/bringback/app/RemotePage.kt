@@ -3,6 +3,7 @@ package bringback.app
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,8 +64,13 @@ fun RemotePage(model: RemoteModel, close: () -> Unit) {
     // Locked again at the first sign of leaving. Android says "stopped" up to a second later, and whoever
     // comes back in that time would find it open. The question for the finger covers this screen too, so
     // not while it is still locked.
+    val activity = LocalActivity.current
     LifecycleResumeEffect(model) {
-        onPauseOrDispose { if (model.screen.value is Screen.Open) model.lock() }
+        onPauseOrDispose {
+            // Turning the phone also pauses it, and nobody has left then.
+            val isTurning = activity?.isChangingConfigurations == true
+            if (model.screen.value is Screen.Open && !isTurning) model.lock()
+        }
     }
     when (val now = screen) {
         is Screen.Open -> Controls(now, job, model)

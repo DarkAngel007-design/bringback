@@ -38,6 +38,7 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
     private let pictures: AsyncStream<Picture>
     private let add: AsyncStream<Picture>.Continuation
     private var stream: SCStream?
+    public private(set) var displays = 1
     private var repeating: Task<Void, Never>?
 
     @MainActor public static func open(_ request: DisplayRequest, name: String) async throws -> PhoneScreen {
@@ -54,10 +55,10 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
         return screen
     }
 
-    /// Shows the phone what is on the main display, at most as large as its own screen can show.
+    /// Shows the phone what is on one of this Mac's displays, at most as large as its own screen can show.
     @MainActor public static func main(_ request: DisplayRequest) async throws -> PhoneScreen {
-        let display = CGMainDisplayID()
-        guard let mode = CGDisplayCopyDisplayMode(display) else { throw Failure(what: "There is no main display") }
+        let display = MacDisplays.id(request.number)
+        guard let mode = CGDisplayCopyDisplayMode(display) else { throw Failure(what: "There is no such display") }
         let (width, height) = (Double(mode.pixelWidth), Double(mode.pixelHeight))
         let longest = min(request.isLow ? far : .infinity, Double(max(request.width, request.height)))
         let scale = min(1, longest / max(width, height), (most / (width * height)).squareRoot())
@@ -65,7 +66,9 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
         let screen = PhoneScreen(
             display: nil, id: display, encoder: try ScreenEncoder(width: wide, height: high, isLow: request.isLow)
         )
-        try await screen.start(width: wide, height: high, rate: request.isLow ? 30 : 60)
+        screen.displays = MacDisplays.all.count
+        let rate: Int32 = request.isLow ? 30 : 60
+        try await screen.start(width: wide, height: high, rate: rate, hidesPointer: request.hidesPointer)
         return screen
     }
 
@@ -76,7 +79,7 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
         (pictures, add) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
-    @MainActor private func start(width: Int, height: Int, rate: Int32) async throws {
+    @MainActor private func start(width: Int, height: Int, rate: Int32, hidesPointer: Bool = false) async throws {
         let source = try await find()
         // If it is not there, everything is only smaller.
         if display?.makeSharp() == true { try await Task.sleep(for: .milliseconds(300)) }
@@ -85,7 +88,7 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
         configuration.minimumFrameInterval = CMTime(value: 1, timescale: rate)
         configuration.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         configuration.queueDepth = 5
-        configuration.showsCursor = true
+        configuration.showsCursor = !hidesPointer
         let left = Self.leftOut
         let filter = SCContentFilter(display: source, excludingWindows: try await Self.windows(left))
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)

@@ -4,6 +4,7 @@ import android.net.Uri
 import bringback.link.FileSource
 import bringback.link.PreparedFile
 import bringback.link.TransferException
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -114,7 +115,11 @@ class SendQueue(
         scope.launch {
             // Not before the bytes have stopped, or they could come after it.
             stopped?.join()
-            courier.forget(half)
+            try {
+                courier.forget(half)
+            } catch (_: IOException) {
+                // The Mac throws it away by itself after some days.
+            }
         }
     }
 
@@ -138,6 +143,9 @@ class SendQueue(
                 Sending.State.Done
             } catch (error: TransferException) {
                 Sending.State.Failed(error)
+            } catch (_: IOException) {
+                // This phone's own key, or the note about the Mac, could not be read.
+                Sending.State.Failed(TransferException.Unreachable())
             }
             moving = null
             set(id, end)

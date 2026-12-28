@@ -87,12 +87,11 @@
     <string name="screen_controlled_text">Its mouse and keyboard work here too. Nothing is recorded.</string>
     <string name="touch_title">Your phone,\nfrom your Mac.</string>
     <string name="touch_text">To click and type here from your Mac, Android wants you to turn on %1$s under Accessibility. This lets it tap and type anywhere on your phone.\n\n%1$s uses it only while your Mac shows this screen. It cannot read what is on it, and it does nothing while your phone is locked.</string>
+    <string name="touch_left_out">This download of %1$s can\'t be used with your Mac\'s mouse and keyboard. Google blocks downloaded apps that can tap for you in some countries, so this part was left out. Your Mac still shows your screen.</string>
     <string name="touch_open">Open Accessibility</string>
     <string name="touch_no">Only show my screen</string>
     <string name="touch_wanted">Use your Mac\'s mouse here?</string>
     <string name="touch_wanted_text">Tap to see what your phone needs for that.</string>
-    <string name="touch_summary">Click and type here from your Mac, while it shows your screen</string>
-    <string name="touch_description">With this, the mouse and keyboard of your paired Mac work on this phone while your Mac shows its screen. At any other time it does nothing. It cannot read your screen.</string>
     <string name="screen_stop">Stop</string>
     <string name="control_open">See and Control</string>
     <string name="control_asking">Click Allow on your Mac. It asks at the top of the screen, only this once.</string>
@@ -112,6 +111,7 @@
     <string name="sound_speaker_mac">Sound plays on your Mac.</string>
     <string name="sound_speaker_phone">Your Mac\'s sound plays here, and your Mac is silent.</string>
     <string name="sound_not_allowed">Android does not let %1$s record. Allow the microphone in this app\'s settings.</string>
+    <string name="sound_not_given">Your Mac may not share its sound yet. On the Mac, open System Settings, Privacy &amp; Security, Screen &amp; System Audio Recording, and allow %1$s.</string>
     <string name="sound_missing">Your Mac can\'t hear this phone yet. On the Mac, click the %1$s icon in the menu bar, then Install next to “Phone as microphone”.</string>
     <string name="tab_private">Private</string>
     <string name="private_on">Your Mac\'s own screen is black now. If somebody touches your Mac, it locks.</string>
@@ -161,6 +161,7 @@
     <string name="unlock_paused">Too many wrong passwords. Unlock your Mac at the Mac itself.</string>
     <string name="unlock_failed">Your Mac is still locked. Try again in a moment.</string>
     <string name="tab_zoom">%1$.0f×</string>
+    <string name="tab_display">Screen %1$d</string>
     <string name="tab_pad">Trackpad</string>
     <string name="tab_apps">Apps</string>
     <string name="tab_menu">Menu</string>
@@ -193,6 +194,11 @@
     <string name="desk_changed">That changed on your Mac. Open the list again.</string>
     <string name="control_screen">Screen of your Mac</string>
     <string name="control_keyboard">Keyboard</string>
+    <string name="sidebar">Width of the sidebar</string>
+    <string name="sidebar_slim">Only icons</string>
+    <string name="sidebar_wide">Everything</string>
+    <string name="sidebar_widen">Show everything</string>
+    <string name="sidebar_shrink">Make room for your Mac\'s screen</string>
     <string name="remote_open">All yours.</string>
     <string name="remote_lock">Lock the remote now</string>
     <string name="remote_time">Locks in %1$d:%2$02d</string>
