@@ -23,7 +23,7 @@ struct BringbackApp: App {
                 presence: delegate.presence, network: delegate.network, clip: delegate.clip,
                 remote: delegate.remote, anywhere: delegate.anywhere, screen: delegate.screen,
                 display: delegate.display, control: delegate.control, savedPhones: delegate.savedPhones,
-                guarding: delegate.guarding, voice: delegate.voice, sound: delegate.sound
+                guarding: delegate.guarding, voice: delegate.voice, sound: delegate.sound, share: delegate.share
             )
         } label: {
             Image("MenuBar")
@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let guarding: GuardModel
     let voice: VoiceModel
     let sound = SoundModel(sound: RealMacSound())
+    let share = NotchShare()
     private let turns: PhoneTurns
     private let macDesk = MacDesk()
     private let unlocking = UnlockModel(screen: RealMacLock())
@@ -197,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let slide = SlideWindow(presence: presence)
         self.slide = slide
-        notch = NotchController(models: models) { await slide.swallow($0, on: $1) }
+        notch = NotchController(models: models, share: share) { await slide.swallow($0, on: $1) }
         shortcut = SendShortcut { [clip] in Task { await clip.send() } }
         lockWatch = LockWatch { [voice] in voice.lockChanged(isLocked: $0) }
         receiving.sound = sound

@@ -7,6 +7,7 @@ Versions follow [semantic versioning](https://semver.org).
 ### Added
 
 - Cancel a file while it is on its way, at the notch and on the phone's sending page. The other device throws away what it has of it at once (decision 073)
+- Another app at the notch no longer catches the files meant for Bringback. While you drag, Bringback opens beside that app, or on top of it, whichever you choose in the menu bar panel (decision 074)
 
 ### Fixed
 

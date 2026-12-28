@@ -1197,6 +1197,21 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 074: Sharing the notch with other apps
+**Status:** Accepted by the owner on 2026-12-28, who wants it to be the person's choice
+
+**What:** If another app has a window at the notch while a file is dragged, Bringback opens either beside it or on top of it. The person chooses in the menu bar panel, where the row appears only while there is such an app. The same menu can quit the other app. Until somebody chooses, it opens beside.
+
+**Why:** macOS gives a dropped file to the window in front. The owner's other notch app sits one level higher, so files had to be dropped there first and dragged on from there. Opening beside it takes nothing away from the other app, which is why it comes first.
+
+**How:** macOS tells the owner, the place and the level of any window without a permission. Bringback looks a few times a second, and only while a file is dragged or its panel is open. On top means one level above the other app and no more, so the file under the pointer stays visible.
+
+**Other options:** Always on top, which starts a race that the other app can win with its next update. Turning off the other app's drop area for it, which macOS does not allow.
+
+**Cost:** An app that covers the whole width of the screen is not recognised as a notch app. Quitting the other app ends all of it, not only its notch, and it may come back at the next login.
+
+---
+
 ## Still open
 
 | Question | Needed by |
