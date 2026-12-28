@@ -4,6 +4,7 @@ import android.graphics.SurfaceTexture
 import android.util.Log
 import android.view.Surface
 import android.view.TextureView
+import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -521,7 +522,7 @@ private fun Picture(
         // Another display needs another connection, and a view that has nothing on it yet.
         key(source) {
             AndroidView(
-                { context -> TextureView(context).apply { surfaceTextureListener = source } },
+                { context -> TextureView(context).also(source::showOn) },
                 Modifier.size(fit.width.toDp(), fit.height.toDp())
                     .graphicsLayer {
                         scaleX = look.zoom
@@ -548,6 +549,25 @@ private class Source(
     private var holding: DisplayLine? = null
     private var isStopped = false
     private val display = look.display
+
+    /** Where the Mac draws while the view is on its way to another place. */
+    private var waiting: SurfaceTexture? = null
+
+    /**
+     * Turning the phone takes [view] off the window and puts it back somewhere else. Android throws away what it draws
+     * on then, and the picture would stay black.
+     */
+    fun showOn(view: TextureView) {
+        view.surfaceTextureListener = this
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(attached: View) {
+                waiting?.let(view::setSurfaceTexture)
+                waiting = null
+            }
+
+            override fun onViewDetachedFromWindow(detached: View) = Unit
+        })
+    }
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
         scope.launch(Dispatchers.IO) {
@@ -588,13 +608,16 @@ private class Source(
     fun stop() {
         isStopped = true
         holding?.hangUp()
+        waiting?.release()
+        waiting = null
     }
 
     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
 
+    /** True if Android may throw it away. */
     override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-        stop()
-        return true
+        if (!isStopped) waiting = texture
+        return isStopped
     }
 
     override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit

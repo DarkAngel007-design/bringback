@@ -10,6 +10,7 @@ Versions follow [semantic versioning](https://semver.org).
 
 - See and Control no longer closes the app on phones whose video chip stops at 1920 × 1088, which many do. The phone only asks for what it can draw, and the Mac fits its picture into that (decision 082)
 - The Remote tab says what each button is for: "Unlock Remote" is now "Quick Controls". They have a Back button, and See and Control is easier to find there
+- Turning the phone in See and Control keeps the picture of the Mac. It could stay black
 - After a restart of the Mac app, a phone at home goes back to the short way over the Wi-Fi. It could stay on the longer one over the internet until its Wi-Fi changed
 - "Hey Bringback" no longer wakes up when somebody only says the name, or "bring back" in an ordinary sentence. It needs the greeting, and goes away again if the sentence turns out to be about something else (decision 064)
 
