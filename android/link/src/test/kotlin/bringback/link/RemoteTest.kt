@@ -38,10 +38,10 @@ class RemoteTest {
         assertEquals(RemoteState.Off, remote.hello())
         val ready = assertIs<RemoteState.Ready>(remote.enroll(keys.public.encoded))
         val opened = remote.open(ready.nonce, keys.private.sign(remote.proof(ready.nonce)))
-        assertEquals(RemoteState.Open(120, 30, false), opened)
+        assertEquals(open(30, false), opened)
         assertEquals(listOf("open", "status"), List(2) { mac.ask("remote")["did"] })
-        assertEquals(RemoteState.Open(120, 65, false), remote.command(RemoteAction.VOLUME, 65))
-        assertEquals(RemoteState.Open(120, 30, true), remote.command(RemoteAction.AWAKE))
+        assertEquals(open(65, false), remote.command(RemoteAction.VOLUME, 65))
+        assertEquals(open(30, true), remote.command(RemoteAction.AWAKE))
         assertIs<RemoteState.Open>(remote.command(RemoteAction.LOCK))
         assertEquals(
             listOf("open", "volume(65)", "open", "awake(true)", "open", "lock"),
@@ -51,6 +51,22 @@ class RemoteTest {
         // It is closed, so this only asks again.
         assertIs<RemoteState.Ready>(remote.command(RemoteAction.LOCK))
         assertEquals("closed", mac.ask("remote")["did"])
+    }
+
+    private fun open(volume: Int, isAwake: Boolean, isMuted: Boolean = false) =
+        RemoteState.Open(120, volume, isAwake, quick = RemoteState.Quick(true, isMuted, 82, true))
+
+    @Test
+    fun `plays, mutes and turns the display off`() = with { mac, remote ->
+        val ready = assertIs<RemoteState.Ready>(remote.enroll(keys.public.encoded))
+        remote.open(ready.nonce, keys.private.sign(remote.proof(ready.nonce)))
+        assertEquals(open(30, false, isMuted = true), remote.command(RemoteAction.MUTE))
+        assertEquals(open(30, false), remote.command(RemoteAction.UNMUTE))
+        val rest = listOf(RemoteAction.PLAY, RemoteAction.NEXT, RemoteAction.PREVIOUS, RemoteAction.DISPLAY_OFF)
+        for (action in rest) assertIs<RemoteState.Open>(remote.command(action))
+        val did = List(14) { mac.ask("remote").getValue("did") }.filter { it != "open" && it != "status" }
+        assertEquals(6, did.size)
+        assertEquals(listOf("mute(true)", "mute(false)", "displayOff"), listOf(did[0], did[1], did[5]))
     }
 
     @Test

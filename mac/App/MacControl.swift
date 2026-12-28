@@ -1,11 +1,13 @@
 import AppKit
 import AppModel
 import AudioToolbox
+import Core
 import CoreAudio
+import IOKit.ps
 import IOKit.pwr_mgt
 import os
 
-/// The real screen lock, volume and sleep of this Mac. None of it needs a permission.
+/// The real screen lock, volume, music keys and sleep of this Mac. Only the keys need a permission.
 final class RealMacControls: MacControls {
     private let logger = Logger(subsystem: "Bringback", category: "remote")
     private var assertion: IOPMAssertionID?
@@ -24,11 +26,54 @@ final class RealMacControls: MacControls {
             let size = UInt32(MemoryLayout<Float32>.size)
             AudioObjectSetPropertyData(device, &place, 0, nil, size, &level)
             // Whoever turns it up wants to hear something.
-            var mute = address(kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput)
-            var isMute = UInt32(newValue == 0 ? 1 : 0)
-            if AudioObjectHasProperty(device, &mute) {
-                AudioObjectSetPropertyData(device, &mute, 0, nil, UInt32(MemoryLayout<UInt32>.size), &isMute)
-            }
+            isMuted = newValue == 0
+        }
+    }
+
+    var isMuted: Bool? {
+        get {
+            guard let device = speakers, var place = mutePlace(on: device) else { return nil }
+            var isMuted = UInt32(0)
+            var size = UInt32(MemoryLayout<UInt32>.size)
+            let result = AudioObjectGetPropertyData(device, &place, 0, nil, &size, &isMuted)
+            return result == noErr ? isMuted != 0 : nil
+        }
+        set {
+            guard let newValue, let device = speakers, var place = mutePlace(on: device) else { return }
+            var isMuted = UInt32(newValue ? 1 : 0)
+            AudioObjectSetPropertyData(device, &place, 0, nil, UInt32(MemoryLayout<UInt32>.size), &isMuted)
+        }
+    }
+
+    var battery: RemoteStatus.Battery? {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
+        else { return nil }
+        for source in sources {
+            // A mouse or a backup battery has a level too.
+            guard let about = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
+                  about[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
+                  let level = about[kIOPSCurrentCapacityKey] as? Int, let most = about[kIOPSMaxCapacityKey] as? Int,
+                  most > 0
+            else { continue }
+            return .init(level: level * 100 / most, isCharging: about[kIOPSIsChargingKey] as? Bool ?? false)
+        }
+        return nil
+    }
+
+    var mayPress: Bool { AXIsProcessTrusted() }
+
+    func press(_ key: MediaKey) { MacKeyboard.press(key) }
+
+    /// Whether this also locks the Mac is up to its settings, as when it goes dark by itself.
+    func turnDisplayOff() {
+        let turnOff = Process()
+        turnOff.executableURL = URL(filePath: "/usr/bin/pmset")
+        turnOff.arguments = ["displaysleepnow"]
+        do {
+            try turnOff.run()
+        } catch {
+            logger.error("Could not turn the display off: \(error)")
         }
     }
 
@@ -62,10 +107,7 @@ final class RealMacControls: MacControls {
             if unsafeBitCast(found, to: Lock.self)() == 0 { return }
         }
         logger.error("Could not lock the screen directly, so the display is turned off")
-        let turnOff = Process()
-        turnOff.executableURL = URL(filePath: "/usr/bin/pmset")
-        turnOff.arguments = ["displaysleepnow"]
-        try? turnOff.run()
+        turnDisplayOff()
     }
 
     private var speakers: AudioDeviceID? {
@@ -80,6 +122,16 @@ final class RealMacControls: MacControls {
     /// Nil for speakers without a volume of their own, such as many screens.
     private func volumePlace(on device: AudioDeviceID) -> AudioObjectPropertyAddress? {
         var place = address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyScopeOutput)
+        var canSet = DarwinBoolean(false)
+        guard AudioObjectHasProperty(device, &place),
+              AudioObjectIsPropertySettable(device, &place, &canSet) == noErr, canSet.boolValue
+        else { return nil }
+        return place
+    }
+
+    /// Nil for speakers that cannot be muted.
+    private func mutePlace(on device: AudioDeviceID) -> AudioObjectPropertyAddress? {
+        var place = address(kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput)
         var canSet = DarwinBoolean(false)
         guard AudioObjectHasProperty(device, &place),
               AudioObjectIsPropertySettable(device, &place, &canSet) == noErr, canSet.boolValue

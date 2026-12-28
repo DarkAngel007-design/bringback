@@ -3,7 +3,6 @@ package bringback.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,24 +49,31 @@ private class Action(val name: Int, vararg val inputs: ControlInput)
 
 private fun command(letter: String, vararg more: Held) = With(setOf(Held.COMMAND) + more, Text(letter))
 
-/** The ones used most come first, because the others have to be scrolled to. */
-private val actions = listOf(
-    Action(R.string.act_right_click, RightClick),
-    Action(R.string.act_double_click, Click, Click),
-    Action(R.string.act_copy, command("c")),
-    Action(R.string.act_paste, command("v")),
-    Action(R.string.act_undo, command("z")),
-    Action(R.string.act_search, With(setOf(Held.COMMAND), KeyPress(Key.SPACE))),
-    Action(R.string.act_last_app, With(setOf(Held.COMMAND), KeyPress(Key.TAB))),
-    Action(R.string.act_all_windows, Gesture(What.MISSION_CONTROL)),
-    Action(R.string.act_play, KeyPress(Key.PLAY_PAUSE)),
-    Action(R.string.act_close_window, command("w")),
-    Action(R.string.act_full_screen, command("f", Held.CONTROL)),
-    Action(R.string.act_select_all, command("a")),
-    Action(R.string.act_save, command("s")),
-    Action(R.string.act_find, command("f")),
-    Action(R.string.act_screenshot, command("3", Held.SHIFT)),
-    Action(R.string.act_desktop, Gesture(What.SHOW_DESKTOP))
+private val groups = listOf(
+    R.string.group_edit to listOf(
+        Action(R.string.act_copy, command("c")),
+        Action(R.string.act_paste, command("v")),
+        Action(R.string.act_undo, command("z")),
+        Action(R.string.act_select_all, command("a")),
+        Action(R.string.act_save, command("s"))
+    ),
+    R.string.group_mouse to listOf(
+        Action(R.string.act_right_click, RightClick),
+        Action(R.string.act_double_click, Click, Click)
+    ),
+    R.string.group_windows to listOf(
+        Action(R.string.act_last_app, With(setOf(Held.COMMAND), KeyPress(Key.TAB))),
+        Action(R.string.act_all_windows, Gesture(What.MISSION_CONTROL)),
+        Action(R.string.act_desktop, Gesture(What.SHOW_DESKTOP)),
+        Action(R.string.act_full_screen, command("f", Held.CONTROL)),
+        Action(R.string.act_close_window, command("w"))
+    ),
+    R.string.group_mac to listOf(
+        Action(R.string.act_search, With(setOf(Held.COMMAND), KeyPress(Key.SPACE))),
+        Action(R.string.act_find, command("f")),
+        Action(R.string.act_play, KeyPress(Key.PLAY_PAUSE)),
+        Action(R.string.act_screenshot, command("3", Held.SHIFT))
+    )
 )
 
 /** A key that a thumb cannot miss. */
@@ -95,26 +103,24 @@ fun Cap(text: String, modifier: Modifier = Modifier, isOn: Boolean = false, name
     }
 }
 
-/** In one row that scrolls, or in as many as they need if there is room. */
+/** In small groups, because sixteen equal buttons would all have to be read. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Actions(held: HeldKeys, isWide: Boolean, say: (ControlInput) -> Unit) {
-    val content: @Composable () -> Unit = {
-        // So that nobody wonders why the next letter does something else.
-        for (key in held.now) HeldCap(key, held)
-        for (action in actions) Cap(stringResource(action.name)) { action.inputs.forEach(say) }
-    }
-    if (isWide) {
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            Arrangement.spacedBy(8.dp),
-            Arrangement.spacedBy(8.dp)
-        ) { content() }
-    } else {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-            Arrangement.spacedBy(8.dp)
-        ) { content() }
+fun Shortcuts(say: (ControlInput) -> Unit) {
+    Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(18.dp)) {
+        for ((name, actions) in groups) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(name),
+                    Modifier.padding(start = 6.dp).semantics { heading() },
+                    color = Color.White.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+                    for (action in actions) Cap(stringResource(action.name)) { action.inputs.forEach(say) }
+                }
+            }
+        }
     }
 }
 

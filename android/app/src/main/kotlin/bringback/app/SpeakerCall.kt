@@ -4,38 +4,67 @@ import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import android.util.Log
 
-/**
- * Whether this phone has to treat the Mac's sound and the person's voice as a call. [outputs] are the types of
- * everything that it could play on.
- *
- * Otherwise its microphone hears its own speaker, and the Mac hears itself. With headphones, that cannot happen, and
- * outside of a call the sound is better.
- */
-fun needsCall(isSpeaker: Boolean, isMicrophone: Boolean, outputs: List<Int>): Boolean =
-    isSpeaker && isMicrophone && outputs.none { it in HEADPHONES }
-
-private val HEADPHONES = setOf(
-    AudioDeviceInfo.TYPE_WIRED_HEADSET,
-    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-    AudioDeviceInfo.TYPE_USB_HEADSET,
-    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+/** What Android calls the things that people put on or into their ears. It cannot tell a wireless speaker apart. */
+private val WIRELESS = listOf(
     AudioDeviceInfo.TYPE_BLE_HEADSET,
+    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
     AudioDeviceInfo.TYPE_HEARING_AID
 )
+private val WIRED = listOf(
+    AudioDeviceInfo.TYPE_USB_HEADSET,
+    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+    AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+)
+
+/** The same earphones have another type while they are part of a call. */
+private val WIRELESS_VOICE = listOf(AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLUETOOTH_SCO)
 
 /**
- * Tells Android that there is a call on this phone's speaker. Only then does it know which sound it has to take out of
- * the voice. See decision 078.
+ * Knows what is connected to this phone, and tells Android when there is a call. Only then does it know which sound it
+ * has to take out of the voice, and only then do wireless earphones listen. See decisions 078 and 084.
  */
 class SpeakerCall(context: Context) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private var watch: AudioDeviceCallback? = null
 
-    val outputs: List<Int> get() = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
+    val headset: Headset?
+        get() {
+            val output = output(Spot.HEADSET) ?: return null
+            val isWireless = output.type in WIRELESS
+            return Headset(
+                // Android gives everything with a cable the name of the phone.
+                output.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() && it != Build.MODEL },
+                if (isWireless) voice() != null else input(Spot.HEADSET) != null,
+                isWireless
+            )
+        }
 
-    /** [changed] is called when headphones come or go, until [ignore]. */
+    /** What plays there, or null if Android should decide. */
+    fun output(spot: Spot): AudioDeviceInfo? = when (spot) {
+        Spot.MAC -> null
+        Spot.PHONE -> outputs().find { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        // The last thing that somebody plugs in is usually a cable.
+        Spot.HEADSET -> (WIRED + WIRELESS).firstNotNullOfOrNull { type -> outputs().find { it.type == type } }
+    }
+
+    /** What listens there. Wireless earphones are not among them, because they need a call. */
+    fun input(spot: Spot): AudioDeviceInfo? {
+        val types = when (spot) {
+            Spot.MAC -> return null
+            Spot.PHONE -> listOf(AudioDeviceInfo.TYPE_BUILTIN_MIC)
+            Spot.HEADSET -> WIRED
+        }
+        return audio.getDevices(AudioManager.GET_DEVICES_INPUTS).find { it.type in types }
+    }
+
+    private fun outputs() = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+
+    private fun voice() = audio.availableCommunicationDevices.find { it.type in WIRELESS_VOICE }
+
+    /** [changed] is called when earphones come or go, until [ignore]. */
     fun watch(changed: () -> Unit) {
         if (watch != null) return
         watch = object : AudioDeviceCallback() {
@@ -50,14 +79,18 @@ class SpeakerCall(context: Context) {
         watch = null
     }
 
-    fun begin() {
+    fun begin(call: SoundRoute.Call) {
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
         // Or it would play at the ear.
-        val speaker = audio.availableCommunicationDevices.find { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-        val isLoud = speaker != null && audio.setCommunicationDevice(speaker)
+        val device = if (call == SoundRoute.Call.ON_HEADSET) {
+            voice()
+        } else {
+            audio.availableCommunicationDevices.find { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        }
+        val isThere = device != null && audio.setCommunicationDevice(device)
         // Android refuses both without a word, for example during a real call.
-        if (audio.mode != AudioManager.MODE_IN_COMMUNICATION || !isLoud) {
-            Log.w("Sound", "Android may not take the Mac's sound out of the voice")
+        if (audio.mode != AudioManager.MODE_IN_COMMUNICATION || !isThere) {
+            Log.w("Sound", "Android did not begin a call: $call")
         }
     }
 

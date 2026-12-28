@@ -81,7 +81,7 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
     }
 
     @MainActor private func start(width: Int, height: Int, rate: Int32, hidesPointer: Bool = false) async throws {
-        let source = try await find()
+        let source = try await Self.find(id)
         // If it is not there, everything is only smaller.
         if display?.makeSharp() == true { try await Task.sleep(for: .milliseconds(300)) }
         let configuration = SCStreamConfiguration()
@@ -108,7 +108,7 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
     }
 
     /// Windows of this app that no phone gets to see, although they cover this Mac's displays.
-    @MainActor private static var leftOut: Set<CGWindowID> = []
+    @MainActor private(set) static var leftOut: Set<CGWindowID> = []
     @MainActor private static let open = NSHashTable<PhoneScreen>.weakObjects()
 
     /// Returns once no picture shows these windows any more. Everything else stays in it. With `isSure`, it also
@@ -121,12 +121,13 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
 
     @MainActor private func leaveOut(_ windows: Set<CGWindowID>) async throws {
         guard let stream else { return }
-        let filter = SCContentFilter(display: try await find(), excludingWindows: try await Self.windows(windows))
+        let hidden = try await Self.windows(windows)
+        let filter = SCContentFilter(display: try await Self.find(id), excludingWindows: hidden)
         try await stream.updateContentFilter(filter)
     }
 
     /// macOS takes a moment to take in a new window.
-    private static func windows(_ ids: Set<CGWindowID>) async throws -> [SCWindow] {
+    static func windows(_ ids: Set<CGWindowID>) async throws -> [SCWindow] {
         guard !ids.isEmpty else { return [] }
         for _ in 0..<20 {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
@@ -138,7 +139,7 @@ public final class PhoneScreen: NSObject, ScreenSource, SCStreamOutput, SCStream
     }
 
     /// macOS takes a moment to take in a new display.
-    private func find() async throws -> SCDisplay {
+    static func find(_ id: CGDirectDisplayID) async throws -> SCDisplay {
         for _ in 0..<30 {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
             if let found = content.displays.first(where: { $0.displayID == id }) { return found }

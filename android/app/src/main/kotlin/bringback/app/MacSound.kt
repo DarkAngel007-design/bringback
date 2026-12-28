@@ -2,6 +2,7 @@ package bringback.app
 
 import android.annotation.SuppressLint
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
@@ -35,16 +36,22 @@ class MacSound(
     private val line: () -> SoundLine?,
     private val missing: (Boolean) -> Unit
 ) {
-    /** Whether the person wants the Mac's sound here, and whether the Mac should hear this phone. */
-    var isSpeaker by mutableStateOf(false)
+    /** What the person wants. */
+    var speaker by mutableStateOf(SoundWish.MAC)
         private set
-    var isMicrophone by mutableStateOf(false)
+    var microphone by mutableStateOf(SoundWish.MAC)
+        private set
+
+    /** What that means with what is connected right now. */
+    var route by mutableStateOf(SoundRoute(Spot.MAC, Spot.MAC, null))
         private set
 
     private var place: Pair<MacAddress, String>? = null
     private var listening: Running? = null
     private var speaking: Running? = null
-    private var isCall = false
+
+    /** What the two above were started for. */
+    private var running = SoundRoute(Spot.MAC, Spot.MAC, null)
 
     private class Running(val job: Job, val hangUp: () -> Unit) {
         fun stop() {
@@ -57,7 +64,7 @@ class MacSound(
     fun start(address: MacAddress, token: String) {
         place = address to token
         call().watch(::arrange)
-        arrange(listensAgain = true, speaksAgain = true)
+        arrange()
     }
 
     fun stop() {
@@ -68,59 +75,69 @@ class MacSound(
         speaking?.stop()
         listening = null
         speaking = null
-        if (isCall) call().end()
-        isCall = false
+        if (running.call != SoundRoute.Call.NONE) call().end()
+        running = SoundRoute(Spot.MAC, Spot.MAC, null)
     }
 
-    fun speaker(isHere: Boolean) {
-        isSpeaker = isHere
-        arrange(listensAgain = true)
+    fun speaker(wish: SoundWish) {
+        speaker = wish
+        arrange()
     }
 
     /** Only with the permission to record. */
-    fun microphone(isHere: Boolean) {
-        isMicrophone = isHere
-        arrange(speaksAgain = true)
+    fun microphone(wish: SoundWish) {
+        microphone = wish
+        arrange()
     }
 
-    /** Both have to begin again once this becomes a call or stops being one. Otherwise only what was changed does. */
-    private fun arrange(listensAgain: Boolean = false, speaksAgain: Boolean = false) {
+    /** Begins again whatever has to play or record in another way than before, and leaves the rest alone. */
+    private fun arrange() {
+        val new = SoundRoute.of(speaker, microphone, call().headset)
+        route = new
         if (place == null) return
-        val needsCall = needsCall(isSpeaker, isMicrophone, call().outputs)
-        val isDifferent = needsCall != isCall
-        if (listensAgain || isDifferent) {
+        val old = running
+        running = new
+        val isOtherCall = new.call != old.call
+        val isOtherHeadset = new.headset != old.headset
+        if (isOtherCall || new.speaker != old.speaker || new.speaker == Spot.HEADSET && isOtherHeadset) {
             listening?.stop()
             listening = null
         }
-        if (speaksAgain || isDifferent) {
+        if (isOtherCall || new.microphone != old.microphone || new.microphone == Spot.HEADSET && isOtherHeadset) {
             speaking?.stop()
             speaking = null
         }
-        when {
-            !isDifferent -> Unit
-            needsCall -> call().begin()
-            else -> call().end()
+        if (isOtherCall) {
+            if (old.call != SoundRoute.Call.NONE) call().end()
+            if (new.call != SoundRoute.Call.NONE) call().begin(new.call)
         }
-        isCall = needsCall
-        if (isSpeaker && listening == null) listen()
-        if (isMicrophone && speaking == null) speak()
+        if (new.speaker != Spot.MAC && listening == null) listen(new)
+        if (new.microphone != Spot.MAC && speaking == null) speak(new)
     }
 
-    private fun arrange() = arrange(listensAgain = false)
-
-    private fun listen() {
+    private fun listen(route: SoundRoute) {
         val (address, token) = place ?: return
-        val isCall = isCall
+        // In a call on the earphones, the phone's own speaker is not part of it.
+        val isCall = when (route.call) {
+            SoundRoute.Call.NONE -> false
+            SoundRoute.Call.ON_SPEAKER -> true
+            SoundRoute.Call.ON_HEADSET -> route.speaker == Spot.HEADSET
+        }
+        val device = if (isCall) null else call().output(route.speaker)
         listening = again(isMicrophone = false) { line ->
-            Speaker(address.isFar, isCall).use { speaker -> line.listen(address, address.isFar, token, speaker::play) }
+            Speaker(address.isFar, isCall, device).use { speaker ->
+                line.listen(address, address.isFar, token, speaker::play)
+            }
         }
     }
 
-    private fun speak() {
+    private fun speak(route: SoundRoute) {
         val (address, token) = place ?: return
-        val isCall = isCall
-        speaking =
-            again(isMicrophone = true) { line -> Microphone(isCall).use { line.speak(address, token, it::record) } }
+        val isCall = route.call != SoundRoute.Call.NONE
+        val device = if (route.call == SoundRoute.Call.ON_HEADSET) null else call().input(route.microphone)
+        speaking = again(isMicrophone = true) { line ->
+            Microphone(isCall, device).use { line.speak(address, token, it::record) }
+        }
     }
 
     /** Connects again after a short loss, for as long as the person wants it. */
@@ -146,8 +163,11 @@ class MacSound(
     }
 }
 
-/** Plays samples as they come. What comes too late is left out, so that sound and picture stay together. */
-private class Speaker(isLow: Boolean, isCall: Boolean) : AutoCloseable {
+/**
+ * Plays samples as they come, on [device] or where Android wants it. What comes too late is left out, so that sound and
+ * picture stay together.
+ */
+private class Speaker(isLow: Boolean, isCall: Boolean, device: AudioDeviceInfo?) : AutoCloseable {
     private val rate = if (isLow) 24_000 else 48_000
     private val channels = if (isLow) 1 else 2
     private val track = run {
@@ -177,6 +197,7 @@ private class Speaker(isLow: Boolean, isCall: Boolean) : AutoCloseable {
 
     init {
         track.startThresholdInFrames = minOf(track.bufferSizeInFrames, rate * (if (isLow) 120 else 50) / 1_000)
+        track.preferredDevice = device
         track.play()
     }
 
@@ -189,7 +210,7 @@ private class Speaker(isLow: Boolean, isCall: Boolean) : AutoCloseable {
 
 /** Records this phone's voice. It exists only once the person has allowed that. */
 @SuppressLint("MissingPermission")
-private class Microphone(isCall: Boolean) : AutoCloseable {
+private class Microphone(isCall: Boolean, device: AudioDeviceInfo?) : AutoCloseable {
     private val piece = ByteBuffer.allocateDirect(SoundLine.VOICE_RATE / 50 * 2).order(ByteOrder.LITTLE_ENDIAN)
 
     // In a call, Android takes what this phone plays out of the voice again.
@@ -211,6 +232,7 @@ private class Microphone(isCall: Boolean) : AutoCloseable {
 
     init {
         check(record.state == AudioRecord.STATE_INITIALIZED) { "The microphone is not free" }
+        record.preferredDevice = device
         record.startRecording()
     }
 

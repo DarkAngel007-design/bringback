@@ -49,7 +49,9 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
             val left: Int,
             val volume: Int?,
             val isAwake: Boolean,
-            val watch: RemoteState.Watch = RemoteState.Watch.OFF
+            val watch: RemoteState.Watch = RemoteState.Watch.OFF,
+            /** Null if the Mac has an older version. */
+            val quick: RemoteState.Quick? = null
         ) : Screen
     }
 
@@ -104,7 +106,9 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
         mutableScreen.value = when (action) {
             RemoteAction.AWAKE -> open.copy(isAwake = true)
             RemoteAction.SLEEP -> open.copy(isAwake = false)
-            RemoteAction.VOLUME -> open.copy(volume = value)
+            RemoteAction.VOLUME -> open.copy(volume = value).muted(value == 0)
+            RemoteAction.MUTE -> open.muted(true)
+            RemoteAction.UNMUTE -> open.muted(false)
             RemoteAction.WATCH -> open.copy(watch = RemoteState.Watch.ON)
             RemoteAction.UNWATCH -> open.copy(watch = RemoteState.Watch.OFF)
             else -> open
@@ -116,6 +120,9 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
             show(world.command(action, value))
         }
     }
+
+    private fun Screen.Open.muted(isMuted: Boolean) =
+        copy(quick = quick?.let { if (it.isMuted == null) it else it.copy(isMuted = isMuted) })
 
     /** The person has read [job] and decided. */
     fun decide(job: Job, isApproved: Boolean) {
@@ -150,7 +157,7 @@ class RemoteModel(private val scope: CoroutineScope, private val world: RemoteWo
         mutableScreen.value = when (state) {
             is RemoteState.Open -> {
                 count()
-                Screen.Open(state.seconds, state.volume, state.isAwake, state.watch)
+                Screen.Open(state.seconds, state.volume, state.isAwake, state.watch, state.quick)
             }
             is RemoteState.Ready -> Screen.Locked(Problem.NOT_UNLOCKED)
             RemoteState.Off, RemoteState.Refused -> Screen.Locked(Problem.REFUSED)

@@ -12,6 +12,14 @@ public protocol MacControls {
     /// Whether the lock screen is there.
     var isLocked: Bool { get }
     func lock()
+    /// Nil if the speakers cannot be muted.
+    var isMuted: Bool? { get set }
+    /// Nil for a Mac without one.
+    var battery: RemoteStatus.Battery? { get }
+    /// Whether macOS lets us press keys.
+    var mayPress: Bool { get }
+    func press(_ key: MediaKey)
+    func turnDisplayOff()
 }
 
 /// The phone as a remote for this Mac: asks the person here first, and shows when it is in use.
@@ -146,10 +154,16 @@ public final class RemoteModel {
         case .awake(let isKept): stayAwake(isKept)
         case .volume(let volume): controls.volume = volume
         case .watch(let isOn): _ = watch?(isOn)
+        case .mute(let isMuted): controls.isMuted = isMuted
+        case .press(let key): if controls.mayPress { controls.press(key) }
+        case .displayOff: controls.turnDisplayOff()
         }
+        let quick = purpose == .remote ? RemoteStatus.Quick(
+            mayPress: controls.mayPress, isMuted: controls.isMuted, battery: controls.battery
+        ) : nil
         return RemoteStatus(
             volume: controls.volume, isAwake: controls.isKeptAwake, isLocked: controls.isLocked,
-            watch: watch?(nil) ?? .notAllowed, isCovered: isCovered
+            watch: watch?(nil) ?? .notAllowed, isCovered: isCovered, quick: quick
         )
     }
 

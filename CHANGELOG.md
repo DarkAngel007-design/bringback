@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
+### Added
+
+- Quick Controls play, pause and skip whatever plays on the Mac, mute it, turn its display off, and show its battery (decision 083)
+- **Snip** in See and Control: drag a frame around a part of the Mac's screen, or take all of it. The picture arrives on the phone in full quality, like any other file, and nothing of it stays on the Mac (decision 085)
+- Earphones that are connected to the phone can be chosen for the Mac's sound and for the microphone, each from a menu (decision 084)
+
+### Changed
+
+- See and Control shows five large buttons in place of about twenty small ones: Keyboard, Shortcuts, Apps, Snip and More. Shortcuts are sorted into groups, and everything else is under More (decision 086)
+
 ## 0.1.0-beta.5, 2026-12-28
 
 ### Fixed

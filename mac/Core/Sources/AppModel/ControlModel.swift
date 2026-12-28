@@ -1,6 +1,7 @@
 import Core
 import Foundation
 import Observation
+import os
 
 /// Moves the pointer and types on this Mac. A test can stand in for it.
 @MainActor
@@ -20,11 +21,14 @@ public final class ControlModel {
     /// What macOS does not allow yet, although the person has allowed the phone.
     public private(set) var problem: Notice?
     public let remote: RemoteModel
+    /// Takes a picture of a part of a display and sends it to the phone.
+    @ObservationIgnored public var onSnip: (@MainActor (SnipRequest) async throws -> Void)?
     private let live: LivePhone
     private let screen: DisplayModel.Hooks
     private let input: any MacInput
     private let phone: @MainActor () -> PairedPhone?
     private var following: Task<Void, Never>?
+    private let logger = Logger(subsystem: AppInfo.name, category: "control")
 
     public init(
         remote: RemoteModel, live: LivePhone, input: any MacInput, screen: DisplayModel.Hooks,
@@ -68,6 +72,22 @@ public final class ControlModel {
         guard let shown = try? await screen.make(request) else { return nil }
         input.look(at: request.number)
         return shown
+    }
+
+    /// Sends a picture of this part of a display to the phone. False if macOS does not let us take it.
+    public func snip(_ request: SnipRequest) async -> Bool {
+        guard let onSnip else { return false }
+        guard screen.mayRecord() else {
+            problem = .mayNotRecord
+            return false
+        }
+        do {
+            try await onSnip(request)
+            return true
+        } catch {
+            logger.error("Could not take a picture of the screen: \(error)")
+            return false
+        }
     }
 
     /// Call when this Mac was locked or unlocked. The phone can then unlock it again, or go on.

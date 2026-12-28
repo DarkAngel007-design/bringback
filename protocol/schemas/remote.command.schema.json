@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bringback.invalid/protocol/v1/remote.command.schema.json",
   "title": "Do this on the Mac",
-  "description": "Phone to Mac, with the token from the remote.reply that opened the remote. The Mac closes it after some time without a command. keep_unlocked is for control only: a Mac that this phone has unlocked then stays so when it leaves. curtain_on and curtain_off are for control as well: the Mac's displays are black for everybody in the room, and only the phone sees what is on them. value goes with volume only, from 0 to 100.",
+  "description": "Phone to Mac, with the token from the remote.reply that opened the remote. The Mac closes it after some time without a command. keep_unlocked is for control only: a Mac that this phone has unlocked then stays so when it leaves. curtain_on and curtain_off are for control as well: the Mac's displays are black for everybody in the room, and only the phone sees what is on them. value goes with volume only, from 0 to 100. play, next, previous, mute_on, mute_off and display_off are for the remote only, and a Mac knows them if its answer has media.",
   "type": "object",
   "properties": {
     "v": {
@@ -33,6 +33,12 @@
             "guard_on",
             "guard_off",
             "volume",
+            "mute_on",
+            "mute_off",
+            "play",
+            "next",
+            "previous",
+            "display_off",
             "close"
           ]
         },

@@ -58,6 +58,9 @@ interface DeskTools {
     fun open(app: Desk.App)
 
     fun choose(item: Desk.Item)
+
+    /** Lets the Mac send a picture of [area], or of all of that [display]. */
+    fun snip(display: Int, area: Desk.Area?)
 }
 
 private sealed interface Loaded<out T> {

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bringback.invalid/protocol/v1/remote.reply.schema.json",
   "title": "How the remote is doing",
-  "description": "Mac to phone. off: this phone may not control the Mac yet. ready: it may, after it signs the nonce. refused: the person said no. open: commands are taken for so many more seconds. Without a volume, the Mac's speakers have none to set. guard says whether the Mac watches itself, and not_allowed means that its camera has to be allowed there first. It is there only for the remote. locked is there only for control, while the Mac shows its lock screen, and curtain while its displays are black.",
+  "description": "Mac to phone. off: this phone may not control the Mac yet. ready: it may, after it signs the nonce. refused: the person said no. open: commands are taken for so many more seconds. Without a volume, the Mac's speakers have none to set. guard says whether the Mac watches itself, and not_allowed means that its camera has to be allowed there first. It is there only for the remote. locked is there only for control, while the Mac shows its lock screen, and curtain while its displays are black. media, muted, battery and charging come only if the phone has sent the header Remote: 2, because earlier versions refuse what they do not know. media says whether the Mac may press its keys for music, which macOS has to allow under Accessibility. Without muted, the speakers cannot be muted, and without battery, the Mac has none.",
   "type": "object",
   "properties": {
     "v": {
@@ -52,6 +52,23 @@
             "not_allowed"
           ]
         },
+        "media": {
+          "enum": [
+            "on",
+            "not_allowed"
+          ]
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "battery": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "charging": {
+          "type": "boolean"
+        },
         "locked": {
           "const": true
         },
@@ -93,7 +110,15 @@
             ]
           }
         }
-      ]
+      ],
+      "dependentRequired": {
+        "battery": [
+          "charging"
+        ],
+        "charging": [
+          "battery"
+        ]
+      }
     }
   },
   "required": [

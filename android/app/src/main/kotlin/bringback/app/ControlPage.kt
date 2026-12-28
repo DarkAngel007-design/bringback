@@ -12,14 +12,12 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,15 +27,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,11 +49,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -72,13 +66,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -90,6 +81,7 @@ import bringback.app.ControlActivity.State
 import bringback.link.ControlInput
 import bringback.link.ControlInput.Key
 import bringback.link.ControlInput.What
+import bringback.link.Desk
 import bringback.link.DisplayLine
 import bringback.link.MacAddress
 import java.io.IOException
@@ -152,7 +144,7 @@ private fun Waiting(text: Int?, unlock: (() -> Unit)?, close: () -> Unit) {
 }
 
 /** Where the pointer is, and how close the person looks. All in shares of the Mac's display. */
-private class Look {
+class Look {
     var pointer by mutableStateOf(Offset(0.5f, 0.5f))
     var zoom by mutableFloatStateOf(1f)
 
@@ -194,13 +186,18 @@ private class Look {
         }
         return Offset(one(pointer.x, fit.width, room.width), one(pointer.y, fit.height, room.height))
     }
+
+    /** What lies under [frame], or null if that is only the black around the picture. */
+    fun area(frame: Rect, room: Size): Desk.Area? {
+        val fit = fit(room)
+        val shift = shift(room)
+        fun across(at: Float) = (0.5f + (at - room.width / 2 - shift.x) / (fit.width * zoom)).coerceIn(0f, 1f)
+        fun down(at: Float) = (0.5f + (at - room.height / 2 - shift.y) / (fit.height * zoom)).coerceIn(0f, 1f)
+        val (left, top) = across(frame.left) to down(frame.top)
+        val (width, height) = across(frame.right) - left to down(frame.bottom) - top
+        return if (width > 0 && height > 0) Desk.Area(left, top, width, height) else null
+    }
 }
-
-/** What is open below the picture, or next to it. */
-private enum class Drawer { APPS, MENU, KEYS, TYPE, SOUND }
-
-/** How the buttons lie: above and below the picture, beside it, or beside it one below the other. */
-private enum class Place { ROW, GRID, STRIP }
 
 @Composable
 private fun Workplace(
@@ -218,33 +215,59 @@ private fun Workplace(
     val press: (ControlInput) -> Unit = { say(held.with(it)) }
     var showsScreen by rememberSaveable { mutableStateOf(true) }
     var drawer by rememberSaveable { mutableStateOf<Drawer?>(null) }
-    BackHandler(drawer != null) { drawer = null }
+    var isSnipping by remember { mutableStateOf(false) }
+    val back = { drawer = if (drawer?.isInMore == true) Drawer.MORE else null }
+    BackHandler(drawer != null, back)
+    BackHandler(isSnipping) { isSnipping = false }
     BoxWithConstraints(Modifier.fillMaxSize().displayCutoutPadding().imePadding()) {
         val isWide = maxWidth > maxHeight
         // Upright, a whole Mac is as wide as a thumb is long. So it starts closer, and follows the pointer.
         val look = remember { Look() }
         LaunchedEffect(isWide) { look.zoom = if (isWide) 1f else 2f }
+        val snip: (Desk.Area?) -> Unit = { area ->
+            isSnipping = false
+            tools.snip(look.display, area)
+        }
         // Turning the phone moves the picture to another place. A new one would first have to connect again.
         val view = remember(open) {
-            movableContentOf { modifier: Modifier -> Screen(modifier, open, look, showsScreen, line, press, close) }
-        }
-        val tabs: @Composable (Place) -> Unit = { place ->
-            Tabs(place, look, showsScreen, drawer, { showsScreen = !showsScreen }) {
-                drawer =
-                    it.takeIf { drawer != it }
+            movableContentOf { modifier: Modifier ->
+                Screen(modifier, open, look, showsScreen, line, press, snip.takeIf { isSnipping }, close)
             }
         }
-        val edge: @Composable (Place) -> Unit = {
-            val openSound = { drawer = Drawer.SOUND.takeIf { drawer != it } }
-            Edge(it, sound, drawer == Drawer.SOUND, openSound, privacy, turn, close)
+        val bar: @Composable (Place) -> Unit = { place ->
+            if (isSnipping) {
+                SnipBar(place, { snip(null) }) { isSnipping = false }
+            } else {
+                Bar(place, drawer, { drawer = if (drawer == it) null else it }) {
+                    drawer = null
+                    // One has to see it to draw on it.
+                    showsScreen = true
+                    isSnipping = true
+                }
+            }
+        }
+        val signs: @Composable () -> Unit = {
+            // Whoever has this on should not have to look for it.
+            if (sound.microphone != Spot.MAC) {
+                Round(R.drawable.ic_microphone, stringResource(R.string.sound_hears), true) { drawer = Drawer.SOUND }
+            }
+            if (privacy.isOn) {
+                Round(R.drawable.ic_private, stringResource(R.string.tab_private), true) { drawer = Drawer.MORE }
+            }
+        }
+        val next = { look.show((look.display + 1) % look.displays) }
+        val viewTools = ViewTools(look.zoom, look.display, look.displays, look::closer, next, turn, close)
+        val inside: @Composable (Drawer) -> Unit = { which ->
+            Inside(which, held, tools, sound, press, {
+                val hasSound = sound.microphone != Spot.MAC || sound.speaker != Spot.MAC
+                MorePage(if (isWide) 2 else 3, privacy, hasSound, !showsScreen, { showsScreen = !it }) { drawer = it }
+            }) { drawer = null }
         }
         if (isWide) {
             val room = maxWidth.value
             val goal = sidebar.shown(room, drawer != null)
             // It follows the finger at once, and otherwise the picture grows smoothly.
-            val moves = if (sidebar.isMoving ||
-                isStill()
-            ) {
+            val moves = if (sidebar.isMoving || isStill()) {
                 snap()
             } else {
                 spring<Float>(stiffness = Spring.StiffnessMediumLow)
@@ -254,49 +277,81 @@ private fun Workplace(
                 view(Modifier.weight(1f).fillMaxHeight())
                 Grip(sidebar, room, drawer != null) { drawer = null }
                 val side = Modifier.width(width.dp).fillMaxHeight().padding(0.dp, 10.dp, 10.dp, 10.dp)
+                val now = drawer
                 if (goal < Sidebar.LEAST) {
-                    Column(side.verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
+                    Column(side.verticalScroll(rememberScrollState()), Arrangement.spacedBy(2.dp)) {
+                        if (!isSnipping) StripTop(viewTools)
                         for (key in held.now) HeldCap(key, held, Modifier.fillMaxWidth())
-                        edge(Place.STRIP)
-                        tabs(Place.STRIP)
+                        bar(Place.STRIP)
+                        ViewRow(Place.STRIP, viewTools) { }
+                        signs()
                     }
+                } else if (now != null) {
+                    DrawerPage(now, side, true, back, { drawer = null }) { inside(now) }
                 } else {
-                    Column(side, Arrangement.spacedBy(8.dp)) {
-                        edge(Place.GRID)
-                        tabs(Place.GRID)
-                        val content = Modifier.weight(1f)
-                        if (drawer == null) {
-                            Box(content.verticalScroll(rememberScrollState())) { Actions(held, true, press) }
-                        } else {
-                            Box(content) { Inside(drawer, held, tools, sound, press) { drawer = null } }
-                        }
+                    Column(side.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+                        ViewRow(Place.LIST, viewTools) { }
+                        Signs(held, signs)
+                        bar(Place.LIST)
                     }
                 }
             }
         } else {
-            val most = maxHeight * 0.46f
+            val most = maxHeight * 0.48f
             Column {
-                Box(Modifier.padding(12.dp, 8.dp)) { edge(Place.ROW) }
+                ViewRow(Place.ROW, viewTools, signs)
                 view(Modifier.weight(1f).fillMaxWidth())
-                if (drawer != null) {
-                    Box(Modifier.fillMaxWidth().heightIn(max = most).padding(12.dp, 10.dp, 12.dp, 0.dp)) {
-                        Inside(drawer, held, tools, sound, press) { drawer = null }
-                    }
+                drawer?.let { now ->
+                    val modifier = Modifier.fillMaxWidth().padding(8.dp, 8.dp, 8.dp, 0.dp).heightIn(max = most)
+                    // Android's own keyboard already takes half of the screen.
+                    DrawerPage(now, modifier, now != Drawer.TYPE, back, { drawer = null }) { inside(now) }
                 }
-                Box(Modifier.padding(top = 10.dp)) { Actions(held, false, press) }
-                tabs(Place.ROW)
+                if (drawer != Drawer.TYPE && drawer != Drawer.KEYS && held.now.isNotEmpty()) {
+                    Box(Modifier.padding(12.dp, 8.dp, 12.dp, 0.dp)) { Signs(held) { } }
+                }
+                bar(Place.ROW)
             }
         }
     }
 }
 
+/** Held keys, so that nobody wonders why the next letter does something else, and [signs]. */
+@Composable
+private fun Signs(held: HeldKeys, signs: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (key in held.now) HeldCap(key, held)
+        signs()
+    }
+}
+
+/** While a frame is drawn, nothing else can be chosen. */
+@Composable
+private fun SnipBar(place: Place, whole: () -> Unit, cancel: () -> Unit) {
+    val names = listOf(R.string.snip_whole, R.string.snip_cancel).map { stringResource(it) }
+    if (place == Place.STRIP) {
+        Slim(R.drawable.ic_snip, names[0], true, whole)
+        Slim(R.drawable.ic_close, names[1], onClick = cancel)
+        return
+    }
+    val all: @Composable (Modifier) -> Unit = {
+        Cap(names[0], it, true, onClick = whole)
+        Cap(names[1], it, onClick = cancel)
+    }
+    if (place == Place.ROW) {
+        Row(Modifier.fillMaxWidth().padding(12.dp, 14.dp), Arrangement.spacedBy(10.dp)) { all(Modifier.weight(1f)) }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { all(Modifier.fillMaxWidth()) }
+    }
+}
+
 @Composable
 private fun Inside(
-    drawer: Drawer?,
+    drawer: Drawer,
     held: HeldKeys,
     tools: DeskTools,
     sound: SoundChoice,
     press: (ControlInput) -> Unit,
+    more: @Composable () -> Unit,
     close: () -> Unit
 ) {
     when (drawer) {
@@ -304,8 +359,9 @@ private fun Inside(
         Drawer.MENU -> AppMenus(tools, close)
         Drawer.KEYS -> Box(Modifier.verticalScroll(rememberScrollState())) { MacKeys(held, press) }
         Drawer.TYPE -> Keyboard(held, press)
+        Drawer.SHORTCUTS -> Shortcuts(press)
         Drawer.SOUND -> Box(Modifier.verticalScroll(rememberScrollState())) { SoundPage(sound) }
-        null -> Unit
+        Drawer.MORE -> more()
     }
 }
 
@@ -318,6 +374,8 @@ private fun Screen(
     showsScreen: Boolean,
     line: () -> DisplayLine?,
     say: (ControlInput) -> Unit,
+    /** Only while a frame is to be drawn. */
+    snip: ((Desk.Area) -> Unit)?,
     close: () -> Unit
 ) {
     // Pointer and keyboard may work all the same.
@@ -347,58 +405,7 @@ private fun Screen(
                 style = MaterialTheme.typography.bodyLarge
             )
         }
-        Fingers(look, room, hasScreen, say)
-    }
-}
-
-/** Beside the picture and never on it, because everything there belongs to the Mac. */
-@Composable
-private fun Edge(
-    place: Place,
-    sound: SoundChoice,
-    isSoundOpen: Boolean,
-    openSound: () -> Unit,
-    privacy: Privacy,
-    turn: () -> Unit,
-    close: () -> Unit
-) {
-    // The microphone matters most, because it hears the person.
-    val icon = if (sound.isMicrophone) R.drawable.ic_microphone else R.drawable.ic_volume
-    val names = listOf(R.string.control_close, R.string.tab_sound, R.string.control_rotate).map { stringResource(it) }
-    val hidden = stringResource(R.string.tab_private)
-    val hide = { privacy.choose(!privacy.isOn) }
-    val all = listOf<@Composable (Modifier) -> Unit>(
-        { Tab(R.drawable.ic_close, names[0], false, it, close) },
-        { Tab(icon, names[1], isSoundOpen, it, openSound) },
-        { Tab(R.drawable.ic_private, hidden, privacy.isOn, it, hide) },
-        { Tab(R.drawable.ic_rotate, names[2], false, it, turn) }
-    )
-    if (place == Place.STRIP) {
-        for (tab in all) tab(Modifier.fillMaxWidth())
-    } else if (place == Place.GRID) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (tab in all) tab(Modifier.weight(1f)) }
-    } else {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            EdgeButton(R.drawable.ic_close, names[0], onClick = close)
-            EdgeButton(icon, names[1], isSoundOpen, openSound)
-            EdgeButton(R.drawable.ic_private, hidden, privacy.isOn, hide)
-            EdgeButton(R.drawable.ic_rotate, names[2], onClick = turn)
-        }
-    }
-}
-
-@Composable
-private fun EdgeButton(icon: Int, name: String, isOn: Boolean = false, onClick: () -> Unit) {
-    val ink = if (isOn) MaterialTheme.berry.onColor else Color.White
-    Row(
-        Modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (isOn) MaterialTheme.berry.wave else KEY)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 11.dp),
-        Arrangement.spacedBy(6.dp),
-        Alignment.CenterVertically
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(20.dp), ink)
-        Text(name, color = ink, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        if (snip != null && hasScreen) SnipFrame(look, room, snip) else Fingers(look, room, hasScreen, say)
     }
 }
 
@@ -427,81 +434,6 @@ private fun PointerRing(look: Look, room: Size) {
         }
         drawPath(arrow, Color.White, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
         drawPath(arrow, Color.Black)
-    }
-}
-
-/** What to open, with words, because pictures alone would have to be learned. */
-@Composable
-private fun Tabs(
-    place: Place,
-    look: Look,
-    showsScreen: Boolean,
-    drawer: Drawer?,
-    changeScreen: () -> Unit,
-    open: (Drawer) -> Unit
-) {
-    val zoom: @Composable (Modifier) -> Unit = { modifier ->
-        val text = stringResource(R.string.tab_zoom, look.zoom)
-        // Not as if it were open, or it would draw the eye away from what is.
-        Tab(R.drawable.ic_zoom, text, false, modifier) { look.closer() }
-    }
-    val pad: @Composable (Modifier) -> Unit = {
-        Tab(R.drawable.ic_pointer, stringResource(R.string.tab_pad), !showsScreen, it, changeScreen)
-    }
-    val rest = listOf(
-        Triple(Drawer.APPS, R.drawable.ic_apps, R.string.tab_apps),
-        Triple(Drawer.MENU, R.drawable.ic_menu, R.string.tab_menu),
-        Triple(Drawer.KEYS, R.drawable.ic_command, R.string.tab_keys),
-        Triple(Drawer.TYPE, R.drawable.ic_keyboard, R.string.tab_type)
-    ).map { (which, icon, name) ->
-        @Composable { modifier: Modifier ->
-            Tab(icon, stringResource(name), drawer == which, modifier) { open(which) }
-        }
-    }
-    val next: @Composable (Modifier) -> Unit = {
-        Tab(R.drawable.ic_displays, stringResource(R.string.tab_display, look.display + 1), false, it) {
-            look.show((look.display + 1) % look.displays)
-        }
-    }
-    val all = rest + listOf(zoom, pad) + listOfNotNull(next.takeIf { look.displays > 1 })
-    if (place == Place.STRIP) {
-        // The strip scrolls, so what changes the picture comes first.
-        for (tab in all.drop(6) + all.take(6)) tab(Modifier.fillMaxWidth())
-    } else if (place == Place.GRID) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (row in all.chunked(3)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (tab in row) tab(Modifier.weight(1f))
-                    if (row.size < 3) Spacer(Modifier.weight(3f - row.size))
-                }
-            }
-        }
-    } else if (all.size > 6) {
-        // The words are not equally long, and seven equal parts would be too narrow for the longest.
-        Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween) {
-            for (tab in all) tab(Modifier.widthIn(min = 44.dp))
-        }
-    } else {
-        Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(4.dp)) {
-            for (tab in all) tab(Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun Tab(icon: Int, name: String, isOn: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val berry = MaterialTheme.berry
-    val ink = if (isOn) berry.onColor else Color.White
-    Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(if (isOn) berry.wave else Color.Transparent)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { selected = isOn }
-            .padding(vertical = 8.dp),
-        Arrangement.spacedBy(3.dp),
-        Alignment.CenterHorizontally
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(24.dp), ink)
-        Text(name, color = ink, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 

@@ -22,7 +22,10 @@ import Testing
             ask: { [world] in world.isWelcome.with { $0 } },
             act: { [world] action in
                 world.did.with { $0.append(action) }
-                return RemoteStatus(volume: 30, isAwake: action == .awake(true))
+                return RemoteStatus(
+                    volume: 30, isAwake: action == .awake(true),
+                    quick: .init(mayPress: true, isMuted: false, battery: .init(level: 82, isCharging: true))
+                )
             },
             openUntil: { [world] end in world.isOpen.with { $0 = end != nil } }
         )
@@ -30,11 +33,12 @@ import Testing
     }
 
     private func say(
-        _ type: String, _ body: [String: Any] = [:], to gate: RemoteGate, as who: Fingerprint? = nil
+        _ type: String, _ body: [String: Any] = [:], to gate: RemoteGate, as who: Fingerprint? = nil,
+        knowsQuick: Bool = false
     ) async throws -> [String: Any] {
         let message: [String: Any] = ["v": 1, "type": type, "id": "msg_01HZR", "body": body]
         let json = try JSONSerialization.data(withJSONObject: message)
-        let reply = await gate.answer(json, from: who ?? phone, mac: mac)
+        let reply = await gate.answer(json, from: who ?? phone, mac: mac, knowsQuick: knowsQuick)
         let object = try JSONSerialization.jsonObject(with: reply.body) as? [String: Any]
         return object?["body"] as? [String: Any] ?? ["status": reply.status]
     }
@@ -75,6 +79,28 @@ import Testing
         let late = try await say("remote.command", ["token": token, "action": "lock"], to: gate)
         #expect(late["state"] as? String == "ready")
         #expect(world.did.with { $0.count } == 3)
+    }
+
+    /// Earlier versions of the phone app refuse an answer with anything new in it.
+    @Test func onlyAPhoneThatKnowsThemHearsOfTheQuickControls() async throws {
+        let (gate, nonce) = try await enrolled()
+        let opened = try await say("remote.open", signature(nonce, for: mac, by: key), to: gate)
+        let known: Set = ["state", "seconds", "volume", "awake", "guard"]
+        #expect(Set(opened.keys) == known.union(["token"]))
+        let token = try #require(opened["token"] as? String)
+        func press(_ action: String, knowsQuick: Bool) async throws -> [String: Any] {
+            try await say("remote.command", ["token": token, "action": action], to: gate, knowsQuick: knowsQuick)
+        }
+        #expect(try await Set(press("status", knowsQuick: false).keys) == known)
+        let all = try await press("play", knowsQuick: true)
+        #expect(all["media"] as? String == "on" && all["muted"] as? Bool == false)
+        #expect(all["battery"] as? Int == 82 && all["charging"] as? Bool == true)
+        for action in ["next", "previous", "mute_on", "mute_off", "display_off"] {
+            _ = try await press(action, knowsQuick: true)
+        }
+        #expect(world.did.with { Array($0.dropFirst(2)) } == [
+            .press(.play), .press(.next), .press(.previous), .mute(true), .mute(false), .displayOff
+        ])
     }
 
     @Test func refusesEveryOtherWayIn() async throws {

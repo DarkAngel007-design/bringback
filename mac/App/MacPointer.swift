@@ -139,7 +139,7 @@ final class MacPointer: MacInput {
     }
 
     private func press(_ key: ControlInput.Key) {
-        if key == .playPause { return MacKeyboard.pressPlay() }
+        if key == .playPause { return MacKeyboard.press(.play) }
         for isDown in [true, false] { post(key.code, isDown: isDown, flags: key.flags) }
     }
 

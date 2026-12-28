@@ -1322,6 +1322,56 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 ---
 
+## 083: More quick controls, and how old and new apps get along
+**Status:** Asked for by the owner on 2026-12-28
+
+**How:** The remote can press the Mac's keys for music, mute it and turn its display off, and it hears of the battery. The keys work with whatever plays, so nothing has to know Spotify or Music. macOS allows them only under Accessibility, which seeing and controlling needs as well. Without it, the phone says so and does not pretend.
+
+The phone refuses an answer with a field that it does not know. So it says with the header `Remote: 2` that it knows the new ones, and the Mac sends them only then. A phone or a Mac with the version before goes on as it did.
+
+**Other options:** Asking the music apps themselves, which needs a permission for each. Brightness, which has no official way and could break with every macOS. Do Not Disturb, which Apple gives no app.
+
+**Cost:** Whether turning the display off also locks the Mac depends on its settings, as when it goes dark by itself.
+
+---
+
+## 084: The phone's earphones as a place for sound
+**Status:** Asked for by the owner on 2026-12-28
+
+**How:** Speaker and microphone each have a menu: the Mac, this phone, and the earphones by their name. Whoever chooses the phone while no earphones are there gets the sound in them once they connect, as with everything else on a phone, and back on the phone when they go. The microphone does not move by itself, because Bluetooth carries a voice only as part of a call, and then all sound is worse. The menu says that.
+
+Whether Android has to believe in a call (078) now follows from where both are. On the phone's own speaker, any microphone of the phone could hear it. With good headphones for the sound and the phone as microphone, no call is needed.
+
+**Other options:** Android's own menu for sound outputs, which knows nothing of microphones. One choice for both, which would force the sound of a call on people who only want to listen.
+
+**Cost:** Android does not tell a wireless speaker from earphones. If several are connected, only one is offered, with a cable first.
+
+---
+
+## 085: A snip instead of a screenshot
+**Status:** Agreed with the owner on 2026-12-28
+
+**Why:** A whole display is hard to read on a phone, and shows more than one wants to pass on.
+
+**How:** The frame is drawn on the picture in See and Control, so it needs the finger and not only the PIN. The phone sends it in shares of the display with `snip.take`. The Mac takes a new picture of that part in full quality, without its pointer and without what no phone gets to see, and sends it like any other file. Its own copy is deleted once it has arrived, or when the app starts the next time.
+
+**Other options:** Cutting it out of the video on the phone, which is quicker and blurred. A button in Quick Controls, where one cannot see what is taken and a PIN would be enough.
+
+**Cost:** The Mac takes the picture a moment after the finger lets go. What moves has moved on by then.
+
+---
+
+## 086: Five buttons, and the rest behind them
+**Status:** Asked for by the owner on 2026-12-28, who found the page suffocating
+
+**How:** Below the picture, or beside it, are only Keyboard, Shortcuts, Apps, Snip and More. Zoom, the display and turning are at the top, because they are about the picture. One page opens at a time, with its name and a way back. If the Mac hears the phone, or its screen is black, a coloured button at the top says so, because that must not hide behind More.
+
+**Other options:** Letting people arrange the buttons themselves, which is work before it is of any use. Smaller buttons, which are the opposite of what thumbs need.
+
+**Cost:** Copy and paste are one tap further away. The page with the shortcuts stays open until it is closed.
+
+---
+
 ## Still open
 
 | Question | Needed by |

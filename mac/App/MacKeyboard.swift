@@ -27,13 +27,17 @@ enum MacKeyboard {
         }
     }
 
-    /// Not a key like the others, but the one with the triangle on it.
-    static func pressPlay() {
-        let play = 16
+    /// Not keys like the others, but the ones with triangles on them.
+    static func press(_ key: MediaKey) {
+        let code = switch key {
+        case .play: 16
+        case .next: 17
+        case .previous: 18
+        }
         for state in [0xA, 0xB] {
             NSEvent.otherEvent(
                 with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)),
-                timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: play << 16 | state << 8, data2: -1
+                timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: code << 16 | state << 8, data2: -1
             )?.cgEvent?.post(tap: .cghidEventTap)
         }
     }

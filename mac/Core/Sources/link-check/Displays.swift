@@ -15,6 +15,8 @@ actor Displays {
          "closed": closed]
     }
 
+    var isReal: Bool { wanted == "main" }
+
     func want(_ wanted: String) async {
         self.wanted = wanted
         if wanted == "off" { await given?.close() }

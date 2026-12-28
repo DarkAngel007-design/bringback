@@ -32,8 +32,21 @@ public sealed interface RemoteState {
         val isLocked: Boolean = false,
         val watch: Watch = Watch.OFF,
         /** Its displays are black for everybody in the room. Said for control only. */
-        val isCovered: Boolean = false
+        val isCovered: Boolean = false,
+        /** Null for control, and from a Mac with an older version. */
+        val quick: Quick? = null
     ) : RemoteState
+
+    /** What newer Macs can do as well, and how that is right now. */
+    public data class Quick(
+        /** Whether macOS lets the Mac press its keys for music. */
+        val mayPress: Boolean,
+        /** Null if its speakers cannot be muted. */
+        val isMuted: Boolean?,
+        /** From 0 to 100, or null for a Mac without a battery. */
+        val battery: Int?,
+        val isCharging: Boolean
+    )
 
     /** Whether the Mac watches itself while it is locked. */
     public enum class Watch(internal val word: String) {
@@ -59,6 +72,16 @@ public enum class RemoteAction(internal val word: String) {
     VOLUME("volume"),
     WATCH("guard_on"),
     UNWATCH("guard_off"),
+    MUTE("mute_on"),
+    UNMUTE("mute_off"),
+
+    /** Also makes a pause. These work with whatever plays on the Mac. */
+    PLAY("play"),
+    NEXT("next"),
+    PREVIOUS("previous"),
+
+    /** The Mac itself goes on. */
+    DISPLAY_OFF("display_off"),
 
     /** For control only. A Mac that this phone has unlocked stays so when it leaves. */
     KEEP_UNLOCKED("keep_unlocked"),
@@ -175,7 +198,9 @@ public class Remote(
         val url = HttpUrl.Builder().scheme("https").host(address.host).port(address.port)
             .addPathSegments("v1/${purpose.word}")
         val message = json.encodeToString(Message(1, type, "msg_${UUID.randomUUID()}", body))
-        val request = Request.Builder().url(url.build()).post(message.toRequestBody(jsonType)).build()
+        // Says that this phone knows about [RemoteState.Quick]. The Mac would not send it otherwise.
+        val request = Request.Builder().url(url.build()).header("Remote", "2").post(message.toRequestBody(jsonType))
+            .build()
         val answer = try {
             (if (isPatient) patient else client).ask(request)
         } catch (_: IOException) {
@@ -208,7 +233,11 @@ public class Remote(
                     body.awake,
                     body.locked == true,
                     watch,
-                    body.curtain == true
+                    body.curtain == true,
+                    body.media?.let {
+                        val battery = body.battery?.coerceIn(0, 100)
+                        RemoteState.Quick(it == "on", body.muted, battery, body.charging == true)
+                    }
                 )
             }
             else -> null
@@ -254,7 +283,11 @@ public class Remote(
         val awake: Boolean? = null,
         val locked: Boolean? = null,
         val guard: String? = null,
-        val curtain: Boolean? = null
+        val curtain: Boolean? = null,
+        val media: String? = null,
+        val muted: Boolean? = null,
+        val battery: Int? = null,
+        val charging: Boolean? = null
     )
 
     @Serializable

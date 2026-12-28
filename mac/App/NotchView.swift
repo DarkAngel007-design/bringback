@@ -177,7 +177,7 @@ private struct AskRemote: View {
     private var detail: String {
         switch remote.purpose {
         case .remote:
-            "It can lock the screen, keep the Mac awake and set the volume, each time after a "
+            "It can lock the screen, keep the Mac awake, play music and set the volume, each time after a "
                 + "fingerprint or PIN on the phone."
         case .control:
             "Each time after a fingerprint on the phone, and never with its PIN. macOS asks you about "

@@ -28,6 +28,7 @@ class RemoteModelTest {
 
         var job: Job? = null
         var answersPlan = "plan_1"
+        var quick: RemoteState.Quick? = null
 
         override suspend fun job() = job
 
@@ -54,7 +55,7 @@ class RemoteModelTest {
             ) {
                 RemoteState.Ready("m")
             } else {
-                RemoteState.Open(120, value ?: 30, false)
+                RemoteState.Open(120, value ?: 30, false, quick = quick)
             }
         }
     }
@@ -114,6 +115,28 @@ class RemoteModelTest {
         assertEquals(listOf("enroll"), world.said)
         world.enrolled = RemoteState.Refused
         assertEquals(Screen.Locked(Problem.REFUSED), unlocked().screen.value)
+    }
+
+    @Test
+    fun `muting shows at once, and only where the Mac can do it`() = runTest {
+        val model = unlocked()
+        model.press(RemoteAction.MUTE)
+        assertEquals(null, assertIs<Screen.Open>(model.screen.value).quick)
+        runCurrent()
+        world.quick = RemoteState.Quick(true, false, 82, true)
+        model.press(RemoteAction.STATUS)
+        runCurrent()
+        model.press(RemoteAction.MUTE)
+        assertEquals(true, assertIs<Screen.Open>(model.screen.value).quick?.isMuted)
+        runCurrent()
+        model.press(RemoteAction.VOLUME, 20)
+        assertEquals(false, assertIs<Screen.Open>(model.screen.value).quick?.isMuted)
+        runCurrent()
+        world.quick = RemoteState.Quick(true, null, null, false)
+        model.press(RemoteAction.STATUS)
+        runCurrent()
+        model.press(RemoteAction.MUTE)
+        assertEquals(null, assertIs<Screen.Open>(model.screen.value).quick?.isMuted)
     }
 
     private fun waiting(plan: String) = Job(

@@ -88,7 +88,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         receiving.onText = { clip.take($0) }
         let library = LibraryModel(file: LibraryModel.file)
         self.library = library
-        sending.onSent = { library.add($0, .sent) }
         receiving.onSaved = { library.add($0, .received) }
         clip.onText = { library.add($0, $1) }
         let remote = RemoteModel(store: secrets, controls: RealMacControls(), phone: { pairing.phone })
@@ -105,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.display = display
         receiving.display = display
         control = Self.makeControl(live: live, pairing: pairing, secrets: secrets, unlocking, curtain)
+        Self.sendSnips(of: control, with: sending, library: library)
         Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking, curtain: curtain)
         guarding = Self.makeGuard(live: live, pairing: pairing, remote: remote, control: control)
         let agent = AgentService(program: Self.agent, log: { Self.logger.info("\($0)") })
@@ -133,8 +133,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ) {
         receiving.control = control.remote.gate
         receiving.giveScreen = { await control.screen($0) }
+        receiving.snip = { await control.snip($0) }
         receiving.unlock = { password in await curtain.unlocking { await unlocking.unlock(password) } }
         receiving.desk = { try await desk.answer($0) }
+    }
+
+    /// A picture of the screen is for the phone, and nothing of it stays here. Other files go into the history.
+    private static func sendSnips(of control: ControlModel, with sending: SendModel, library: LibraryModel) {
+        let snips = SnipFiles()
+        snips.removeAll()
+        control.onSnip = { sending.add([try snips.keep(try await MacSnip.take($0))]) }
+        sending.onSent = { if !snips.remove($0) { library.add($0, .sent) } }
     }
 
     private static func makeVoice(agent: AgentService, clip: ClipModel, sending: SendModel) -> VoiceModel {
