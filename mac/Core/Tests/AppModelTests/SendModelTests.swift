@@ -66,6 +66,36 @@ private final class TestFinder: PhoneFinder, @unchecked Sendable {
         return file
     }
 
+    @Test func finderWaitsForPairingThenUsesTheSameQueue() throws {
+        let sending = try model()
+        let finder = FinderSend(sending: sending)
+        let first = try file("one two.txt")
+        let second = try file("三.txt")
+        let third = try file("four.txt")
+        #expect(finder.accept([first, second]))
+        #expect(finder.accept([third]))
+        #expect(sending.items.isEmpty)
+        finder.pairingLoaded()
+        finder.pairingLoaded()
+        #expect(sending.items.map(\.url) == [first, second, third])
+        #expect(finder.accept([first]))
+        #expect(sending.items.map(\.url) == [first, second, third, first])
+    }
+
+    @Test func finderRejectsInvalidSelectionsAndUnpairedSends() throws {
+        let sending = try model(paired: false)
+        let finder = FinderSend(sending: sending)
+        let local = try file("sample")
+        let remote = try #require(URL(string: "https://example.org/file"))
+        #expect(!finder.accept([]))
+        #expect(!finder.accept([local, remote]))
+        finder.pairingLoaded()
+        #expect(sending.headline == nil)
+        #expect(finder.accept([local]))
+        #expect(sending.headline == .notPaired)
+        #expect(sending.items.isEmpty)
+    }
+
     /// The phone's side: Core's own server and receiver, with the roles swapped.
     private func startPhone(freeSpace: Int64 = .max) async throws -> (LinkServer, PhoneAddress) {
         let receiver = try FileReceiver(folder: inbox, freeSpace: { _ in freeSpace })
