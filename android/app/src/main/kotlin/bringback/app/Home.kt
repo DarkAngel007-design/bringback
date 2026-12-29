@@ -143,7 +143,14 @@ private fun Start(transfers: Transfers, actions: PairingActions, openMac: () -> 
     Stage(
         above = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                PairedChip(openMac)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    Arrangement.spacedBy(12.dp),
+                    Alignment.CenterVertically
+                ) {
+                    Box(Modifier.weight(1f)) { PairedChip(openMac) }
+                    ShadeButton(Modifier.popIn())
+                }
                 Text(
                     stringResource(R.string.home_title),
                     Modifier.popIn(1).semantics { heading() },

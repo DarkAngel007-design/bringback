@@ -970,7 +970,7 @@ If the Mac is there and still does not let the phone in, the phone says why: the
 
 **The limits:** The camera has to be allowed at the Mac once. Until then, the phone cannot turn this on. The green light of the camera is on for every photo, which macOS does not let apps change. There is no sound and no video. The first ten seconds after locking do not count, one visit is one alert a minute, and 30 alerts are the most until the Mac is unlocked. What the phone itself does while it controls the Mac is no alert.
 
-**Where photos stay:** On the phone in a folder that only this app can read, for 30 days, and never in the gallery or a backup. They stay after unpairing, because a thief at an unlocked Mac could unpair. On the Mac, only until the phone has saved them.
+**Where photos stay:** On the phone in a folder that only this app can read, for 30 days, and never in the gallery or a backup, unless the person puts one there (087). They stay after unpairing, because a thief at an unlocked Mac could unpair. On the Mac, only until the phone has saved them.
 
 **Other options:** A video all day, which needs a lot of storage that nobody looks through. Google Drive, which needs an account and a sign-in, and helps only if the phone is lost or off. It can be added later.
 
@@ -1369,6 +1369,30 @@ Whether Android has to believe in a call (078) now follows from where both are. 
 **Other options:** Letting people arrange the buttons themselves, which is work before it is of any use. Smaller buttons, which are the opposite of what thumbs need.
 
 **Cost:** Copy and paste are one tap further away. The page with the shortcuts stays open until it is closed.
+
+---
+
+## 087: Passing on a photo of the watching Mac
+**Status:** Asked for by the owner on 2026-12-29
+
+**Why:** After a theft, the photo is of use only to somebody else, such as the police. Inside the app it could not be passed on, and was gone after 30 days.
+
+**How:** Every photo has Share and Save. Both make a picture with a strip below the photo, which says what happened, when to the second and in which time zone, and where the photo comes from. Nothing is written over the photo itself. Save also puts the photo into the gallery exactly as the Mac took it, because that one has not been worked on. Another app gets to read only the one picture that was shared, and that copy is deleted after an hour, the next time the app starts or something is shared.
+
+**Other options:** Sharing the photo alone, which says nothing about when it was taken. A PDF report, which is more to open and no better as proof. A place on a map, which needs one more permission on the Mac.
+
+**Cost:** The text can be forged like any picture, so it helps an investigation and proves nothing by itself. The phone does not know the name of the Mac, so the person has to say which one it was. A saved photo is in the gallery, and in its backup if there is one.
+
+---
+
+## 088: Light, dark, or the same as the phone
+**Status:** Asked for by the owner on 2026-12-29
+
+**How:** A round button at the top of the phone's home screen opens a menu with the three. Android itself applies the choice, so it also holds for the share sheet and for the empty window while the app starts. Until the person chooses, the app does what the phone does, as before.
+
+**Other options:** A page for settings, which would hold only this for now. A button that goes through the three with every tap, where nobody sees what the next tap does.
+
+**Cost:** One more thing on the home screen. The Mac app still follows macOS.
 
 ---
 

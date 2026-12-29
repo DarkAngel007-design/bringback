@@ -4,6 +4,11 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
+### Added
+
+- Photos of whoever was at the locked Mac can be shared or saved from the phone. What happened, the exact time and the time zone stand below the photo. Saving also keeps the original, unchanged (decision 087)
+- A round button on the phone's home screen makes the app light, dark, or the same as the phone (decision 088)
+
 ## 0.1.0-beta.5, 2026-12-28
 
 ### Added

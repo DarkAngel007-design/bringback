@@ -96,6 +96,17 @@
             android:name=".AlertsActivity"
             android:exported="false" />
 
+        <!-- Lets one other app read one photo of these, if the person shares it. Nobody else can ask for any. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.shared"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared" />
+        </provider>
+
         <!-- Explains the permission below before the person gives it. -->
         <activity
             android:name=".TouchActivity"

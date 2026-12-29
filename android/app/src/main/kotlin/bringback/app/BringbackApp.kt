@@ -68,8 +68,14 @@ class BringbackApp : Application() {
     /** Where files from the Mac are kept. */
     val folder by lazy { PickedFolder(this) }
 
+    /** Light, dark, or like the phone. */
+    val shade by lazy { ShadeChoice(this) }
+
     /** Who was at the Mac while it was locked. They stay after unpairing, or a thief could delete them there. */
     val alerts by lazy { Alerts(noBackupFilesDir.resolve("alerts")) }
+
+    /** Such a photo, for somebody else. */
+    val evidence by lazy { Evidence(this) }
 
     /** The way to the Mac outside of its Wi-Fi. */
     val anywhere by lazy { Anywhere(this) }
@@ -146,9 +152,11 @@ class BringbackApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        shade.apply()
         scope.launch(Dispatchers.IO) {
             history.load()
             alerts.load()
+            evidence.tidy()
             // Android does not always tell an app that it was updated. So whatever has started this one, connect.
             if (pairedMac.isThere) ConnectionService.start(this@BringbackApp)
         }
