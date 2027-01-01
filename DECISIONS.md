@@ -1489,6 +1489,64 @@ Whether Android has to believe in a call (078) now follows from where both are. 
 
 ---
 
+## 094: Cloud models with the person's own key
+**Status:** Proposed. Built with Codex between 2026-12-29 and 2026-12-31, and written down afterwards
+
+**What:** The settings offer a model on this Mac, OpenAI, OpenRouter, Anthropic or Google Gemini. The person types the name of the model and their own API key. The key stays in the Mac's Keychain, and only the key of the chosen service is handed to the agent. This is the cloud half of 027.
+
+**Why:** Claude planned all 30 test requests right and Qwen 24 (092). Who wants that quality, or has a Mac with little memory, can have it.
+
+**New packages:** `pydantic-ai-slim` brings `anthropic` and `google-genai`, and seven smaller ones that those two need. OpenAI and OpenRouter need none, because Ollama speaks the same language as OpenAI.
+
+**What is sent:** The words of every request that code does not understand by itself, and for photo jobs also the photos and the text in them. Simple requests such as "open Spotify" never leave the Mac.
+
+**What is tested:** That each choice only asks its own service, with a made-up key and no real request. No real answer from any of them has been tried in the app yet. The comparison in 092 went through Claude Code, which is another way.
+
+**To settle before this is accepted:**
+- 027 says that there is no default and that no job runs until the person has chosen. Now it is the local model until somebody changes it
+- The safety rules say that the approval shows which model is used, and that a cloud model receives the content. The plan for photos says so. The plan for a spoken request does not
+- Is Claude alone enough to begin with, as 028 had it? Each service is one more to test for every release
+
+**Other options:** Only Anthropic, as in 028. Only OpenRouter, which reaches most models with one key, but puts one more company in between. No cloud until the release.
+
+**Cost:** The download grows by these packages. Whoever chooses a cloud model pays for it, and sends their requests to that company.
+
+**Revisit if:** A local model that fits into 16 GB plans as well as Claude.
+
+---
+
+## 095: Work in other apps and websites, up to the last button
+**Status:** Proposed. Built with Codex between 2026-12-29 and 2026-12-31, and written down afterwards
+
+**What:** The agent can open an email draft, and can press a button, fill a field or put the cursor somewhere in the app or website in front. It finds them by the name that macOS gives to screen readers. Only with this can it do something in an app that we have no tool for.
+
+**This changes 062,** which had no tool for anything that reaches another person. Scheduled mail does that. CLAUDE.md also lists general control of the Mac as out of version 1.
+
+**What protects the person, all in code:**
+- Using a button or a field never runs without a yes, whatever the model says, and the plan shows each one. "Stop here" cuts the plan off after any step. Only an email draft in the usual mail app opens right away
+- Buttons called Send, Submit, Delete, Buy, Pay, Publish and the like are never pressed
+- Password fields are left alone. If two things have the same name, it stops
+- On websites, the address has to match exactly and be secure
+- Scheduling mail asks a second time, right before the button, and only if the date and time in the dialog are the ones that were asked for
+
+**What is not known:** Whether it works in a real browser. The notes from that time say that clicks in a live browser were never confirmed. Apps in other languages name their buttons differently, so the list of forbidden names protects only in English.
+
+**Also from that time:** Entries for the phone's calendar, which the person checks and saves on the phone. Opening or transcribing a file that the phone shares. Opening the same app again, if the person turns that memory on.
+
+**To settle before this is accepted:**
+- Is this wanted in version 1 at all, or only the email draft, which sends nothing?
+- A link that is shared from the phone now asks at the Mac before it opens. 050 opens it at once, and the demo video shows that too
+- While such a question is on the Mac's screen, the rest of the app probably stands still until somebody answers, because it is asked with a blocking window. Nobody may be at the Mac. This is read from the code and not tried
+- Calendar entries and "open on my Mac" add fields to two messages that an earlier app refuses. The battery in 093 shows how to ask first
+
+**Other options:** One tool for each app, which is safer and never ends. Let a model look at pictures of the screen and click, as computer use does, which can press anything.
+
+**Cost:** It needs the Accessibility permission. An update of any app or website can break it.
+
+**Revisit if:** It is used often and a button that matters gets past the list.
+
+---
+
 ## Still open
 
 | Question | Needed by |

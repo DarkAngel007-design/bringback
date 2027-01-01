@@ -13,6 +13,10 @@ Versions follow [semantic versioning](https://semver.org).
 - The menu on the Mac shows how full the phone's battery is and whether it charges. When the phone is out of reach, it shows the last level and when that was (decision 093)
 - In Finder, right-click one or more files and choose **Services → Send to Android with Bringback** to send them to the selected phone. Bringback opens if needed
 - **Change** beside every plan at the notch: correct your request with the keyboard, and get a new plan (decision 091)
+- Cloud models with your own API key, from OpenAI, OpenRouter, Anthropic or Google. The key stays in the Keychain (decision 094, proposed)
+- The agent can open an email draft. After a yes, it can also use buttons and fields in other apps and websites, but never one that sends right away or buys. Scheduling a mail asks twice (decision 095, proposed)
+- Calendar entries from a request open on the phone, where you check and save them
+- When you share something from the phone, you choose whether the Mac opens, transcribes or only saves it
 
 ### Changed
 
