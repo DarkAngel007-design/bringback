@@ -62,8 +62,10 @@ func describe(live event: LivePhone.Event) -> [String: Any] {
     case .drag(.dragEnded(let id, let dropped)): ["event": "end", "id": id, "dropped": dropped]
     case .unpaired: ["event": "unpaired"]
     case .anywhere(let id): ["event": "anywhere", "id": id]
+    case .battery(let battery): ["event": "battery", "level": battery.level, "charging": battery.isCharging]
     case .input(let token, let input): ["event": "input", "token": token, "did": "\(input)"]
-    case .drag(.ready), .drag(.unpaired), .drag(.anywhere), .drag(.input), .drag(.take): ["event": "none"]
+    case .drag(.ready), .drag(.unpaired), .drag(.anywhere), .drag(.battery), .drag(.input),
+         .drag(.take): ["event": "none"]
     }
 }
 
@@ -325,6 +327,8 @@ let sounds = Sounds()
         let id = try tunnel.id(secret: tunnelSecret)
         live.sayAnywhere(id: id)
         return ["id": id]
+    case "battery":
+        return ["ok": live.askForBattery()]
     case "screen", "display", "touch":
         return try await runPictures(words)
     case "job":

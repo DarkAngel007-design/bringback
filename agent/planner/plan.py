@@ -10,12 +10,16 @@ from pydantic import Field, StringConstraints, model_validator
 
 from agent.planner.actions import (
     CalendarOnPhone,
+    DraftEmail,
     FileToPhone,
     FindFile,
     LockMac,
     OpenApp,
     OpenFile,
     OpenLink,
+    PlayMusic,
+    SetVolume,
+    SurfaceAction,
     TextToPhone,
 )
 from agent.planner.step import BaseStep, Kind, NoArgs, Strict
@@ -168,7 +172,11 @@ Step = Annotated[
     | OpenFile
     | FileToPhone
     | TextToPhone
+    | DraftEmail
     | CalendarOnPhone
+    | PlayMusic
+    | SurfaceAction
+    | SetVolume
     | LockMac,
     Field(discriminator="tool"),
 ]
@@ -178,6 +186,7 @@ class Plan(Strict):
     """Steps to run in order. The files the last step makes go back to the person."""
 
     steps: tuple[Step, ...] = Field(min_length=1, max_length=20)
+    review: bool = Field(default=False, exclude_if=lambda flag: not flag)
 
 
 class CannotDo(Strict):

@@ -104,7 +104,9 @@ struct NotchView: View {
     }
 
     private var isTyping: Bool {
-        if case .ask = models.jobs.screen { content == .job } else { false }
+        if case .editing = models.voice.screen { return content == .voice }
+        if case .ask = models.jobs.screen { return content == .job }
+        return false
     }
 
     private func panel(_ content: Content) -> some View {
@@ -344,9 +346,12 @@ struct NotchMessage: View {
     let detail: String
     var button: String?
     var titleLines = 1
+    /// What `button` does. It has to come before `close`, or Swift gives a closure without a name to that one.
+    var action: () -> Void = {}
     /// For a message that can also be closed without doing anything.
     var close: (() -> Void)?
-    var action: () -> Void = {}
+    /// For a request that can be said in other words.
+    var change: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -358,6 +363,7 @@ struct NotchMessage: View {
                     HStack {
                         Button(button, action: action)
                         if let close { Button("Close", action: close) }
+                        if let change { Button("Change", action: change) }
                     }
                     .controlSize(.small).padding(.top, 2)
                 }

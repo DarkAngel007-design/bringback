@@ -210,11 +210,15 @@ private class Speaker(isLow: Boolean, isCall: Boolean, device: AudioDeviceInfo?)
 
 /** Records this phone's voice. It exists only once the person has allowed that. */
 @SuppressLint("MissingPermission")
-private class Microphone(isCall: Boolean, device: AudioDeviceInfo?) : AutoCloseable {
+private class Microphone(private val isCall: Boolean, private val device: AudioDeviceInfo?) : AutoCloseable {
     private val piece = ByteBuffer.allocateDirect(SoundLine.VOICE_RATE / 50 * 2).order(ByteOrder.LITTLE_ENDIAN)
 
+    private val watch = SilenceWatch(SoundLine.VOICE_RATE)
+    private var record = open()
+    private var canceler = cancelerFor(record)
+
     // In a call, Android takes what this phone plays out of the voice again.
-    private val record = AudioRecord.Builder()
+    private fun open() = AudioRecord.Builder()
         .setAudioSource(if (isCall) AudioSource.VOICE_COMMUNICATION else AudioSource.VOICE_RECOGNITION)
         .setAudioFormat(
             AudioFormat.Builder().setSampleRate(SoundLine.VOICE_RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
@@ -222,18 +226,17 @@ private class Microphone(isCall: Boolean, device: AudioDeviceInfo?) : AutoClosea
         )
         .setBufferSizeInBytes(SoundLine.VOICE_RATE / 5 * 2)
         .build()
+        .apply {
+            check(state == AudioRecord.STATE_INITIALIZED) { "The microphone is not free" }
+            preferredDevice = device
+            startRecording()
+        }
 
     // Most phones do it for every call, and some only if somebody asks.
-    private val canceler = if (isCall && AcousticEchoCanceler.isAvailable()) {
+    private fun cancelerFor(record: AudioRecord) = if (isCall && AcousticEchoCanceler.isAvailable()) {
         AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true }
     } else {
         null
-    }
-
-    init {
-        check(record.state == AudioRecord.STATE_INITIALIZED) { "The microphone is not free" }
-        record.preferredDevice = device
-        record.startRecording()
     }
 
     /** Waits for the next 20 milliseconds. */
@@ -243,6 +246,12 @@ private class Microphone(isCall: Boolean, device: AudioDeviceInfo?) : AutoClosea
         // Such as when Android has started its sound anew. Then it begins again, and does not fall silent for good.
         check(count > 0) { "The microphone stopped: $count" }
         piece.limit(count)
+        if (watch.isDeaf(piece)) {
+            Log.w("Sound", "Android gives only silence, so the recording begins again")
+            close()
+            record = open()
+            canceler = cancelerFor(record)
+        }
         return piece
     }
 

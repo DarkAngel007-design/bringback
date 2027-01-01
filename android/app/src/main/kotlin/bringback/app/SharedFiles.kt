@@ -20,8 +20,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** A file that another app lets us read. */
-private class SharedFile(private val resolver: ContentResolver, override val uri: Uri) :
-    FileSource,
+private class SharedFile(
+    private val resolver: ContentResolver,
+    override val uri: Uri,
+    override val shareAction: String?
+) : FileSource,
     OnPhone {
     override val mimeType: String? = runCatching { resolver.getType(uri) }.getOrNull()
 
@@ -73,10 +76,12 @@ object SharedFiles {
             IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
         }.getOrNull().orEmpty()
         // A plain path could point into our own private folder, and we would send it for the other app.
-        return (listOfNotNull(single) + many).distinct().filter { it.scheme == ContentResolver.SCHEME_CONTENT }
+        return (listOfNotNull(single) + many + copied(intent.clipData)?.uris.orEmpty()).distinct()
+            .filter { it.scheme == ContentResolver.SCHEME_CONTENT }
     }
 
-    fun text(intent: Intent): String? = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.ifBlank { null }
+    fun text(intent: Intent): String? =
+        intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.ifBlank { null } ?: copied(intent.clipData)?.text
 
     class Copied(val uris: List<Uri>, val text: String?)
 
@@ -84,12 +89,14 @@ object SharedFiles {
     fun copied(clip: ClipData?): Copied? {
         val items = (0 until (clip?.itemCount ?: 0)).mapNotNull { clip?.getItemAt(it) }
         val uris = items.mapNotNull { it.uri }.filter { it.scheme == ContentResolver.SCHEME_CONTENT }.distinct()
-        val text = items.mapNotNull { it.text?.toString() }.joinToString("\n").ifBlank { null }
+        val text = items.mapNotNull { item ->
+            item.text?.toString() ?: item.uri?.takeIf { it.scheme == "https" || it.scheme == "http" }?.toString()
+        }.joinToString("\n").ifBlank { null }
         return if (uris.isEmpty() && text == null) null else Copied(uris, text)
     }
 
-    fun open(context: Context, uris: List<Uri>, text: String?): List<FileSource> {
-        val files = uris.map { SharedFile(context.contentResolver, it) }
+    fun open(context: Context, uris: List<Uri>, text: String?, shareAction: String? = null): List<FileSource> {
+        val files = uris.map { SharedFile(context.contentResolver, it, shareAction) }
         // Many apps add a caption to a file. Only the file matters then.
         if (files.isNotEmpty() || text == null) return files
         return listOf(SharedText(context.getString(R.string.text_file_name), text))

@@ -46,7 +46,7 @@ import kotlinx.coroutines.delay
 
 /** A sheet over the app that shares, so the person stays where they are. */
 class ShareActivity : ComponentActivity() {
-    private enum class Content { SENDING, TEXT, NOT_PAIRED, NOTHING }
+    private enum class Content { CHOOSE, SENDING, TEXT, NOT_PAIRED, NOTHING }
 
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         // Sending works without it. The person then only misses the progress outside this sheet.
@@ -62,6 +62,7 @@ class ShareActivity : ComponentActivity() {
         val content = when {
             !isPaired() -> Content.NOT_PAIRED
             uris.isEmpty() && text == null -> Content.NOTHING
+            uris.isNotEmpty() -> Content.CHOOSE
             short != null -> Content.TEXT
             else -> Content.SENDING
         }
@@ -108,7 +109,28 @@ class ShareActivity : ComponentActivity() {
             BottomSheetDefaults.DragHandle()
             Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
                 val app = stringResource(R.string.app_name)
-                when (content) {
+                var page by rememberSaveable { mutableStateOf(content) }
+                fun transfer(action: String?) {
+                    bringback.send(SharedFiles.uris(intent), SharedFiles.text(intent), action)
+                    page = Content.SENDING
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+                when (page) {
+                    Content.CHOOSE -> {
+                        Title("Share with your Mac")
+                        val media = SharedFiles.uris(intent)
+                        val preview = SharedFiles.text(intent) ?: resources.getQuantityString(
+                            R.plurals.notify_sending,
+                            media.size,
+                            media.size
+                        )
+                        Text(preview, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        BigButton("Open on my Mac", { transfer("open") })
+                        BigButton("Transcribe on my Mac", { transfer("transcribe") })
+                        BigButton("Save on my Mac", { transfer(null) })
+                    }
                     Content.SENDING -> Progress()
                     Content.TEXT -> if (text != null) TextProgress(text)
                     Content.NOT_PAIRED -> {
@@ -143,6 +165,8 @@ class ShareActivity : ComponentActivity() {
         LaunchedEffect(isAllSent) {
             if (isAllSent) {
                 feel.performHapticFeedback(HapticFeedbackType.Confirm)
+                // There is more to read, and the person closes it.
+                if (files.any { it.isOnlySaved }) return@LaunchedEffect
                 // Long enough to read, and then out of the way.
                 delay(1800.milliseconds)
                 finish()

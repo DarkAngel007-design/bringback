@@ -10,6 +10,9 @@ struct BringbackApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
+        Settings {
+            BrainSettings { await delegate.modelChanged() }
+        }
         // The first one opens with the app. Closing it leaves the notch and the menu bar.
         Window(AppInfo.name, id: "main") {
             LibraryWindow(models: delegate.windowModels)
@@ -40,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let receiving: ReceiveModel
     let presence: PresenceModel
     let network = NetworkAccess()
+    let agent: AgentService
     let jobs: JobModel
     let clip: ClipModel
     let library: LibraryModel
@@ -53,8 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let voice: VoiceModel
     let sound = SoundModel(sound: RealMacSound())
     let share = NotchShare()
+    private lazy var finderService = FinderService(sending: sending)
     private let turns: PhoneTurns
     private let macDesk = MacDesk()
+    private let brainWindow = BrainWindow()
     private let unlocking = UnlockModel(screen: RealMacLock())
     private let curtain = CurtainModel(curtain: BlackCurtain(), screen: RealMacLock())
     private let screenWindow: ScreenWindow
@@ -66,7 +72,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private nonisolated static let logger = Logger(subsystem: AppInfo.name, category: "agent")
 
     /// Debug builds run the agent straight from this repository. Release builds have none yet.
-    private static var agent: AgentService.Program? {
+    private static var agentProgram: AgentService.Program? {
+        if let folder = Bundle.main.resourceURL?.appending(path: "Planner"),
+           FileManager.default.isExecutableFile(atPath: folder.appending(path: "python/bin/python3").path) {
+            return .init(
+                executable: folder.appending(path: "python/bin/python3"), arguments: ["-B", "-m", "agent.service"],
+                folder: folder
+            )
+        }
         guard let folder = Bundle.main.object(forInfoDictionaryKey: "BringbackAgentFolder") as? String,
               !folder.isEmpty
         else { return nil }
@@ -89,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let library = LibraryModel(file: LibraryModel.file)
         self.library = library
         receiving.onSaved = { library.add($0, .received) }
+        receiving.onRequest = { SharedMedia.handle($0, action: $1) }
         clip.onText = { library.add($0, $1) }
         let remote = RemoteModel(store: secrets, controls: RealMacControls(), phone: { pairing.phone })
         self.remote = remote
@@ -97,19 +111,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.screen = screen
         receiving.screen = screen
         screenWindow = ScreenWindow(screen: screen) { pairing.phone?.name }
-        let display = DisplayModel(live: live, hooks: DisplayModel.Hooks(
-            mayRecord: { CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() },
-            make: { try await PhoneScreen.open($0, name: pairing.phone?.name ?? "Phone") }
-        ))
+        let display = Self.makeDisplay(live: live, pairing: pairing)
         self.display = display
         receiving.display = display
         control = Self.makeControl(live: live, pairing: pairing, secrets: secrets, unlocking, curtain)
         Self.sendSnips(of: control, with: sending, library: library)
         Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking, curtain: curtain)
         guarding = Self.makeGuard(live: live, pairing: pairing, remote: remote, control: control)
-        let agent = AgentService(program: Self.agent, log: { Self.logger.info("\($0)") })
+        let agent = AgentService(
+            program: Self.agentProgram, environment: BrainKeys.environment, log: { Self.logger.info("\($0)") }
+        )
+        self.agent = agent
         voice = Self.makeVoice(agent: agent, clip: clip, sending: sending)
-        let jobs = JobModel(agent: agent)
+        let jobs = JobModel(agent: agent) { BrainChoice.saved() }
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
         receiving.jobs = desk
@@ -122,8 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         savedPhones = SavedPhones(turns: turns, pairing: pairing) { anywhere.heard($0, from: $1) }
         receiving.onPort = { anywhere.serverChanged(to: $0) }
         pairing.onPaired = { anywhere.paired(isAllowed: $0) }
-        let events = live.events()
-        Task { for await event in events { if case .here = event { await desk.phoneIsHere() } } }
+        Self.tell(desk, about: live)
     }
 
     /// What the phone may ask for once its person has opened the control of this Mac.
@@ -147,8 +160,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static func makeVoice(agent: AgentService, clip: ClipModel, sending: SendModel) -> VoiceModel {
-        let hands = MacHands(textToPhone: { await clip.send($0) }, fileToPhone: { sending.add([$0]) })
-        return VoiceModel(ears: MacEars(), hands: hands, agent: agent)
+        let hands = MacHands(
+            calendarToPhone: { await clip.send(entry: $0) }, textToPhone: { await clip.send($0) },
+            fileToPhone: { sending.add([$0]) }
+        )
+        return VoiceModel(ears: MacEars(), hands: hands, agent: agent) { BrainChoice.saved() }
     }
 
     private static func makeGuard(
@@ -218,6 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         putMacSoundBack()
+        askForModel()
         let models = NotchModels(
             pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs, clip: clip,
             remote: remote, control: control.remote, voice: voice
@@ -236,7 +253,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         followPhone()
         followDisks()
         // The notch must know at once whether a phone is paired, before the panel is ever opened.
-        Task { await pairing.load() }
+        NSApp.servicesProvider = finderService
+        Task {
+            await pairing.load()
+            finderService.delivery.pairingLoaded()
+        }
     }
 
     /// Unlocked from the phone, with nobody here. Without this app, nothing would lock it again.
@@ -275,5 +296,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 followPhone()
             }
         }
+    }
+}
+
+extension AppDelegate {
+    /// The agent starts anew with the other model. Nothing that the old one planned runs any more.
+    func modelChanged() async {
+        voice.stopPlanning()
+        jobs.stopPlanning()
+        await agent.reloadConfiguration()
+        brainWindow.close()
+        voice.goOn()
+        jobs.goOn()
+    }
+
+    /// A request needs a model, and the person has not chosen one yet.
+    private func askForModel() {
+        let show: @MainActor () -> Void = { [self] in brainWindow.show { [self] in await modelChanged() } }
+        voice.onUnchosen = show
+        jobs.onUnchosen = show
+    }
+
+    private static func makeDisplay(live: LivePhone, pairing: PairingModel) -> DisplayModel {
+        DisplayModel(live: live, hooks: DisplayModel.Hooks(
+            mayRecord: { CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() },
+            make: { try await PhoneScreen.open($0, name: pairing.phone?.name ?? "Phone") }
+        ))
+    }
+
+    /// The phone hears about the agent's job each time it connects.
+    private static func tell(_ desk: JobDesk, about live: LivePhone) {
+        let events = live.events()
+        Task { for await event in events { if case .here = event { await desk.phoneIsHere() } } }
     }
 }

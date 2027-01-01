@@ -16,6 +16,18 @@ public struct Drag: Equatable, Sendable {
     }
 }
 
+/// How full the phone is. See `protocol/schemas/phone.battery.schema.json`.
+public struct PhoneBattery: Equatable, Sendable {
+    /// In percent, from 0 to 100.
+    public let level: Int
+    public let isCharging: Bool
+
+    public init(level: Int, isCharging: Bool) {
+        self.level = level
+        self.isCharging = isCharging
+    }
+}
+
 /// What a finger on the phone does on this Mac. See `protocol/schemas/control.input.schema.json`.
 public enum ControlInput: Equatable, Sendable {
     public enum Key: String, Sendable {
@@ -74,6 +86,8 @@ public enum LiveMessage: Equatable, Sendable {
     case take
     /// How to find the phone from anywhere: its key in iroh.
     case anywhere(String)
+    /// Only after `LivePhone.askForBattery`.
+    case battery(PhoneBattery)
     /// For the pointer or the keyboard. It counts only with the token of an open control.
     case input(token: String, ControlInput)
 
@@ -132,6 +146,11 @@ public enum LiveMessage: Equatable, Sendable {
                 return nil
             }
             return .anywhere(id)
+        case "phone.battery":
+            guard body.has(["level", "charging"]), let level = body.whole("level", in: 0...100),
+                  let isCharging = body.answer("charging")
+            else { return nil }
+            return .battery(PhoneBattery(level: level, isCharging: isCharging))
         case "control.input":
             return body.input
         default:

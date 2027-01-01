@@ -17,13 +17,19 @@ struct VoiceView: View {
                 row("mic", words, isQuiet: false, isMoving: false)
                 ProgressView().progressViewStyle(.linear)
                 HStack {
-                    Text("Making a plan").font(.caption).foregroundStyle(.secondary)
+                    Text("One moment").font(.caption).foregroundStyle(.secondary)
                     Spacer()
+                    Button("Change") { voice.edit() }.controlSize(.small)
                     Button("Cancel") { voice.dismiss() }.controlSize(.small)
                 }
             }
+        case .editing(let words):
+            EditView(words: words, voice: voice)
         case .doing(let text):
-            row("arrow.up.forward.app", text, isQuiet: false, isMoving: false)
+            HStack {
+                row("arrow.up.forward.app", text, isQuiet: false, isMoving: false)
+                Button("Stop") { voice.dismiss() }.controlSize(.small)
+            }
         case .review(let review):
             VoiceReviewView(review: review, voice: voice)
         case .plan(let sentences):
@@ -34,6 +40,7 @@ struct VoiceView: View {
                     Text("Nothing was done. I can't do all of this yet.")
                         .font(.caption).foregroundStyle(.secondary)
                     Spacer()
+                    Button("Change") { voice.edit() }.controlSize(.small)
                     Button("OK") { voice.dismiss() }.controlSize(.small)
                 }
             }
@@ -43,13 +50,15 @@ struct VoiceView: View {
                 titleLines: 4
             ) { voice.dismiss() }
         case .cannotDo(let reason):
-            NotchMessage(symbol: "hand.raised", title: "I can't do that", detail: reason, button: "OK") {
-                voice.dismiss()
-            }
+            NotchMessage(
+                symbol: "hand.raised", title: "I can't do that", detail: reason, button: "OK",
+                action: { voice.dismiss() }, change: { voice.edit() }
+            )
         case .failed(let notice):
             NotchMessage(
-                symbol: "exclamationmark.triangle.fill", title: notice.title, detail: notice.nextStep, button: "OK"
-            ) { voice.dismiss() }
+                symbol: "exclamationmark.triangle.fill", title: notice.title, detail: notice.nextStep, button: "OK",
+                action: { voice.dismiss() }, change: { voice.edit() }
+            )
         }
     }
 
@@ -65,6 +74,30 @@ struct VoiceView: View {
     }
 }
 
+/// The words that were heard, to put right. A new plan comes from them.
+private struct EditView: View {
+    let words: String
+    let voice: VoiceModel
+
+    @State private var wish = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("What should I do?").font(.callout.weight(.medium))
+            WishField(wish: $wish) { voice.submit(wish) }
+            HStack {
+                Button("Cancel") { voice.dismiss() }
+                Spacer()
+                Button("Ask") { voice.submit(wish) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(wish.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .onExitCommand { voice.dismiss() }
+        .onAppear { wish = words }
+    }
+}
+
 /// What waits for a yes, with the real files, so that nobody sends the wrong one.
 private struct VoiceReviewView: View {
     let review: VoiceReview
@@ -73,7 +106,9 @@ private struct VoiceReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(review.needsYes ? "Shall I do this?" : "Which one do you mean?").font(.callout.weight(.medium))
-            if review.sentences.count > 1 || review.choices.isEmpty { PlanSteps(sentences: review.sentences) }
+            if review.sentences.count > 1 || review.choices.isEmpty {
+                PlanSteps(sentences: review.sentences, stopAfter: voice.stopAfter)
+            }
             ForEach(review.choices) { choice in
                 VStack(spacing: 2) {
                     ForEach(choice.files, id: \.self) { file in
@@ -83,9 +118,13 @@ private struct VoiceReviewView: View {
                     }
                 }
             }
+            if let planner = review.planner {
+                Text(planner.note(seen: "your words")).font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
                 Button("Cancel") { voice.dismiss() }
                 Spacer()
+                Button("Change") { voice.edit() }
                 Button(yes) { voice.approve() }.buttonStyle(.borderedProminent)
             }
         }

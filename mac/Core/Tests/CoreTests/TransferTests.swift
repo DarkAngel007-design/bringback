@@ -52,6 +52,18 @@ private let examples = URL(filePath: #filePath)
         #expect(FileReply(json: invalid) == nil)
     }
 
+    @Test func shareActionsAreExplicitAndValidated() throws {
+        var offer = FileOffer(
+            name: "meeting.m4a", size: 2, sha256: String(repeating: "a", count: 64), mimeType: "audio/mp4"
+        )
+        for action in ["open", "transcribe"] {
+            offer.shareAction = action
+            #expect(FileOffer(json: try offer.message())?.shareAction == action)
+        }
+        offer.shareAction = "unknown"
+        #expect(FileOffer(json: try offer.message()) == nil)
+    }
+
     @Test func offerSurvivesBeingSentAndRead() throws {
         let offer = FileOffer(
             name: "a.txt", size: 1, sha256: String(repeating: "a", count: 64), mimeType: "text/plain"

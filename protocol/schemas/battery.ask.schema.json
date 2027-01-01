@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bringback.invalid/protocol/v1/battery.ask.schema.json",
+  "title": "The Mac wants to know how full the phone is",
+  "description": "Mac to phone, on the open line, each time the phone in use has connected. The phone answers with phone.battery at once, and again whenever that changes, until the line ends. A phone that does not know this says nothing. A phone never sends phone.battery without having been asked, because an earlier Mac hangs up when it hears something new.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "type": {
+      "const": "battery.ask"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/message_id"
+    },
+    "body": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "type",
+    "id",
+    "body"
+  ],
+  "additionalProperties": false
+}

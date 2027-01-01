@@ -18,11 +18,12 @@ public struct JobNews: Equatable, Sendable {
     public let steps: [String]
     /// Why it stopped.
     public let reason: String?
+    public let isCloud: Bool
     public let model: String
 
     public init(
         job: String, state: State, step: Int? = nil, wish: String, plan: String? = nil, steps: [String] = [],
-        reason: String? = nil, model: String
+        reason: String? = nil, model: String, isCloud: Bool = false
     ) {
         self.job = job
         self.state = state
@@ -31,6 +32,7 @@ public struct JobNews: Equatable, Sendable {
         self.plan = plan
         self.steps = steps
         self.reason = reason
+        self.isCloud = isCloud
         self.model = model
     }
 
@@ -48,7 +50,7 @@ public struct JobNews: Equatable, Sendable {
         return [
             "plan_id": plan, "summary": Self.short(wish),
             "steps": steps.prefix(50).map { ["tool": "step", "description": Self.short($0)] },
-            "model": ["kind": "local", "name": model]
+            "model": ["kind": isCloud ? "cloud" : "local", "name": model]
         ]
     }
 

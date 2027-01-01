@@ -87,6 +87,10 @@ public final class ClipModel {
             show(.failed(text.isEmpty ? .nothingCopied : .tooLong))
             return false
         }
+        return await send(sent)
+    }
+
+    private func send(_ sent: SentText) async -> Bool {
         guard let pair = pair(), let place = live.address else {
             show(.failed(.phoneAway))
             return false
@@ -101,6 +105,21 @@ public final class ClipModel {
             logger.error("Could not send the clipboard: \(type(of: error))")
             show(.failed(.phoneAway))
             return false
+        }
+    }
+
+    /// Opens an entry in the phone's calendar, for the person to check and save. Returns what went wrong.
+    public func send(entry: SentText) async -> Notice? {
+        guard let pair = pair(), let place = live.address else { return .phoneAway }
+        do {
+            try await LinkClient(identity: pair.mac).send(entry, to: place, expecting: pair.phone.fingerprint)
+            return nil
+        } catch LinkError.refused {
+            // It knows texts, but not entries.
+            return .phoneIsOlder
+        } catch {
+            logger.error("Could not send an entry: \(type(of: error))")
+            return .phoneAway
         }
     }
 
@@ -135,6 +154,10 @@ extension Notice {
     )
     static let tooLong = Notice(
         title: "That's a lot of text", nextStep: "Save it as a file, and drop the file on the notch."
+    )
+    static let phoneIsOlder = Notice(
+        title: "Your phone has an older \(AppInfo.name)",
+        nextStep: "It can't take calendar entries yet. Update it on your phone, then ask again."
     )
     static let phoneAway = Notice(
         title: "Your phone isn't there right now",

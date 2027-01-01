@@ -55,6 +55,7 @@ public final class ReceiveModel {
     }
 
     /// Called once for each file that has arrived.
+    public var onRequest: (@MainActor (URL, String) -> Void)?
     public var onSaved: (@MainActor (URL) -> Void)?
     /// Decides whether the phone may control this Mac.
     public var remote: RemoteGate?
@@ -258,6 +259,7 @@ public final class ReceiveModel {
             }
         case .stopped(let id):
             arriving.removeAll { $0.id == id }
+        case .requested(let url, let action): onRequest?(url, action)
         case .saved(let id, let url):
             arriving.removeAll { $0.id == id }
             justArrived.append(url)

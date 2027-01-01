@@ -24,6 +24,7 @@ public final class LivePhone: Sendable {
         case unpaired
         /// This is the phone's key in iroh.
         case anywhere(String)
+        case battery(PhoneBattery)
         case input(token: String, ControlInput)
     }
 
@@ -110,6 +111,11 @@ public final class LivePhone: Sendable {
         say("screen.ask", ["wanted": isWanted])
     }
 
+    /// Asks how full the phone is. It answers now and whenever that changes, until the line ends.
+    /// Returns false if the phone is not here.
+    @discardableResult
+    public func askForBattery() -> Bool { say("battery.ask", [:]) }
+
     /// Does this on the phone. It obeys only while it shows its screen here.
     @discardableResult
     public func touch(_ input: TouchInput) -> Bool { say("touch.input", input.body) }
@@ -163,6 +169,7 @@ public final class LivePhone: Sendable {
             case .take: break
             case .unpaired: state.tell(.unpaired)
             case .anywhere(let id): state.tell(.anywhere(id))
+            case .battery(let battery): state.tell(.battery(battery))
             case .input(let token, let input): state.tell(.input(token: token, input))
             default: state.tell(.drag(message))
             }

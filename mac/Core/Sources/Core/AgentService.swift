@@ -37,13 +37,18 @@ public actor AgentService {
         let input: FileHandle
     }
 
+    private let environment: @Sendable () throws -> [String: String]
     private let program: Program?
     private let log: @Sendable (String) -> Void
     private var running: Running?
     private var jobs: [String: AsyncStream<AgentEvent>.Continuation] = [:]
 
     /// Without a `program`, every job fails with `AgentError.missing`.
-    public init(program: Program?, log: @escaping @Sendable (String) -> Void = { _ in }) {
+    public init(
+        program: Program?, environment: @escaping @Sendable () throws -> [String: String] = { [:] },
+        log: @escaping @Sendable (String) -> Void = { _ in }
+    ) {
+        self.environment = environment
         self.program = program
         self.log = log
     }
@@ -94,6 +99,12 @@ public actor AgentService {
         return events
     }
 
+    public func reloadConfiguration() {
+        guard let running else { return }
+        running.process.terminate()
+        ended(running.process)
+    }
+
     private func start() throws -> Running {
         guard let program, FileManager.default.isExecutableFile(atPath: program.executable.path) else {
             throw AgentError.missing
@@ -107,6 +118,7 @@ public actor AgentService {
         process.environment = ["PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8", "PYTHONUTF8": "1"]
             .merging(ours.filter { ["HOME", "TMPDIR", "USER"].contains($0.key) }) { mine, _ in mine }
 
+        process.environment?.merge(try environment()) { _, selected in selected }
         let (input, output, errors) = (Pipe(), Pipe(), Pipe())
         (process.standardInput, process.standardOutput, process.standardError) = (input, output, errors)
         // Writing to a program that has just ended must be an error, and not end the app as well.

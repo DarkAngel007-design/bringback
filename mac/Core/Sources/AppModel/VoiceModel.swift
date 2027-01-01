@@ -23,33 +23,50 @@ public final class VoiceModel {
         case question(String)
         case cannotDo(String)
         case failed(Notice)
+        /// The person corrects these words with the keyboard.
+        case editing(String)
+
+        /// The person reads this, and speaks to it only if it asks.
+        var isAnswer: Bool {
+            switch self {
+            case .review, .plan, .question, .cannotDo, .failed, .editing: true
+            case .idle, .hearing, .planning, .doing: false
+            }
+        }
     }
 
     /// How long to wait.
     public struct Pauses: Sendable {
-        /// After a finished piece of speech, for more.
+        /// After a pause, for more.
         var more = Duration.milliseconds(900)
         /// The same, when it is already clear what to do.
-        var clear = Duration.milliseconds(60)
-        /// The same, when it is about a file. Such a sentence more often goes on.
-        var file = Duration.milliseconds(400)
-        /// The same, in the middle of a piece. New words come about once a second, so by then there are none.
-        var settled = Duration.milliseconds(1200)
-        /// In the middle of a piece, in case its end never comes.
-        var stuck = Duration.seconds(5)
+        var clear = Duration.milliseconds(20)
+        /// The same, when more words could change it: a file, "Google" before "Chrome", or locking the Mac.
+        var careful = Duration.milliseconds(600)
+        /// The same, when the last word shows that more is coming, such as "and" or "the".
+        var unfinished = Duration.milliseconds(2500)
+        /// While somebody talks, in case the noise around never lets it end. New words come three times a second.
+        var settled = Duration.milliseconds(800)
+        var stuck = Duration.seconds(3)
         /// For the first word after the name.
         var first = Duration.seconds(5)
+        /// To add something while the model already thinks.
+        var adding = Duration.seconds(2)
         /// To read what is being done.
-        var doing = Duration.seconds(2)
+        var doing = Duration.milliseconds(2800)
         /// For the answer to a question.
-        var answer = Duration.seconds(20)
+        var answer = Duration.seconds(10)
         /// Before listening again, after the microphone went away.
         var retry = Duration.seconds(3)
+        /// How it waits. The tests put their own clock here, so that a slow machine changes nothing.
+        var sleep: @MainActor @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
 
         public init() {}
     }
 
-    public internal(set) var screen = Screen.idle
+    public internal(set) var screen = Screen.idle {
+        didSet { if screen != oldValue, screen.isAnswer { endRequest() } }
+    }
     public private(set) var isOn = false
     public private(set) var problem: Notice?
     public var isAvailable: Bool { ears.isAvailable }
@@ -58,8 +75,8 @@ public final class VoiceModel {
     private static let key = "listensForItsName"
     private let ears: any Ears
     let hands: any Hands
-    private let agent: AgentService
-    private let defaults: UserDefaults
+    let agent: AgentService
+    let defaults: UserDefaults
     let pauses: Pauses
     let logger = Logger(subsystem: AppInfo.name, category: "voice")
     private var isLocked = false
@@ -67,28 +84,42 @@ public final class VoiceModel {
     private var waiting: Task<Void, Never>?
     var asking: Task<Void, Never>?
     private var job = ""
+    private let choice: () -> BrainChoice?
+    /// The person has to choose a model before this request can be planned.
+    public var onUnchosen: (@MainActor () -> Void)?
+    /// What the model would have been asked.
+    var unplanned: String?
 
     /// Looked up once for each request, because that takes a moment.
     var apps: [String] = []
-    /// Finished pieces since the name.
-    private var said = ""
-    /// The words of the piece that is being said now, and whether the name is in it.
-    private var piece = ""
-    private var hasName = false
+    var request = RequestWords()
+    /// What is being done or was just done. The person may still be talking, and then only the rest is new.
+    var handled: (words: String, steps: [DeviceStep])?
+    var handledAt = ContinuousClock.now
+    /// What the person can correct: the words that the plan on screen was made from.
+    var wish = ""
+    /// The speech whose request is over. Nothing else in it counts.
+    var closed: Int?
+    var isOver = false
+    var part: Int?
+    /// What is being done right now. Another request waits for its end.
+    var acting: Task<Void, Never>?
     /// True until the piece that is being said now is final.
     var isInPiece = false
     /// Set when the person closes the panel in the middle of a piece, so that its end does not open it again.
     var skipsPiece = false
     /// A request that went to the model before the pause was over, and what to do with the answer. Nothing happens
     /// before the pause is over, because the person may go on talking.
-    private var early: (request: String, answer: (@MainActor (VoiceModel) -> Void)?)?
+    var early: (request: String, answer: (@MainActor (VoiceModel) -> Void)?)?
     /// What was asked before, when these words are the answer to a question.
+    var clarification: String?
     var before = ""
 
     public init(
         ears: any Ears, hands: any Hands, agent: AgentService, defaults: UserDefaults = .standard,
-        pauses: Pauses = Pauses()
+        pauses: Pauses = Pauses(), choice: @escaping () -> BrainChoice? = { .standard }
     ) {
+        self.choice = choice
         self.ears = ears
         self.hands = hands
         self.agent = agent
@@ -127,22 +158,37 @@ public final class VoiceModel {
         guard listening != nil else { return }
         listening?.cancel()
         listening = nil
-        (isInPiece, skipsPiece) = (false, false)
+        (isInPiece, skipsPiece, part) = (false, false, nil)
         listen()
     }
 
     /// Puts away whatever is on screen, and goes on waiting for the name.
     public func dismiss() {
-        skipsPiece = isInPiece
+        // The rest of this sentence is not for a panel that is closed.
+        skipsPiece = isInPiece && part == nil
+        acting?.cancel()
+        endRequest()
         reset()
+    }
+
+    /// From now on, only the name begins something.
+    func endRequest() {
+        (closed, isOver) = (part, true)
+        ears.requestIsOver()
     }
 
     func reset() {
         waiting?.cancel()
-        asking?.cancel()
-        (said, piece, hasName, before) = ("", "", false, "")
-        early = nil
+        request.clear()
+        clarification = nil
+        before = ""
         screen = .idle
+        stopAsking()
+    }
+
+    func stopAsking() {
+        asking?.cancel()
+        early = nil
         guard !job.isEmpty else { return }
         let job = job
         self.job = ""
@@ -184,101 +230,59 @@ public final class VoiceModel {
         }
     }
 
-    private func hear(_ heard: Heard) {
-        defer { isInPiece = !heard.isFinal }
-        guard !skipsPiece else {
-            skipsPiece = !heard.isFinal
-            return
-        }
-        if let words = WakeName.words(in: heard.text, isFinal: heard.isFinal) {
-            // Whoever says the name again starts again.
-            if !hasName {
-                reset()
-                apps = hands.apps
-                logger.info("Heard the name")
-                // Loading it takes longer than speaking.
-                Task { [agent] in try? await agent.warm() }
-            }
-            hasName = true
-            piece = words
-        } else if hasName, WakeName.isAnother(heard.text) {
-            // "Hey, bring back", and then "the old one". Nobody has called.
-            return reset()
-        } else if case .question(let question) = screen {
-            before = "\(before) \(question)"
-            piece = heard.text
-        } else if case .hearing = screen {
-            // The name can disappear when macOS changes its mind about a word. The words so far stay.
-            if !hasName { piece = said.isEmpty ? QuickWords.more(heard.text) ?? heard.text : heard.text }
-        } else if case .doing = screen, let more = QuickWords.more(heard.text) {
-            // "Open Spotify", and after a breath: "and lock the Mac".
-            piece = more
-        } else {
-            // "Never mind" also counts while something is on screen.
-            if heard.isFinal, screen != .idle, WakeName.isGoodbye(heard.text) { reset() }
-            return
-        }
-        let words = join(said, piece)
-        screen = .hearing(words)
-        if heard.isFinal { (said, piece, hasName) = (words, "", false) }
-        getReady(for: words, isFinal: heard.isFinal)
-        wait(pause(after: words, isFinal: heard.isFinal)) { $0.finish(words) }
-    }
-
-    private func pause(after words: String, isFinal: Bool) -> Duration {
-        if words.isEmpty { return pauses.first }
-        if isFinal, WakeName.isGoodbye(words) { return pauses.clear }
-        guard let steps = quickSteps(for: words) else { return isFinal ? pauses.more : pauses.stuck }
-        let hasFile = steps.contains { if case .find = $0 { true } else { false } }
-        if hasFile { return isFinal ? pauses.file : pauses.stuck }
-        return isFinal ? pauses.clear : pauses.settled
-    }
-
-    /// Saves time while the person still talks or pauses. It only thinks ahead, and does nothing.
-    private func getReady(for words: String, isFinal: Bool) {
-        let request = join(before, words)
-        if let early, early.request != request {
-            self.early = nil
-            asking?.cancel()
-            let job = job
-            Task { [agent] in await agent.cancel(job: job) }
-        }
-        guard isFinal, !words.isEmpty, !WakeName.isGoodbye(words), quickSteps(for: words) == nil else { return }
-        early = (request, nil)
-        ask(request)
-    }
-
     /// Does something after a while, unless something else is heard first.
     func wait(_ time: Duration, then act: @escaping @MainActor (VoiceModel) -> Void) {
         waiting?.cancel()
-        waiting = Task { [weak self] in
-            try? await Task.sleep(for: time)
+        waiting = Task { [weak self, sleep = pauses.sleep] in
+            await sleep(time)
             if !Task.isCancelled, let self { act(self) }
         }
     }
 
-    private func finish(_ words: String) {
-        guard !words.isEmpty, !WakeName.isGoodbye(words) else { return dismiss() }
+    func finish(_ words: String) {
+        guard !words.isEmpty, !WakeName.isGoodbye(words) else { return putAway() }
+        skipsPiece = isInPiece && part == nil
+        let question = question(for: words)
         let steps = quickSteps(for: words)
-        let request = join(before, words)
-        skipsPiece = isInPiece
-        (said, piece, hasName, before) = ("", "", false, request)
+        let known = handled?.steps ?? []
+        handled = (words, known)
+        handledAt = .now
+        request.clear()
         if let steps {
-            prepare(steps) {
+            before = join(before, words)
+            wish = before
+            let new = steps.after(known)
+            guard !new.isEmpty else {
+                // "Open Spotify", and then "please".
+                screen = .doing(VoiceReview(steps: known, choices: [], needsYes: false).sentences.last ?? "")
+                return wait(pauses.doing) { $0.closeQuietly() }
+            }
+            prepare(new) {
                 $0.screen = .planning(words)
-                $0.ask(request)
+                $0.ask(question)
             }
             return
         }
+        before = question
+        wish = clarification == nil ? question : join(wish, words)
         screen = .planning(words)
         let begun = early
         early = nil
-        if begun?.request == request { begun?.answer?(self) } else { ask(request) }
+        if begun?.request == question { begun?.answer?(self) } else { ask(question) }
     }
 
     /// Lets the model make a plan.
-    private func ask(_ request: String) {
+    func ask(_ request: String) {
         job = "job_" + UUID().uuidString.lowercased()
+        asking?.cancel()
+        guard let planner = choice() else {
+            answer {
+                $0.unplanned = request
+                $0.screen = .failed(.noModel)
+                $0.onUnchosen?()
+            }
+            return
+        }
         asking = Task { [agent, job, logger] in
             let start = ContinuousClock.now
             do {
@@ -286,13 +290,15 @@ public final class VoiceModel {
                     guard !Task.isCancelled, job == self.job else { return }
                     let time = "\(start.duration(to: .now))"
                     logger.info("\(job, privacy: .public) answered after \(time, privacy: .public)")
-                    answer { $0.show(event) }
+                    answer { $0.show(event, from: planner) }
                     // Ollama forgets the model after five minutes, and he may ask for more.
                     try? await agent.warm()
                 }
             } catch AgentError.missing {
+                guard !Task.isCancelled, job == self.job else { return }
                 answer { $0.screen = .failed(.agentMissing) }
             } catch {
+                guard !Task.isCancelled, job == self.job else { return }
                 logger.error("Could not ask the agent: \(error)")
                 answer { $0.screen = .failed(.noPlan) }
             }
@@ -303,12 +309,22 @@ public final class VoiceModel {
     private func answer(_ act: @escaping @MainActor (VoiceModel) -> Void) {
         if early != nil { early?.answer = act } else { act(self) }
     }
+}
 
-    private func show(_ event: AgentEvent) {
+extension VoiceModel {
+    private func show(_ event: AgentEvent, from planner: BrainChoice) {
         switch event {
         case .planned(let plan, let sentences, _):
-            if let steps = plan.deviceSteps { prepare(steps) } else { screen = .plan(sentences) }
+            guard let steps = plan.deviceSteps else {
+                screen = .plan(sentences)
+                return
+            }
+            // What was done while the person was still talking does not happen twice.
+            let new = steps.after(handled?.steps ?? [])
+            if new.isEmpty { return reset() }
+            prepare(new, requiresReview: clarification != nil || plan.requiresReview, planner: planner)
         case .question(let question):
+            clarification = question
             screen = .question(question)
             wait(pauses.answer) { $0.dismiss() }
         case .cannotDo(let reason): screen = .cannotDo(reason)
@@ -319,8 +335,17 @@ public final class VoiceModel {
         case .step, .done: break
         }
     }
-}
 
-private func join(_ first: String, _ second: String) -> String {
-    [first, second].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+    /// The words so far are over. More can follow.
+    func putAway() {
+        acting?.cancel()
+        if !request.all.isEmpty { handled = (request.all, []) }
+        reset()
+    }
+
+    /// It was done, and the person has read it.
+    func closeQuietly() {
+        endRequest()
+        reset()
+    }
 }

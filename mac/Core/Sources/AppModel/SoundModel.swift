@@ -12,6 +12,10 @@ public protocol MacSound {
     func system(_ request: SoundRequest) async throws -> any ScreenSource
     /// Every app hears this until it is over.
     func play(_ voice: ScreenFeed) async throws
+    /// Whether macOS uses the phone as the microphone by now.
+    var usesPhone: Bool { get }
+    /// The microphone from before counts again.
+    func giveMicrophoneBack()
 }
 
 /// The phone as this Mac's microphone and speaker, while its person controls the Mac.
@@ -53,14 +57,21 @@ public final class SoundModel {
         let current = ScreenFeed(from: feed) { [weak self] in await self?.voice == mine }
         hearsPhone = true
         logger.notice("The phone is the microphone")
-        // It takes a moment until macOS uses it.
+        // The first time, macOS can need more than a second. Whoever is told too early goes on with the old one.
         let telling = Task {
-            try? await Task.sleep(for: .milliseconds(300))
-            if !Task.isCancelled { onMicrophone?() }
+            let end = ContinuousClock.now + .seconds(8)
+            while !sound.usesPhone, ContinuousClock.now < end, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard !Task.isCancelled else { return }
+            if !sound.usesPhone { logger.error("macOS did not take the phone as the microphone") }
+            onMicrophone?()
         }
         defer {
             telling.cancel()
+            // An old line can end after the phone is back on a new one, and must not take the microphone from that.
             if voice == mine {
+                sound.giveMicrophoneBack()
                 hearsPhone = false
                 logger.notice("The phone is not the microphone any more")
                 onMicrophone?()

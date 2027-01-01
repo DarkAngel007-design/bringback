@@ -23,6 +23,7 @@ import okio.BufferedSink
 /** Something to send. [open] is called once to read it all, and again for each try. */
 public interface FileSource {
     public val name: String
+    public val shareAction: String? get() = null
     public val mimeType: String?
 
     @Throws(IOException::class)
@@ -52,8 +53,19 @@ public sealed class TransferException(message: String) : Exception(message) {
  *
  * Keep it between tries. It carries the ID that lets the Mac continue a file it already has part of.
  */
-public class PreparedFile internal constructor(internal val source: FileSource, internal val offer: FileOffer) {
+public class PreparedFile internal constructor(internal val source: FileSource, offer: FileOffer) {
+    internal var offer: FileOffer = offer
+        private set
     public val size: Long get() = offer.size
+
+    /** The Mac has an older version of the app. It takes the file, but cannot open or transcribe it. */
+    public var isOnlySaved: Boolean = false
+        private set
+
+    internal fun onlySave() {
+        offer = offer.copy(shareAction = null)
+        isOnlySaved = true
+    }
 }
 
 /** Sends files to the paired Mac, of any type and any size. See decision 033. */
@@ -100,7 +112,14 @@ public class FileSender internal constructor(
                 val reply = deliver(file, address, progress) { reached = it }
                 when (reply) {
                     FileReply.Done -> return
-                    is FileReply.Refused -> throw TransferException.Refused(reply.message, reply.nextStep)
+                    is FileReply.Refused -> {
+                        if (file.offer.shareAction == null) {
+                            throw TransferException.Refused(reply.message, reply.nextStep)
+                        }
+                        // An older Mac refuses an offer with a wish. Without it, it takes the file.
+                        file.onlySave()
+                        continue
+                    }
                     is FileReply.Send -> if (reply.offset == 0L) {
                         // Everything arrived, but the hash is wrong. The usual cause is an edit while sending.
                         damaged++
@@ -248,7 +267,8 @@ public class FileSender internal constructor(
                 name = FileOffer.safeName(source.name),
                 size = size,
                 sha256 = hash.digest().toHexString(),
-                mimeType = FileOffer.safeType(source.mimeType)
+                mimeType = FileOffer.safeType(source.mimeType),
+                shareAction = source.shareAction
             )
             PreparedFile(source, offer)
         }

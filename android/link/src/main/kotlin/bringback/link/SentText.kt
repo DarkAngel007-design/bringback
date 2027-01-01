@@ -15,7 +15,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * [opens] is only ever true for a web link. The other device then opens it as well.
  */
 @ConsistentCopyVisibility
-public data class SentText internal constructor(val text: String, val opens: Boolean) {
+public data class SentText internal constructor(
+    val text: String,
+    val opens: Boolean,
+    val calendarDay: String? = null,
+    val calendarTime: String? = null
+) {
     /** Whether it looks like a code to sign in with, such as 482 913 or G-482913. */
     public val isCode: Boolean
         get() {
@@ -26,13 +31,18 @@ public data class SentText internal constructor(val text: String, val opens: Boo
         }
 
     internal fun message(): String =
-        strictJson.encodeToString(Message(1, TYPE, "msg_${UUID.randomUUID()}", Body(text, opens)))
+        wire.encodeToString(Message(1, TYPE, "msg_${UUID.randomUUID()}", Body(text, opens, calendarDay, calendarTime)))
 
     @Serializable
     private data class Message(val v: Int, val type: String, val id: String, val body: Body)
 
     @Serializable
-    private data class Body(val text: String, val open: Boolean)
+    private data class Body(
+        val text: String,
+        val open: Boolean,
+        @kotlinx.serialization.SerialName("calendar_day") val day: String? = null,
+        @kotlinx.serialization.SerialName("calendar_time") val time: String? = null
+    )
 
     public companion object {
         /** Longer text travels as a file. */
@@ -40,6 +50,7 @@ public data class SentText internal constructor(val text: String, val opens: Boo
 
         /** What a message can take at most, when every character is written in its longest form. */
         internal const val LONGEST_MESSAGE = 131_072
+        private val wire = kotlinx.serialization.json.Json(strictJson) { explicitNulls = false }
         private const val TYPE = "text.send"
         private const val LONGEST_LINK = 2_048
 
@@ -69,7 +80,17 @@ public data class SentText internal constructor(val text: String, val opens: Boo
             val body = message.body
             if (message.v != 1 || message.type != TYPE || !message.id.startsWith("msg_")) return null
             if (body.open && !isLink(body.text)) return null
-            return of(body.text)?.copy(opens = body.open)
+            if (body.time != null && body.day == null) return null
+            if (body.day != null) {
+                if (body.open || body.text.length !in 1..100) return null
+                try {
+                    java.time.LocalDate.parse(body.day)
+                    body.time?.let { java.time.LocalTime.parse(it) }
+                } catch (_: java.time.DateTimeException) {
+                    return null
+                }
+            }
+            return of(body.text)?.copy(opens = body.open, calendarDay = body.day, calendarTime = body.time)
         }
 
         /**

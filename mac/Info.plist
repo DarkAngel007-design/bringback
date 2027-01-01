@@ -4,6 +4,29 @@
 <dict>
 	<key>BringbackAgentFolder</key>
 	<string>$(BRINGBACK_AGENT_FOLDER)</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>To read the selected Finder photo when you ask to share it, and to control playback in Spotify or Music.</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Send to Android with Bringback</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>sendToAndroid</string>
+			<key>NSPortName</key>
+			<string>Bringback</string>
+			<key>NSRequiredContext</key>
+			<dict/>
+			<key>NSSendTypes</key>
+			<array>
+				<string>public.file-url</string>
+				<string>NSFilenamesPboardType</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_bringback._tcp</string>

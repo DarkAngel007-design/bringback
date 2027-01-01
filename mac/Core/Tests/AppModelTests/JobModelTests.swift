@@ -76,6 +76,31 @@ private let examples = URL(filePath: #filePath)
         #expect(try Data(contentsOf: photo) == Data("photo".utf8))
     }
 
+    @Test func aJobWaitsForTheChoiceOfAModel() async throws {
+        let claude = BrainChoice(service: .anthropic, model: "claude-opus-5-6")
+        var chosen: BrainChoice?
+        var questions = 0
+        let program = try FakeAgent.program(in: folder, plan: FakeAgent.plans, run: FakeAgent.works)
+        let model = JobModel(agent: AgentService(program: program), results: results) { chosen }
+        model.onUnchosen = { questions += 1 }
+        var news: [JobNews] = []
+        model.onNews = { if let new = $0 { news.append(new) } }
+        model.drop([photo])
+        model.submit("make notes")
+        #expect(model.screen == .ask([photo]) && model.wish == "make notes" && questions == 1 && news.isEmpty)
+        chosen = claude
+        model.stopPlanning()
+        model.goOn()
+        try await wait(model) { if case .review = $0 { true } else { false } }
+        #expect(model.planner == claude)
+        #expect(!news.isEmpty && news.allSatisfy { $0.isCloud && $0.model == "claude-opus-5-6" })
+        // A plan of the old model does not outlive another choice.
+        model.stopPlanning()
+        #expect(model.screen == .idle)
+        model.goOn()
+        #expect(model.screen == .idle)
+    }
+
     @Test func nothingRunsWithoutApproval() async throws {
         let model = try model()
         try await plan(model)
@@ -86,6 +111,25 @@ private let examples = URL(filePath: #filePath)
         try await Task.sleep(for: .milliseconds(100))
         #expect(try !asked().contains { $0.contains("\"type\":\"run\"") })
         #expect(model.screen == .idle)
+    }
+
+    @Test func aPlanCanBeChangedByTyping() async throws {
+        let model = try model()
+        var heard: [JobNews?] = []
+        model.onNews = { heard.append($0) }
+        try await plan(model)
+        let old = try #require((heard.last ?? nil)?.plan)
+        model.change()
+        #expect(model.screen == .ask([photo]) && model.wish == "make notes")
+        #expect(!model.decide(old, isApproved: true), "the old plan is gone, also for the phone")
+        model.submit("copy the page as it is")
+        try await wait(model) { if case .review = $0 { true } else { false } }
+        #expect((heard.last ?? nil)?.plan != old)
+        model.cancel()
+        model.change()
+        #expect(model.screen == .idle)
+        model.drop([photo])
+        #expect(model.wish.isEmpty)
     }
 
     /// The phone answers a plan by its name, so an answer to an older one does nothing.

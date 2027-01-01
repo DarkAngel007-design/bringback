@@ -10,6 +10,18 @@ public struct SentText: Equatable, Sendable {
     public let text: String
     /// Only ever true for a web link. The other device then opens it as well.
     public let opens: Bool
+    public private(set) var calendarDay: String?
+    public private(set) var calendarTime: String?
+
+    public init?(calendar title: String, day: String, time: String?) {
+        guard !title.isEmpty, title.count <= 100,
+              day.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}/) != nil,
+              time == nil || time?.wholeMatch(of: /(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?/) != nil
+        else { return nil }
+        self.init(title)
+        calendarDay = day
+        calendarTime = time
+    }
 
     /// Nil if it is empty or too long. A link opens only if `opens` is asked for.
     public init?(_ text: String, opens: Bool = false) {
@@ -33,9 +45,12 @@ public struct SentText: Equatable, Sendable {
     }
 
     func message() throws -> Data {
-        try JSONSerialization.data(withJSONObject: [
+        var body: [String: Any] = ["text": text, "open": opens]
+        body["calendar_day"] = calendarDay
+        body["calendar_time"] = calendarTime
+        return try JSONSerialization.data(withJSONObject: [
             "v": 1, "type": "text.send", "id": "msg_" + UUID().uuidString.lowercased(),
-            "body": ["text": text, "open": opens]
+            "body": body
         ])
     }
 

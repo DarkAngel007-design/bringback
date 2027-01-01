@@ -20,6 +20,8 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `phone.ready` | Phone to Mac | I can take files now, at this port |
 | `phone.turn` | Mac to phone | I use you now, or you wait because I use another one of my saved phones |
 | `phone.take` | Phone to Mac | Use me from now on |
+| `battery.ask` | Mac to phone | How full are you? Tell me again whenever that changes |
+| `phone.battery` | Phone to Mac | My battery is this full, and it charges or not. Only after `battery.ask`, because an earlier Mac hangs up when it hears something new |
 | `drag.start` | Phone to Mac | A finger picked this up. Here is its name and a small picture |
 | `drag.move` | Phone to Mac | It is here now, and this far on its way to you |
 | `drag.end` | Phone to Mac | The finger let go, and it was dropped or not |
@@ -113,6 +115,8 @@ Messages about sliding, `job.status` and `anywhere.*` travel over that WebSocket
 2. If its state is `send`, `PUT /v1/files/<file_id>` with the bytes from `offset` on, and that offset in the header `Upload-Offset`. The answer is a `file.reply` again
 3. If the connection is lost, start again at step 1 with the same `file_id`
 4. If the person cancels, `DELETE /v1/files/<file_id>`. The receiver throws away what it has and answers 200 with `{"v":1}`, or 404 if it has no unfinished file with that ID from this device. A finished file stays
+
+An app that is older than `share_action` refuses an offer with it. The phone then offers the file again without it, and says that it was only saved. In the same way, an older phone answers 400 to a `text.send` with `calendar_day`, and the Mac tells the person to update it.
 
 | `file.reply` | Says |
 | --- | --- |

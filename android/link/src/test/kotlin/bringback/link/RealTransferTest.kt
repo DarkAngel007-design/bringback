@@ -208,6 +208,28 @@ class RealTransferTest {
         assertTrue(refused.message.contains("space"), refused.message)
     }
 
+    /** An older Mac does not know "open". For this one it is a wish that it does not know either. */
+    @Test
+    fun `a wish that the Mac does not know still brings the file`() = runBlocking {
+        val photo = object : FileSource by Memory("photo.jpg", byteArrayOf(1, 2, 3)) {
+            override val shareAction = "sing"
+        }
+        val file = FileSender.prepare(photo)
+        sender().send(file, { MacAddress("127.0.0.1", port) })
+        assertTrue(file.isOnlySaved)
+        assertContentEquals(byteArrayOf(1, 2, 3), visible().getValue("photo.jpg"))
+    }
+
+    @Test
+    fun `a wish that the Mac knows is kept`() = runBlocking {
+        val photo = object : FileSource by Memory("photo.jpg", byteArrayOf(1, 2, 3)) {
+            override val shareAction = "open"
+        }
+        val file = FileSender.prepare(photo)
+        sender().send(file, { MacAddress("127.0.0.1", port) })
+        assertTrue(!file.isOnlySaved && visible().keys == setOf("photo.jpg"))
+    }
+
     @Test
     fun `nothing is sent to a Mac with another key`() = runBlocking {
         RealMac().use { other ->

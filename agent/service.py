@@ -22,7 +22,7 @@ from pydantic_ai.exceptions import ModelAPIError
 from pydantic_ai.models import Model
 
 from agent.files import JobFile, collect
-from agent.model import local_model, warm_up
+from agent.model import selected_model, warm_up
 from agent.planner.ask import NotForMe, Question, plan_request
 from agent.planner.describe import describe, unused
 from agent.planner.plan import CannotDo, Plan, check_plan
@@ -198,7 +198,12 @@ class Service:
         )
 
     async def _ask(self, request: AskRequest) -> Answer:
-        plan = await plan_request(request.words, self._model, dt.datetime.now(), tries_fast=True)
+        plan = await plan_request(
+            request.words,
+            self._model,
+            dt.datetime.now(),
+            tries_fast=os.getenv("BRINGBACK_PROVIDER", "local") == "local",
+        )
         if isinstance(plan, CannotDo):
             return Declined(job_id=request.job_id, reason=plan.cannot_do)
         if isinstance(plan, NotForMe):
@@ -239,7 +244,7 @@ def main() -> None:
         answers.write(answer.model_dump_json() + "\n")
         answers.flush()
 
-    asyncio.run(Service(local_model(), send).serve(_lines(sys.stdin)))
+    asyncio.run(Service(selected_model(), send).serve(_lines(sys.stdin)))
     # Without this, a step that is still working in another program would keep us alive.
     os._exit(0)
 

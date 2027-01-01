@@ -1,0 +1,95 @@
+[
+  {
+    "say": "open spotify and get that song from before going again",
+    "right": false,
+    "seconds": 3.9,
+    "dollars": 0.0,
+    "answer": [
+      "Play the music in Spotify"
+    ]
+  },
+  {
+    "say": "i can't hear anything make the mac louder",
+    "right": true,
+    "seconds": 0.8,
+    "dollars": 0.0,
+    "answer": [
+      "Turn the volume up"
+    ]
+  },
+  {
+    "say": "somebody is calling me stop the music for a second",
+    "right": true,
+    "seconds": 0.8,
+    "dollars": 0.0,
+    "answer": [
+      "Pause the music"
+    ]
+  },
+  {
+    "say": "this song is boring give me another one",
+    "right": true,
+    "seconds": 0.8,
+    "dollars": 0.0,
+    "answer": [
+      "Skip to the next song"
+    ]
+  },
+  {
+    "say": "put the sound at thirty percent and open notes",
+    "right": true,
+    "seconds": 2.2,
+    "dollars": 0.0,
+    "answer": [
+      "Set the volume to 30%",
+      "Open Notes on the Mac"
+    ]
+  },
+  {
+    "say": "it's too loud in here",
+    "right": true,
+    "seconds": 1.3,
+    "dollars": 0.0,
+    "answer": [
+      "Turn the volume down"
+    ]
+  },
+  {
+    "say": "let's get some work done open vs code and terminal and put my music on",
+    "right": true,
+    "seconds": 3.2,
+    "dollars": 0.0,
+    "answer": [
+      "Open VS Code on the Mac",
+      "Open Terminal on the Mac",
+      "Play the music"
+    ]
+  },
+  {
+    "say": "show me flights to goa on google",
+    "right": true,
+    "seconds": 1.8,
+    "dollars": 0.0,
+    "answer": [
+      "Open https://www.google.com/travel/flights?destination=Goa on the Mac"
+    ]
+  },
+  {
+    "say": "play the album thriller from the second song on",
+    "right": true,
+    "seconds": 4.3,
+    "dollars": 0.0,
+    "answer": [
+      "It can't: The music tool cannot start a specific album or song - it can only control the music that was last heard (play, pause, skip)."
+    ]
+  },
+  {
+    "say": "make spotify the default player on my phone",
+    "right": true,
+    "seconds": 5.1,
+    "dollars": 0.0,
+    "answer": [
+      "It can't: I cannot change default app settings on your phone - my tools only control music playback, not system preferences."
+    ]
+  }
+]

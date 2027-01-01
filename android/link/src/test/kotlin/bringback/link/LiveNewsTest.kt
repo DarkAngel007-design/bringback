@@ -17,6 +17,8 @@ class LiveNewsTest {
         assertNull(LiveNews.read(example("invalid/control.state.json")))
         assertEquals(LiveNews.Turn(false), LiveNews.read(example("valid/phone.turn.json")))
         assertNull(LiveNews.read(example("invalid/phone.turn.json")))
+        assertEquals(LiveNews.Battery, LiveNews.read(example("valid/battery.ask.json")))
+        assertNull(LiveNews.read(example("invalid/battery.ask.json")))
         assertEquals(LiveNews.Unpaired, LiveNews.read(example("valid/pair.end.json")))
         assertNull(LiveNews.read(example("invalid/pair.end.json")))
         assertNull(LiveNews.read(example("invalid/anywhere.reply.json")))

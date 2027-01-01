@@ -6,13 +6,13 @@ import Testing
 @MainActor @Suite(.timeLimit(.minutes(1))) final class VoiceModelTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "Voice \(UUID())")
     private let suite = "voice \(UUID())"
-    private let ears = FakeEars()
-    private let hands = FakeHands()
+    let ears = FakeEars()
+    let hands = FakeHands()
     private var defaults: UserDefaults { UserDefaults(suiteName: suite) ?? .standard }
     /// Something that needs a yes.
-    private static let plans = planned(#"{"tool":"calendar_on_phone","args":{}}"#)
+    static let plans = planned(#"{"tool":"calendar_on_phone","args":{}}"#)
 
-    private static func planned(_ steps: String) -> String {
+    static func planned(_ steps: String) -> String {
         #"say '"type":"planned","plan":{"steps":["# + steps + #"]},"sentences":["The plan"],"unused":[]'"#
     }
 
@@ -25,21 +25,26 @@ import Testing
 
     /// `doing` is the window in which a follow-up with no name still counts. The real app waits seconds; the
     /// tests keep it short to stay quick, but long enough that a busy machine does not close it mid-test.
-    private func model(
-        ask: String = plans, first: Duration = .seconds(30), doing: Duration = .milliseconds(400)
+    func model(
+        ask: String = plans, first: Duration = .seconds(30), doing: Duration = .milliseconds(400),
+        time: HeldTime? = nil, choice: @escaping () -> BrainChoice? = { .standard }
     ) async throws -> VoiceModel {
         var pauses = VoiceModel.Pauses()
+        if let time { pauses.sleep = { await time.sleep($0) } }
         (pauses.more, pauses.retry, pauses.first) = (.milliseconds(60), .milliseconds(20), first)
         (pauses.doing, pauses.settled) = (doing, .milliseconds(60))
+        (pauses.careful, pauses.unfinished) = (.milliseconds(60), .milliseconds(60))
         let agent = AgentService(program: try FakeAgent.program(in: folder, ask: ask))
-        let model = VoiceModel(ears: ears, hands: hands, agent: agent, defaults: defaults, pauses: pauses)
+        let model = VoiceModel(
+            ears: ears, hands: hands, agent: agent, defaults: defaults, pauses: pauses, choice: choice
+        )
         await model.turn(on: true)
         try await until { self.ears.isListening }
         return model
     }
 
     /// Waits until it is true, or fails clearly instead of letting the suite's time limit end it with no clue.
-    private func until(
+    func until(
         _ isRight: () -> Bool, within: Duration = .seconds(30), _ line: Int = #line
     ) async throws {
         let end = ContinuousClock.now + within
@@ -50,7 +55,7 @@ import Testing
     }
 
     /// The words of every request that reached the agent.
-    private func asked() -> [String] {
+    func asked() -> [String] {
         let text = (try? String(contentsOf: folder.appending(path: "asked.txt"), encoding: .utf8)) ?? ""
         return text.split(separator: "\n").compactMap {
             let request = try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]
@@ -60,9 +65,9 @@ import Testing
 
     @Test func theNameAndARequestInOneBreathGiveAPlan() async throws {
         let model = try await model()
-        ears.say("Hey, bring back, play Spotify.")
+        ears.say("Hey, bring back, tidy Spotify.")
         try await until { model.screen == .plan(["The plan"]) }
-        #expect(asked() == ["play Spotify."])
+        #expect(asked() == ["tidy Spotify."])
         model.dismiss()
         #expect(model.screen == .idle)
     }
@@ -73,9 +78,9 @@ import Testing
         try await until { model.screen == .hearing("") }
         try await Task.sleep(for: .milliseconds(100))
         ears.say("Put the receipt on my phone")
-        ears.say("and play Spotify.")
+        ears.say("and tidy Spotify.")
         try await until { if case .plan = model.screen { true } else { false } }
-        #expect(asked() == ["Put the receipt on my phone and play Spotify."])
+        #expect(asked() == ["Put the receipt on my phone and tidy Spotify."])
     }
 
     @Test func wordsWithoutTheNameGoNowhere() async throws {
@@ -110,10 +115,10 @@ import Testing
 
     @Test func wordsSurviveWhenMacOSChangesItsMindAboutTheName() async throws {
         let model = try await model()
-        ears.begin("Hey bring back play Spotify")
-        ears.end("Hey, bringing back play Spotify.")
+        ears.begin("Hey bring back tidy Spotify")
+        ears.end("Hey, bringing back tidy Spotify.")
         try await until { !self.asked().isEmpty }
-        #expect(asked() == ["play Spotify"])
+        #expect(asked() == ["tidy Spotify"])
         model.dismiss()
     }
 
@@ -126,7 +131,11 @@ import Testing
         try await until { model.screen == .question("Which day?") }
         ears.say("On Tuesday.")
         try await until { if case .plan = model.screen { true } else { false } }
-        #expect(asked().last == "add dentist to my calendar. Which day? On Tuesday.")
+        let line = try #require(asked().last)
+        let turn = try JSONDecoder().decode([String: String].self, from: Data(line.utf8))
+        #expect(turn["previous"] == "add dentist to my calendar.")
+        #expect(turn["question"] == "Which day?")
+        #expect(turn["answer"] == "On Tuesday.")
     }
 
     @Test(arguments: ["Hey, bring back, never mind.", "Hey, bring back."])
@@ -143,10 +152,10 @@ import Testing
         ears.begin("Hey, bring back, open")
         try await until { model.screen == .hearing("open") }
         model.dismiss()
-        ears.end("Hey, bring back, play Spotify.")
+        ears.end("Hey, bring back, tidy Spotify.")
         try await Task.sleep(for: .milliseconds(150))
         #expect(model.screen == .idle && asked().isEmpty)
-        ears.say("Hey, bring back, play Spotify.")
+        ears.say("Hey, bring back, tidy Spotify.")
         try await until { model.screen != .idle }
     }
 
@@ -206,7 +215,7 @@ import Testing
         )
         await model.turn(on: true)
         try await until { self.ears.isListening }
-        ears.say("Hey, bring back, play Spotify.")
+        ears.say("Hey, bring back, tidy Spotify.")
         try await until { model.screen == .failed(.agentMissing) }
     }
 
@@ -233,7 +242,7 @@ import Testing
         let steps = #"{"tool":"open_app","args":{"name":"Word"}},{"tool":"text_to_phone","args":{"text":"Hi"}},"#
             + #"{"tool":"lock_mac","args":{}}"#
         let model = try await model(ask: Self.planned(steps))
-        ears.say("Hey, bring back, open Word, say hi to my phone and lock up.")
+        ears.say("Hey, bring back, I need Word, say hi to my phone and lock up.")
         try await until { self.hands.did.count == 3 }
         #expect(hands.did == ["open Microsoft Word", "send Hi", "lock"])
         try await until { model.screen == .idle }
@@ -242,7 +251,7 @@ import Testing
     @Test func oneStepThatMattersHoldsBackTheWholePlan() async throws {
         let steps = #"{"tool":"open_app","args":{"name":"Word"}},{"tool":"calendar_on_phone","args":{}}"#
         let model = try await model(ask: Self.planned(steps))
-        ears.say("Hey, bring back, open Word and add dentist to my calendar.")
+        ears.say("Hey, bring back, I need Word and the dentist in my calendar.")
         try await until { model.screen == .plan(["The plan"]) }
         try await Task.sleep(for: .milliseconds(100))
         #expect(hands.did.isEmpty)

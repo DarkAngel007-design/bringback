@@ -10,12 +10,16 @@ from typing import assert_never
 from agent.files import JobFile
 from agent.planner.actions import (
     CalendarOnPhone,
+    DraftEmail,
     FileToPhone,
     FindFile,
     LockMac,
     OpenApp,
     OpenFile,
     OpenLink,
+    PlayMusic,
+    SetVolume,
+    SurfaceAction,
     TextToPhone,
 )
 from agent.planner.plan import (
@@ -33,7 +37,18 @@ from agent.planner.plan import (
 )
 
 type Action = (
-    OpenApp | OpenLink | FindFile | OpenFile | FileToPhone | TextToPhone | CalendarOnPhone | LockMac
+    OpenApp
+    | OpenLink
+    | FindFile
+    | OpenFile
+    | FileToPhone
+    | TextToPhone
+    | DraftEmail
+    | CalendarOnPhone
+    | PlayMusic
+    | SurfaceAction
+    | SetVolume
+    | LockMac
 )
 
 
@@ -109,10 +124,31 @@ def _describe_action(step: Action, source: str) -> str:
             return f"Put {source} on your phone"
         case TextToPhone():
             return f"Put this on your phone: {step.args.text}"
+        case SurfaceAction():
+            a = step.args
+            return f"{a.target}: {a.operation} {a.label} {a.value}".strip()
+        case DraftEmail():
+            return f"Open an email draft: {step.args.subject or '(no subject)'}"
         case CalendarOnPhone():
             day = f"{step.args.day:%A}, {step.args.day.day} {step.args.day:%B %Y}"
             time = f" at {step.args.time:%H:%M}" if step.args.time else ""
-            return f"Add “{step.args.title}” to the calendar on your phone, {day}{time}"
+            return f"Prepare “{step.args.title}” in the calendar on your phone, {day}{time}"
+        case PlayMusic():
+            words = {
+                "play": "Play the music",
+                "pause": "Pause the music",
+                "next": "Skip to the next song",
+                "previous": "Go back one song",
+            }
+            return words[step.args.wish] + (f" in {step.args.app}" if step.args.app else "")
+        case SetVolume():
+            if step.args.percent is not None:
+                return f"Set the volume to {step.args.percent}%"
+            return {
+                "louder": "Turn the volume up",
+                "quieter": "Turn the volume down",
+                "mute": "Mute the Mac",
+            }.get(step.args.wish, "Turn the sound back on")
         case LockMac():
             return "Lock the Mac. You unlock it yourself"
         case _:

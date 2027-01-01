@@ -134,6 +134,8 @@ private struct NoScreen: ScreenSource {
         input.mayPoint = false
         #expect(await model.screen(request) != nil && model.problem == .mayNotPoint)
         input.mayPoint = true
+        model.refreshPermissions()
+        #expect(model.problem == nil && input.questions == 0)
         #expect(await model.screen(request) != nil && model.problem == nil && input.questions == 0)
     }
 

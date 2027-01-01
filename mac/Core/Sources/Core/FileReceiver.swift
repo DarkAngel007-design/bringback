@@ -10,6 +10,7 @@ public actor FileReceiver {
         /// `progress` goes from 0 to 1, and is reported at most once per percent.
         case arriving(id: String, name: String, progress: Double)
         case saved(id: String, URL)
+        case requested(URL, String)
         /// It stopped. The phone usually comes back and continues.
         case stopped(id: String)
     }
@@ -157,6 +158,7 @@ public actor FileReceiver {
                 arriving[id] = nil
                 markDone(id)
                 report(.saved(id: id, url))
+                if let action = file.offer.shareAction { report(.requested(url, action)) }
                 return .done
             }
         } catch IncomingFile.Failure.replaced {

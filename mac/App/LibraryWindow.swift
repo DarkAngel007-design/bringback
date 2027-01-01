@@ -250,7 +250,8 @@ private struct WideView: View {
 extension WindowModels {
     var status: String {
         if pairing.phone == nil { return "No phone yet" }
-        return presence.isHere ? "Connected" : "Not in reach"
+        guard presence.isHere else { return "Not in reach" }
+        return presence.battery.map { "Connected, battery \($0.now.level)%" } ?? "Connected"
     }
 }
 

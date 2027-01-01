@@ -26,8 +26,10 @@ actor MacFiles {
         guard !parts.isEmpty else { return .none }
         askOnce()
         let known = search(parts.map { "kMDItemFSName == \"*\($0)*\"cd" })
-        let named = FileWords.best(Array(Set(known + listed(for: words))), for: words)
+        let named = FileWords.best(Array(Set(known + listed { FileWords.fits($0, words) })), for: words)
         if !named.isEmpty { return FoundFiles(named, isByName: true) }
+        let close = listed { FileWords.isClose($0, words) }
+        if !close.isEmpty { return FoundFiles(FileWords.newest(close), isByName: false, isClose: true) }
         let inside = search(parts.map { "kMDItemTextContent == \"\($0)*\"cd" })
         return FoundFiles(FileWords.newest(inside), isByName: false)
     }
@@ -66,7 +68,7 @@ actor MacFiles {
 
     /// Spotlight can take minutes to notice a file that has just been downloaded. So this also looks by itself, but
     /// only near the top, where new files are.
-    private func listed(for words: String) -> [FoundFile] {
+    private func listed(_ isWanted: (String) -> Bool) -> [FoundFile] {
         folders.flatMap { folder -> [FoundFile] in
             let all = FileManager.default.enumerator(
                 at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants]
@@ -75,7 +77,7 @@ actor MacFiles {
             while let url = all?.nextObject() as? URL {
                 if all?.level == Self.deepest { all?.skipDescendants() }
                 // Only the name at first, because looking at every file takes long.
-                if FileWords.fits(url.lastPathComponent, words), let file = found(url) { fitting.append(file) }
+                if isWanted(url.lastPathComponent), let file = found(url) { fitting.append(file) }
             }
             return fitting
         }

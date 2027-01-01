@@ -8,6 +8,28 @@ Versions follow [semantic versioning](https://semver.org).
 
 - Photos of whoever was at the locked Mac can be shared or saved from the phone. What happened, the exact time and the time zone stand below the photo. Saving also keeps the original, unchanged (decision 087)
 - A round button on the phone's home screen makes the app light, dark, or the same as the phone (decision 088)
+- "Hey Bringback" plays, pauses and skips music in Spotify or Music, changes the volume, opens folders, quits apps, searches the web, and says how full the battery is. None of that needs a plan (decision 090)
+- "Send this to my phone: …" passes on the text word for word, whatever it says, and typing mistakes in apps, files and commands are forgiven (decision 092)
+- The menu on the Mac shows how full the phone's battery is and whether it charges. When the phone is out of reach, it shows the last level and when that was (decision 093)
+- In Finder, right-click one or more files and choose **Services → Send to Android with Bringback** to send them to the selected phone. Bringback opens if needed
+- **Change** beside every plan at the notch: correct your request with the keyboard, and get a new plan (decision 091)
+- Cloud models with your own API key, from OpenAI, OpenRouter, Anthropic or Google. The key stays in the Keychain. Nothing is chosen for you: the first request that needs a model asks you to pick one, and every plan says which model made it and who receives your words (decision 094)
+- The agent can open an email draft. After a yes, it can also use buttons and fields in other apps and websites, but never one that sends right away or buys. Scheduling a mail asks twice (decision 095)
+- Calendar entries from a request open on the phone, where you check and save them. A phone with an earlier version is named as the reason if it cannot take them
+- When you share files from the phone, you choose whether the Mac opens, transcribes or only saves them. A Mac with an earlier version still saves them, and the phone says so. Links still open right away
+
+### Changed
+
+- "Hey Bringback" no longer loses the rest of a sentence after a breath. What is clear happens while the person still talks, and the rest follows (decision 089)
+- It listens on while music plays
+
+### Fixed
+
+- After a breath, the end of a request could turn into nonsense or be lost
+- Buttons in messages at the notch did nothing, such as OK, Continue and Open Settings, and a second one called Close had taken their place
+- The phone as microphone could stay unheard until it was chosen a second time
+- "On Friday" could become a Saturday, or the Friday after
+- The model could add "Lock the Mac" to a request that had nothing to do with it
 
 ## 0.1.0-beta.5, 2026-12-28
 

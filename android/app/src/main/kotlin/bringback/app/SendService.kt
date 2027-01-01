@@ -59,7 +59,9 @@ class SendService : Service() {
         opening++
         scope.launch {
             // Asking other apps for the names can take a while.
-            val files = withContext(Dispatchers.IO) { SharedFiles.open(this@SendService, uris, text) }
+            val files = withContext(Dispatchers.IO) {
+                SharedFiles.open(this@SendService, uris, text, intent?.getStringExtra("share_action"))
+            }
             opening--
             bringback.queue.add(files)
             update(bringback.queue.files.value)

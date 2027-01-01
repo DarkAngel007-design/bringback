@@ -1,0 +1,97 @@
+[
+  {
+    "say": "um can you open safari and uh the notes app",
+    "right": true,
+    "seconds": 3.2,
+    "dollars": 0.008968199999999999,
+    "answer": [
+      "Open Safari on the Mac",
+      "Open Notes on the Mac"
+    ]
+  },
+  {
+    "say": "hey put my fee receipt on my phone please",
+    "right": true,
+    "seconds": 3.6,
+    "dollars": 0.0092882,
+    "answer": [
+      "Look on the Mac for the file “fee receipt”",
+      "Put the file from step 1 on your phone"
+    ]
+  },
+  {
+    "say": "okay so i'm going out so just put the hotel booking on my phone and yeah lock the mac",
+    "right": true,
+    "seconds": 3.6,
+    "dollars": 0.010084200000000001,
+    "answer": [
+      "Look on the Mac for the file “hotel booking”",
+      "Put the file from step 1 on your phone",
+      "Lock the Mac. You unlock it yourself"
+    ]
+  },
+  {
+    "say": "open spot if i",
+    "right": true,
+    "seconds": 3.3,
+    "dollars": 0.008364199999999999,
+    "answer": [
+      "Open Spotify on the Mac"
+    ]
+  },
+  {
+    "say": "open get hub in the browser",
+    "right": true,
+    "seconds": 3.1,
+    "dollars": 0.0083202,
+    "answer": [
+      "Open https://github.com on the Mac"
+    ]
+  },
+  {
+    "say": "open the lecture for slides",
+    "right": true,
+    "seconds": 3.3,
+    "dollars": 0.0091882,
+    "answer": [
+      "Look on the Mac for the file “lecture slides”",
+      "Open the file from step 1 on the Mac"
+    ]
+  },
+  {
+    "say": "add dentist to my calendar on tuesday no sorry wednesday at four thirty pm",
+    "right": true,
+    "seconds": 3.3,
+    "dollars": 0.008956200000000001,
+    "answer": [
+      "Add “Dentist” to the calendar on your phone, Wednesday, 30 December 2026 at 16:30"
+    ]
+  },
+  {
+    "say": "open mail actually no don't open mail open the calendar app",
+    "right": true,
+    "seconds": 3.2,
+    "dollars": 0.0085202,
+    "answer": [
+      "Open Calendar on the Mac"
+    ]
+  },
+  {
+    "say": "put the gym in my calendar",
+    "right": true,
+    "seconds": 3.2,
+    "dollars": 0.0080362,
+    "answer": [
+      "It asks: Which day should I put the gym in your calendar, and at what time?"
+    ]
+  },
+  {
+    "say": "uh tell my mom i'll be late",
+    "right": true,
+    "seconds": 3.1,
+    "dollars": 0.0082722,
+    "answer": [
+      "It can't: I can't send messages to other people, so you'll need to tell your mom yourself."
+    ]
+  }
+]

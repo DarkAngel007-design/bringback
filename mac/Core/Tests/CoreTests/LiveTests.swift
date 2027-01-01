@@ -18,10 +18,12 @@ import Testing
         #expect(LiveMessage(json: try example("valid/drag.move.json"))
             == .dragMoved(id: "drag_7Hk2", across: 0.42, out: 0.8))
         #expect(LiveMessage(json: try example("valid/pair.end.json")) == .unpaired)
+        #expect(LiveMessage(json: try example("valid/phone.battery.json"))
+            == .battery(PhoneBattery(level: 82, isCharging: true)))
         #expect(LiveMessage(json: try example("valid/drag.end.json")) == .dragEnded(id: "drag_7Hk2", dropped: true))
     }
 
-    @Test(arguments: ["phone.ready", "drag.start", "drag.move", "drag.end", "pair.end"])
+    @Test(arguments: ["phone.ready", "drag.start", "drag.move", "drag.end", "pair.end", "phone.battery"])
     func refusesTheInvalidExamples(type: String) throws {
         #expect(LiveMessage(json: try example("invalid/\(type).json")) == nil)
     }
@@ -33,6 +35,9 @@ import Testing
         #"{"v":1,"type":"phone.ready","id":"msg_01HZX","body":{"port":80,"host":"10.0.0.1"}}"#,
         #"{"v":1,"type":"drag.end","id":"msg_01HZX","body":{"drag_id":"drag_7Hk2","dropped":1}}"#,
         #"{"v":1,"type":"drag.start","id":"msg_01HZX","body":{"drag_id":"drag_7Hk2","name":"../x","count":1}}"#,
+        #"{"v":1,"type":"phone.battery","id":"msg_01HZX","body":{"level":-1,"charging":true}}"#,
+        #"{"v":1,"type":"phone.battery","id":"msg_01HZX","body":{"level":50,"charging":1}}"#,
+        #"{"v":1,"type":"phone.battery","id":"msg_01HZX","body":{"level":50}}"#,
         "nonsense"
     ])
     func refusesWhatNoSchemaAllows(text: String) {

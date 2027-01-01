@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "type": "phone.battery",
+  "id": "msg_01HZX4BATTERY",
+  "body": {
+    "level": 82,
+    "charging": true
+  }
+}

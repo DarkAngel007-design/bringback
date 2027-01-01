@@ -28,6 +28,9 @@ public sealed interface LiveMessage {
     /** How the Mac finds this phone from anywhere: its key in iroh. */
     public data class Anywhere(val id: String) : LiveMessage
 
+    /** How full this phone is, from 0 to 100. Only after [LiveNews.Battery], because an earlier Mac hangs up on it. */
+    public data class Battery(val level: Int, val isCharging: Boolean) : LiveMessage
+
     /** For the Mac's pointer or keyboard, with the token of an open control. */
     public data class Input(val token: String, val what: ControlInput) : LiveMessage
 
@@ -60,6 +63,9 @@ private class EmptyBody
 
 @Serializable
 private data class AnywhereHello(val id: String)
+
+@Serializable
+private data class BatteryBody(val level: Int, val charging: Boolean)
 
 @Serializable
 private data class ReadyBody(val port: Int)
@@ -96,6 +102,7 @@ internal fun LiveMessage.encode(): String = when (this) {
     is LiveMessage.DragMove -> wrap("drag.move", MoveBody(dragId, share(across), share(out)))
     is LiveMessage.DragEnd -> wrap("drag.end", EndBody(dragId, dropped))
     is LiveMessage.Anywhere -> wrap("anywhere.hello", AnywhereHello(id))
+    is LiveMessage.Battery -> wrap("phone.battery", BatteryBody(level.coerceIn(0, 100), isCharging))
     is LiveMessage.Input -> wrap("control.input", what.body(token))
     LiveMessage.Take -> wrap("phone.take", EmptyBody())
     LiveMessage.Unpaired -> wrap(UNPAIRED, EmptyBody())

@@ -77,6 +77,7 @@ func toneFeed(seconds: Double) -> ScreenFeed {
 @MainActor func tryMicrophone(seconds: Double) async throws -> [String: Any] {
     guard PhoneMicrophone.isInstalled else { return ["error": "no driver"] }
     let listener = try Listener()
+    defer { PhoneMicrophone.giveBack() }
     do { try await PhoneMicrophone().play(toneFeed(seconds: seconds)) } catch {
         return ["error": "\(error)", "heard": listener.stop()]
     }

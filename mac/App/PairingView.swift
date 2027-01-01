@@ -7,6 +7,8 @@ struct PairingView: View {
     let pairing: PairingModel
     /// Whether the phone in use is connected right now.
     let isHere: Bool
+    /// Of the phone in use.
+    var battery: PresenceModel.Battery?
     /// The other saved phones that are in reach.
     var waiting: Set<Fingerprint> = []
 
@@ -22,7 +24,7 @@ struct PairingView: View {
             )
             Actions(main: "Show QR Code") { await pairing.showCode() }
         case .paired:
-            SavedPhonesView(pairing: pairing, isHere: isHere, waiting: waiting)
+            SavedPhonesView(pairing: pairing, isHere: isHere, battery: battery, waiting: waiting)
         case .confirmUnpair(let phone):
             Message(
                 symbol: "smartphone",
@@ -47,6 +49,7 @@ struct PairingView: View {
 private struct SavedPhonesView: View {
     let pairing: PairingModel
     let isHere: Bool
+    let battery: PresenceModel.Battery?
     let waiting: Set<Fingerprint>
 
     var body: some View {
@@ -59,6 +62,7 @@ private struct SavedPhonesView: View {
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
         .animation(.snappy, value: pairing.saved)
         .animation(.default, value: isHere)
+        .animation(.default, value: battery?.now)
         .animation(.default, value: waiting)
         HStack {
             Spacer()
@@ -81,6 +85,7 @@ private struct SavedPhonesView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
+                    if isInUse, isHere, let battery { PhoneBatteryView(battery: battery.now) }
                     Circle().fill(isNear(phone) ? .green : .gray.opacity(0.5)).frame(width: 8, height: 8)
                 }
                 .contentShape(.rect)
@@ -110,7 +115,11 @@ private struct SavedPhonesView: View {
     }
 
     private func state(of phone: PairedPhone) -> String {
-        if phone == pairing.phone { return isHere ? "Connected" : "Not in reach. Files wait until it is back." }
+        if phone == pairing.phone {
+            if isHere { return "Connected" }
+            let parts = ["Not in reach.", battery?.lastSeen, "Files wait until it is back."]
+            return parts.compactMap(\.self).joined(separator: " ")
+        }
         return waiting.contains(phone.fingerprint) ? "In reach. Click to use it." : "Not in reach"
     }
 }

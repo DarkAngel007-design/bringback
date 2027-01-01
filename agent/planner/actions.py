@@ -7,9 +7,9 @@ The text under each class name is what the model reads to choose the right tool.
 """
 
 import datetime as dt
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, ClassVar, Literal, Self
 
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, model_validator
 
 from agent.planner.step import BaseStep, Kind, NoArgs, Strict
 
@@ -38,6 +38,13 @@ class WordsArgs(Strict):
 
 class TextArgs(Strict):
     text: str = Field(min_length=1, max_length=4000, pattern=r"\S")
+
+
+class DraftArgs(Strict):
+    surface: Literal["default", "gmail"] = Field(description="Gmail only if explicitly requested")
+    recipient: str = Field(default="", max_length=254, pattern=r"^([^@\s,;:?&#]+@[^@\s,;:?&#]+)?$")
+    subject: str = Field(default="", max_length=300)
+    body: str = Field(default="", max_length=4000)
 
 
 class EntryArgs(Strict):
@@ -106,6 +113,39 @@ class FileToPhone(FileAction):
     args: NoArgs = NoArgs()
 
 
+class SurfaceArgs(Strict):
+    target: Annotated[
+        Line, Field(max_length=150, description="Exact Mac app name or website hostname")
+    ]
+    operation: Literal["press", "fill", "focus", "schedule"]
+    label: Annotated[Line, Field(max_length=120, description="Visible accessibility label")]
+    value: str = Field(
+        default="", max_length=4000, description="Fill text or local ISO date and time for schedule"
+    )
+
+    @model_validator(mode="after")
+    def valid_operation(self) -> Self:
+        if (self.operation in {"fill", "schedule"}) != bool(self.value.strip()):
+            raise ValueError("Only fill and schedule require values")
+        if self.operation == "schedule":
+            dt.datetime.strptime(self.value, "%Y-%m-%dT%H:%M")
+        return self
+
+
+class SurfaceAction(Action):
+    """Use a named control in a website or Mac app. Schedule commits delayed mail only."""
+
+    tool: Literal["surface_action"]
+    args: SurfaceArgs
+
+
+class DraftEmail(Action):
+    """Opens an editable draft. Leave fields empty at a handoff. Never sends or schedules mail."""
+
+    tool: Literal["draft_email"]
+    args: DraftArgs
+
+
 class TextToPhone(Action):
     """Puts a text or a link on the person's own phone, for them to read. Nobody else gets it."""
 
@@ -114,10 +154,43 @@ class TextToPhone(Action):
 
 
 class CalendarOnPhone(Action):
-    """Adds one entry to the calendar on the person's phone."""
+    """Prepares an entry in the phone calendar. The person reviews and saves it there."""
 
     tool: Literal["calendar_on_phone"]
     args: EntryArgs
+
+
+class MusicArgs(Strict):
+    wish: Literal["play", "pause", "next", "previous"]
+    app: Literal["Spotify", "Music"] | None = Field(
+        default=None, description="Leave out if none was named"
+    )
+
+
+class PlayMusic(Action):
+    """Goes on with the music that was last heard, pauses it, or skips a song. It cannot choose a
+    song, an artist or a playlist."""
+
+    tool: Literal["play_music"]
+    args: MusicArgs
+
+
+class VolumeArgs(Strict):
+    wish: Literal["louder", "quieter", "mute", "unmute", "set"]
+    percent: int | None = Field(default=None, ge=0, le=100, description="Only with set")
+
+    @model_validator(mode="after")
+    def fits(self) -> Self:
+        if (self.wish == "set") != (self.percent is not None):
+            raise ValueError("percent belongs to set, and set needs it")
+        return self
+
+
+class SetVolume(Action):
+    """Changes how loud the Mac is."""
+
+    tool: Literal["set_volume"]
+    args: VolumeArgs
 
 
 class LockMac(Action):
@@ -133,10 +206,14 @@ class LockMac(Action):
 ACTIONS = (
     "open_app",
     "open_link",
+    "draft_email",
+    "surface_action",
     "find_file",
     "open_file",
     "file_to_phone",
     "text_to_phone",
     "calendar_on_phone",
+    "play_music",
+    "set_volume",
     "lock_mac",
 )

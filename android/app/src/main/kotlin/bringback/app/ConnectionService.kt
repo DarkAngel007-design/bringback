@@ -12,12 +12,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PersistableBundle
@@ -71,6 +73,17 @@ class ConnectionService : Service() {
     @Volatile
     private var isWaitingLine = false
 
+    private val battery = BatteryWatch { bringback.line?.say(it) }
+
+    /** Android only says it to apps that run anyway, and wakes none for it. */
+    private val batteryNews = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = battery.changed(
+            intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+            intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1),
+            intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        )
+    }
+
     /** The last state of a job that the person has seen or heard of. */
     private var told: JobState? = null
 
@@ -119,6 +132,8 @@ class ConnectionService : Service() {
             registerNetworkCallback(request, wifi)
             registerDefaultNetworkCallback(internet)
         }
+        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        ContextCompat.registerReceiver(this, batteryNews, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -193,6 +208,8 @@ class ConnectionService : Service() {
                         scope.launch { bringback.anywhere.close() }
                     }
                     isWaitingLine = false
+                    // In this order, because the question comes on the same line.
+                    scope.launch { battery.lineOpened() }
                     opened()
                     // Each time, because the person may have turned it on at the Mac by now.
                     scope.launch(Dispatchers.IO) { line.say(LiveMessage.Anywhere(bringback.anywhere.id())) }
@@ -252,6 +269,19 @@ class ConnectionService : Service() {
 
     /** Into the clipboard. Android allows writing at any time, and only reading needs an app in front. */
     private fun copy(sent: SentText) {
+        sent.calendarDay?.let { day ->
+            val time = sent.calendarTime?.let(java.time.LocalTime::parse)
+            val date = java.time.LocalDate.parse(day)
+            val zone = if (time == null) java.time.ZoneOffset.UTC else java.time.ZoneId.systemDefault()
+            val begin = date.atTime(time ?: java.time.LocalTime.MIDNIGHT).atZone(zone).toInstant().toEpochMilli()
+            val intent = Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
+                .putExtra(android.provider.CalendarContract.Events.TITLE, sent.text)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, time == null)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            offerIntent(intent, "Review calendar entry", sent.text)
+            return
+        }
         val clip = ClipData.newPlainText(getString(R.string.arrived_text), sent.text)
         if (sent.isCode) {
             // Keeps it out of the little preview that Android shows.
@@ -271,6 +301,10 @@ class ConnectionService : Service() {
     /** Opens it right away while the person looks at this app. Otherwise Android wants a tap first. */
     private fun offerLink(link: String) {
         val view = Intent(Intent.ACTION_VIEW, link.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        offerIntent(view, getString(R.string.link_from_mac), link)
+    }
+
+    private fun offerIntent(view: Intent, title: String, detail: String) {
         if (bringback.watchers > 0) {
             try {
                 return startActivity(view)
@@ -278,11 +312,11 @@ class ConnectionService : Service() {
                 Log.w(TAG, "No app opens links", error)
             }
         }
-        val open = PendingIntent.getActivity(this, link.hashCode(), view, PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, detail.hashCode(), view, PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, ARRIVED)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.link_from_mac))
-            .setContentText(link)
+            .setContentTitle(title)
+            .setContentText(detail)
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
@@ -293,6 +327,7 @@ class ConnectionService : Service() {
         when (news) {
             is LiveNews.Anywhere -> scope.launch(Dispatchers.IO) { bringback.anywhere.mac = news.id }
             is LiveNews.Turn -> turn(news.isActive)
+            LiveNews.Battery -> scope.launch { battery.asked() }
             LiveNews.Unpaired -> scope.launch(Dispatchers.IO) { bringback.macLeft(mac) }
             is LiveNews.Job -> bringback.jobState.value = news.state
             is LiveNews.Display -> scope.launch {
@@ -495,6 +530,7 @@ class ConnectionService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(batteryNews)
         getSystemService(ConnectivityManager::class.java).run {
             unregisterNetworkCallback(wifi)
             unregisterNetworkCallback(internet)

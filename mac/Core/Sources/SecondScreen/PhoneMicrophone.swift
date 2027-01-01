@@ -2,6 +2,7 @@ import AppModel
 import AudioToolbox
 import Core
 import Foundation
+import os
 
 /// The phone's voice as a microphone of this Mac, for every app. It needs our driver. See decision 069.
 @MainActor
@@ -14,15 +15,20 @@ public final class PhoneMicrophone {
 
     public init() {}
 
-    /// Plays the voice until it is over. Every app hears the phone meanwhile, and then the microphone from before.
+    /// Whether macOS uses it.
+    public nonisolated static var isUsed: Bool {
+        guard let device = SoundDevices.find(uid: uid) else { return false }
+        return SoundDevices.input == device
+    }
+
+    /// Plays the voice until it is over. Every app hears the phone meanwhile, until `giveBack`.
     public func play(_ feed: ScreenFeed) async throws {
         guard let device = SoundDevices.find(uid: Self.uid) else { throw VoicePlayer.Failure(what: "no driver") }
-        defer { Self.giveBack() }
         try await playVoice(feed) {
             let player = try VoicePlayer(device: Self.uid)
             // Only once it plays, so that no app hears a microphone without a voice.
             if SoundDevices.input != device { takeOver(device) }
-            return player
+            return MeasuredPlayer(player)
         }
     }
 
@@ -34,7 +40,7 @@ public final class PhoneMicrophone {
     }
 
     /// Somebody who has chosen another one meanwhile keeps it.
-    fileprivate static func giveBack() {
+    public static func giveBack() {
         guard let uid = UserDefaults.standard.string(forKey: key) else { return }
         UserDefaults.standard.removeObject(forKey: key)
         if let ours = SoundDevices.find(uid: Self.uid), SoundDevices.input == ours {
@@ -47,6 +53,34 @@ public final class PhoneMicrophone {
 @MainActor public func putMacSoundBack() {
     PhoneMicrophone.giveBack()
     OwnSpeaker.giveBackAfterCrash()
+}
+
+/// Writes down whether the phone sends a voice at all. Only how loud it is, and nothing of what is said.
+private final class MeasuredPlayer: VoicePlaying {
+    private let player: VoicePlayer
+    private var heard = 0
+    private var loudest = 0
+
+    init(_ player: VoicePlayer) { self.player = player }
+
+    func play(_ voice: Data) -> VoiceBacklog.Step {
+        if heard < Voice.rate * 3 {
+            for index in stride(from: 0, to: voice.count - 1, by: 2) {
+                let low = UInt16(voice[voice.startIndex + index]), high = UInt16(voice[voice.startIndex + index + 1])
+                loudest = max(loudest, Int(Int16(bitPattern: high << 8 | low).magnitude))
+            }
+            heard += voice.count / 2
+            if heard >= Voice.rate * 3 {
+                let isUsed = PhoneMicrophone.isUsed
+                Logger(subsystem: AppInfo.name, category: "sound").notice(
+                    "After 3 seconds: loudest \(self.loudest, privacy: .public), used: \(isUsed, privacy: .public)"
+                )
+            }
+        }
+        return player.play(voice)
+    }
+
+    func stop() { player.stop() }
 }
 
 /// Plays a voice into one device, and stays there.

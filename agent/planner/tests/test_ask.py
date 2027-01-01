@@ -134,7 +134,7 @@ def test_it_thinks_about_everything_else(hasty: dict[str, Any]) -> None:
     ],
 )
 def test_it_thinks_about_times_conditions_and_second_thoughts(words: str) -> None:
-    script = Script(GOING_OUT)
+    script = Script(steps(step("s1", "open_app", name="Mail")))
     ask_fast(script, words)
     assert script.thought == [True]
 
@@ -181,6 +181,9 @@ def test_an_empty_or_endless_request_never_reaches_the_model(words: str) -> None
         step("s1", "open_app", "file_01", name="Safari"),
         step("s1", "file_to_phone"),
         step("s1", "lock_mac", force=True),
+        step("s1", "play_music", wish="delete"),
+        step("s1", "set_volume", wish="set"),
+        step("s1", "set_volume", wish="louder", percent=500),
         step("s1", "run_command", command="ls"),
         step("s1", "delete_file", "file_01"),
     ],
@@ -202,7 +205,11 @@ def test_every_action_is_described_in_plain_words() -> None:
             step("s6", "text_to_phone", text="Milk"),
             step("s7", "calendar_on_phone", title="Gym", day="2026-12-28", time="18:00"),
             step("s8", "calendar_on_phone", title="Rent", day="2027-01-01"),
-            step("s9", "lock_mac"),
+            step("s9", "play_music", wish="next", app="Spotify"),
+            step("s10", "set_volume", wish="set", percent=30),
+            step("s11", "lock_mac"),
+            step("s12", "draft_email", surface="default", subject="Synthetic agenda"),
+            step("s13", "surface_action", target="example.org", operation="focus", label="Search"),
         )
     )
     assert {s.tool for s in plan.steps} == set(ACTIONS), "a new action needs a sentence here"
@@ -213,7 +220,126 @@ def test_every_action_is_described_in_plain_words() -> None:
         "Open the file from step 3 on the Mac",
         "Put the file from step 3 on your phone",
         "Put this on your phone: Milk",
-        "Add “Gym” to the calendar on your phone, Monday, 28 December 2026 at 18:00",
-        "Add “Rent” to the calendar on your phone, Friday, 1 January 2027",
+        "Prepare “Gym” in the calendar on your phone, Monday, 28 December 2026 at 18:00",
+        "Prepare “Rent” in the calendar on your phone, Friday, 1 January 2027",
+        "Skip to the next song in Spotify",
+        "Set the volume to 30%",
         "Lock the Mac. You unlock it yourself",
+        "Open an email draft: Synthetic agenda",
+        "example.org: focus Search",
     ]
+
+
+@pytest.mark.parametrize("words", ["show me flights to Goa", "open Notes", "play the music"])
+def test_it_never_locks_the_mac_unless_somebody_wants_that(words: str) -> None:
+    opens = step("s1", "open_app", name="Notes")
+    script = Script(steps(opens, step("s2", "lock_mac")), steps(opens))
+    plan = ask(script, words)
+    assert isinstance(plan, Plan)
+    assert [s.tool for s in plan.steps] == ["open_app"]
+    assert "Nobody asked to lock" in script.complaint
+
+
+@pytest.mark.parametrize("words", ["lock it", "I'm leaving", "I'm going out, get it ready"])
+def test_it_may_lock_when_the_person_leaves(words: str) -> None:
+    assert isinstance(ask(Script(steps(step("s1", "lock_mac"))), words), Plan)
+
+
+@pytest.mark.parametrize(
+    ("words", "day", "is_right"),
+    [
+        ("gym on Friday at seven", "2027-01-01", True),
+        ("gym on Friday at seven", "2027-01-02", False),
+        ("gym on Friday at seven", "2027-01-08", False),
+        ("gym on Tuesday, no sorry, Wednesday", "2026-12-30", True),
+        ("gym on Mondays and Fridays", "2026-12-28", True),
+        ("gym next Friday", "2027-01-08", True),
+        ("gym next Friday", "2027-01-09", False),
+        ("gym on Friday the week after", "2027-01-08", True),
+        ("gym on the first", "2027-01-01", True),
+    ],
+)
+def test_an_entry_is_on_the_day_that_was_named(words: str, day: str, is_right: bool) -> None:
+    right = steps(step("s1", "calendar_on_phone", title="Gym", day="2027-01-01"))
+    script = Script(steps(step("s1", "calendar_on_phone", title="Gym", day=day)), right)
+    plan = ask(script, words)
+    assert isinstance(plan, Plan)
+    assert len(script.asked) == (1 if is_right else 2)
+    if not is_right:
+        assert "Friday, 2027-01-01" in script.complaint
+
+
+def test_draft_uses_requested_surface_and_preserves_manual_handoff() -> None:
+    wrong = steps(step("s1", "draft_email", surface="gmail", subject="", body=""))
+    right = steps(step("s1", "draft_email", surface="default", subject="", body=""))
+    script = Script(wrong, right)
+    answer = ask(script, "Open a new email draft. Stop there, I will type it myself.")
+    assert answer == Plan.model_validate(right)
+
+
+def test_manual_composition_rejects_model_written_body() -> None:
+    wrong = steps(step("s1", "draft_email", surface="default", body="Unrequested body."))
+    right = steps(step("s1", "draft_email", surface="default"))
+    script = Script(wrong, right)
+    assert ask(script, "Open a draft. I'll type the body myself.") == Plan.model_validate(right)
+
+
+def test_named_stopping_point_prevents_later_steps() -> None:
+    first = step("s1", "surface_action", target="example.org", operation="press", label="Compose")
+    extra = step(
+        "s2",
+        "surface_action",
+        target="example.org",
+        operation="fill",
+        label="To",
+        value="fixture@example.org",
+    )
+    script = Script(steps(first, extra), steps(first))
+    assert ask(script, "Stop after clicking Compose.") == Plan.model_validate(steps(first))
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "Schedule delivery tomorrow but stop before confirming.",
+        "Save as a draft only.",
+        "Don't schedule it.",
+        "Open this draft and let me type the body.",
+    ],
+)
+def test_no_commit_at_handoff(words: str) -> None:
+    target = "mail.example.org"
+    first = step("s1", "surface_action", target=target, operation="focus", label="Body")
+    commit = step(
+        "s2",
+        "surface_action",
+        target=target,
+        operation="schedule",
+        label="Schedule send",
+        value="2030-01-01T10:00",
+    )
+    script = Script(steps(first, commit), steps(first))
+    assert ask(script, words) == Plan.model_validate(steps(first))
+
+
+def test_scheduling_rejects_immediate_send_and_past_times() -> None:
+    def action(operation: str, label: str, value: str = "") -> dict[str, Any]:
+        return steps(
+            step(
+                "s1", "surface_action", target="Mail", operation=operation, label=label, value=value
+            )
+        )
+
+    good = action("schedule", "Send Later", "2026-12-28T10:00")
+    script = Script(
+        action("press", "Send"), action("schedule", "Send Later", "2025-12-28T10:00"), good
+    )
+    assert ask(script, "Schedule this draft tomorrow at 10 am") == Plan.model_validate(good)
+
+
+def test_review_survives_validation_for_unfamiliar_workflow() -> None:
+    proposal = steps(step("s1", "open_app", name="Fixture Studio"))
+    proposal["review"] = True
+    result = ask(Script(proposal), "Arrange a workspace for the design critique")
+    assert isinstance(result, Plan)
+    assert result.review

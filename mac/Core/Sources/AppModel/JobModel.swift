@@ -36,12 +36,14 @@ public final class JobModel {
     private var waiting: Approval?
     /// The plan that waits or runs, and what the person asked for.
     private var planID: String?
-    private var wish = ""
+    public private(set) var wish = ""
     private var sentences: [String] = []
     private var listening: Task<Void, Never>?
 
     /// Finished files go into `results`.
-    public init(agent: AgentService, results: URL = ReceiveModel.downloads) {
+    public init(agent: AgentService, results: URL = ReceiveModel.downloads,
+                choice: @escaping () -> BrainChoice? = { .standard }) {
+        self.choice = choice
         self.agent = agent
         self.results = results
     }
@@ -57,14 +59,37 @@ public final class JobModel {
     /// The person dropped files for the agent.
     public func drop(_ files: [URL]) {
         guard !isBusy, !files.isEmpty else { return }
-        self.files = files
+        (self.files, wish, unplanned) = (files, "", nil)
         screen = .ask(files)
+    }
+
+    /// The person wants to say it in other words. The plan that waited is gone, also on the phone.
+    public func change() {
+        switch screen {
+        case .planning, .review, .cannotDo, .failed: break
+        case .idle, .ask, .running, .done: return
+        }
+        guard !files.isEmpty else { return }
+        listening?.cancel()
+        waiting = nil
+        screen = .ask(files)
+        let job = job
+        Task {
+            await agent.cancel(job: job)
+            cleanUp(job)
+        }
     }
 
     /// The person said what they want.
     public func submit(_ instruction: String) {
         let wish = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         guard case .ask = screen, !wish.isEmpty else { return }
+        guard let choice = choice() else {
+            (self.wish, unplanned) = (wish, wish)
+            onUnchosen?()
+            return
+        }
+        planner = choice
         job = "job_" + UUID().uuidString.lowercased()
         self.wish = wish
         planID = nil
@@ -84,6 +109,19 @@ public final class JobModel {
         }
     }
 
+    /// Another model is about to be used. What the old one planned is gone, and a question about files stays.
+    public func stopPlanning() {
+        if case .ask = screen { return }
+        cancel()
+    }
+
+    /// The person has chosen a model. The job that waited for it is planned now.
+    public func goOn() {
+        guard let wish = unplanned else { return }
+        unplanned = nil
+        submit(wish)
+    }
+
     /// The person has answered on the phone. Returns false unless this is the plan that waits.
     public func decide(_ plan: String, isApproved: Bool) -> Bool {
         guard case .review = screen, waiting?.id == plan else { return false }
@@ -91,14 +129,19 @@ public final class JobModel {
         return true
     }
 
-    /// The model that the agent uses. Only a local one, until the person can choose.
-    private static let model = "qwen3.5:9b"
+    /// The model that the agent uses. Nil until the person has chosen one, and nothing is planned before that.
+    private let choice: () -> BrainChoice?
+    /// The person has to choose a model first. What they typed stays where it is.
+    public var onUnchosen: (@MainActor () -> Void)?
+    private var unplanned: String?
+    /// The model that made the plan on screen.
+    public private(set) var planner: BrainChoice?
 
     private var news: JobNews? {
         func with(_ state: JobNews.State, step: Int? = nil, reason: String? = nil) -> JobNews {
             JobNews(
                 job: job, state: state, step: step, wish: wish, plan: planID, steps: sentences, reason: reason,
-                model: Self.model
+                model: planner?.model ?? "", isCloud: planner?.isCloud ?? false
             )
         }
         return switch screen {
@@ -115,7 +158,7 @@ public final class JobModel {
     /// Stops whatever is happening. The files that were dropped stay as they are.
     public func cancel() {
         listening?.cancel()
-        waiting = nil
+        (waiting, unplanned) = (nil, nil)
         screen = .idle
         let job = job
         Task {

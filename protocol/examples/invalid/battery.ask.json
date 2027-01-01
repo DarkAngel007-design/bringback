@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "battery.ask",
+  "id": "msg_01HZX4BATTERY",
+  "body": {
+    "every": 5
+  }
+}
