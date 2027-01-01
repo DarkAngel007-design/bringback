@@ -26,7 +26,7 @@ In:
 
 Out:
 - Automatic clipboard sync from Android (Android only lets the focused app or keyboard read the clipboard)
-- Notification or screen mirroring, accounts, cloud relay, general control of the Mac. The owner has changed some of these: the locked remote in decision 052, iroh with its relays in 053, showing the phone's screen in 054, the phone as a display in 055, seeing and controlling the Mac in 056, and unlocking it in 060
+- Notification or screen mirroring, accounts, cloud relay, general control of the Mac. The owner has changed some of these: the locked remote in decision 052, iroh with its relays in 053, showing the phone's screen in 054, the phone as a display in 055, seeing and controlling the Mac in 056, unlocking it in 060, and working in other apps and websites up to the last button in 095
 
 ## Architecture
 
@@ -104,7 +104,7 @@ One job: intake, plan, validate, approve, run, check, deliver.
 - A replan after a failed check needs a new approval if its steps differ from the approved ones
 - Pin the exact Pydantic AI version, because it releases often. Set `PYDANTIC_AI_NO_VERSION_CHECK=1` and `PYDANTIC_AI_NO_BANNER=1` so offline mode makes no outside calls
 - First tools: `ocr_image` (the model looks at the photo, with Apple Vision as the second reader), `copy_page` (a page as it looks, with typed words in their places), `write_notes` (a model call with no tools), `make_pdf`, `make_word`, `extract_fields`, `append_csv`, `make_excel`, `convert_file`, `find_files`
-- Tools for the two devices (062): `open_app`, `open_link`, `find_file`, `open_file`, `file_to_phone`, `text_to_phone`, `calendar_on_phone`, `play_music`, `set_volume`, `lock_mac`, and the proposed `draft_email` and `surface_action` (095). The Mac app runs them. `file_to_phone`, `calendar_on_phone`, `surface_action` and a draft in Gmail need a yes, and the others run right away (065, 066)
+- Tools for the two devices (062): `open_app`, `open_link`, `find_file`, `open_file`, `file_to_phone`, `text_to_phone`, `calendar_on_phone`, `play_music`, `set_volume`, `lock_mac`, `draft_email` and `surface_action` (095). The Mac app runs them. `file_to_phone`, `calendar_on_phone`, `surface_action` and a draft in Gmail need a yes, and the others run right away (065, 066)
 
 ### Safety rules
 

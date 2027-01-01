@@ -20,7 +20,9 @@ data class Sending(
     val name: String,
     val state: State,
     /** Where the file is on the phone, to show what is in it. */
-    val uri: Uri? = null
+    val uri: Uri? = null,
+    /** It is there, but the Mac is too old to open or transcribe it. */
+    val isOnlySaved: Boolean = false
 ) {
     sealed interface State {
         data object Waiting : State
@@ -140,6 +142,7 @@ class SendQueue(
                         set(id, Sending.State.Moving(sent, file.size))
                     }
                 }
+                if (file.isOnlySaved) change(id) { it.copy(isOnlySaved = true) }
                 Sending.State.Done
             } catch (error: TransferException) {
                 Sending.State.Failed(error)
@@ -153,6 +156,8 @@ class SendQueue(
         }
     }
 
-    private fun set(id: Long, state: Sending.State) =
-        mutableFiles.update { files -> files.map { if (it.id == id) it.copy(state = state) else it } }
+    private fun set(id: Long, state: Sending.State) = change(id) { it.copy(state = state) }
+
+    private fun change(id: Long, how: (Sending) -> Sending) =
+        mutableFiles.update { files -> files.map { if (it.id == id) how(it) else it } }
 }

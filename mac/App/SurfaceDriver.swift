@@ -59,13 +59,13 @@ enum SurfaceDriver {
             throw HandsTrouble(.automationStopped("Verify the date and time in the scheduling dialog yourself."))
         }
         let owner = NSWorkspace.shared.frontmostApplication
-        let alert = NSAlert()
-        alert.messageText = "Schedule delivery in \(action.target)?"
-        alert.informativeText = "Check the recipient, message and local delivery time \(action.value) in the draft. "
-            + "This will press “\(action.label)”."
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Schedule delivery")
-        guard alert.runModal() == .alertSecondButtonReturn else { throw CancellationError() }
+        let isSure = await Question.ask(
+            "Schedule delivery in \(action.target)?",
+            "Check the recipient, message and local delivery time \(action.value) in the draft. "
+                + "This will press “\(action.label)”.",
+            yes: "Schedule delivery"
+        )
+        guard isSure else { throw CancellationError() }
         if NSWorkspace.shared.frontmostApplication == .current {
             owner?.activate()
             try await Task.sleep(for: .milliseconds(300))

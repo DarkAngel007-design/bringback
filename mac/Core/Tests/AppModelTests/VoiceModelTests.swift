@@ -26,14 +26,17 @@ import Testing
     /// `doing` is the window in which a follow-up with no name still counts. The real app waits seconds; the
     /// tests keep it short to stay quick, but long enough that a busy machine does not close it mid-test.
     func model(
-        ask: String = plans, first: Duration = .seconds(30), doing: Duration = .milliseconds(400)
+        ask: String = plans, first: Duration = .seconds(30), doing: Duration = .milliseconds(400),
+        choice: @escaping () -> BrainChoice? = { .standard }
     ) async throws -> VoiceModel {
         var pauses = VoiceModel.Pauses()
         (pauses.more, pauses.retry, pauses.first) = (.milliseconds(60), .milliseconds(20), first)
         (pauses.doing, pauses.settled) = (doing, .milliseconds(60))
         (pauses.careful, pauses.unfinished) = (.milliseconds(60), .milliseconds(60))
         let agent = AgentService(program: try FakeAgent.program(in: folder, ask: ask))
-        let model = VoiceModel(ears: ears, hands: hands, agent: agent, defaults: defaults, pauses: pauses)
+        let model = VoiceModel(
+            ears: ears, hands: hands, agent: agent, defaults: defaults, pauses: pauses, choice: choice
+        )
         await model.turn(on: true)
         try await until { self.ears.isListening }
         return model

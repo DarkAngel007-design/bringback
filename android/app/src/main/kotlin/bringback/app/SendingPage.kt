@@ -122,7 +122,11 @@ fun Details(files: List<Sending>, close: () -> Unit, cancel: () -> Unit) {
         }
         if (files.isAllSent) {
             Text(
-                stringResource(R.string.where_text),
+                if (files.any { it.isOnlySaved }) {
+                    stringResource(R.string.only_saved_text, stringResource(R.string.app_name))
+                } else {
+                    stringResource(R.string.where_text)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

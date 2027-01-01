@@ -152,8 +152,9 @@ private struct ReviewView: View {
             PlanSteps(sentences: sentences)
             VStack(alignment: .leading, spacing: 3) {
                 if !unused.isEmpty { Text("Not used: \(unused.joined(separator: ", "))").lineLimit(2) }
-                Text(BrainConfig.provider == "local" ? "Runs on this Mac."
-                    : "AI steps send their input to \(BrainConfig.model(BrainConfig.provider)).")
+                if let planner = jobs.planner {
+                    Text(planner.note(seen: "your request and what is in the files"))
+                }
             }
             .font(.caption).foregroundStyle(.secondary)
             HStack {

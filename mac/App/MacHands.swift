@@ -7,13 +7,14 @@ import UniformTypeIdentifiers
 struct MacHands: Hands {
     enum Trouble: Error { case refused }
 
-    let calendarToPhone: @MainActor (SentText) async -> Bool
+    /// Returns what went wrong.
+    let calendarToPhone: @MainActor (SentText) async -> Notice?
     let textToPhone: @MainActor (String) async -> Bool
     let fileToPhone: @MainActor (URL) -> Void
     private let files = MacFiles()
 
     init(
-        calendarToPhone: @escaping @MainActor (SentText) async -> Bool,
+        calendarToPhone: @escaping @MainActor (SentText) async -> Notice?,
         textToPhone: @escaping @MainActor (String) async -> Bool, fileToPhone: @escaping @MainActor (URL) -> Void
     ) {
         self.calendarToPhone = calendarToPhone
@@ -46,7 +47,7 @@ struct MacHands: Hands {
         if let active = workspace.frontmostApplication?.bundleURL, browsers.contains(active),
            active.lastPathComponent != "Safari.app", ["http", "https"].contains(link.scheme ?? "") {
             workspace.open([link], withApplicationAt: active, configuration: .init()) { _, error in
-                if let error { Task { @MainActor in NSAlert(error: error).runModal() } }
+                if let error { Task { @MainActor in Question.tell(error) } }
             }
             return
         }
@@ -81,8 +82,8 @@ struct MacHands: Hands {
         case .draft(let gmail, let recipient, let subject, let body):
             return try Self.openDraft(gmail: gmail, to: recipient, subject: subject, body: body)
         case .calendar(let title, let day, let time):
-            guard let event = SentText(calendar: title, day: day, time: time),
-                  await calendarToPhone(event) else { throw Trouble.refused }
+            guard let event = SentText(calendar: title, day: day, time: time) else { throw Trouble.refused }
+            if let trouble = await calendarToPhone(event) { throw HandsTrouble(trouble) }
             return "Review the calendar entry on your phone"
         case .sendSelectedPhoto: return try await sendSelectedPhoto()
         case .battery:

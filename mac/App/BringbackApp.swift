@@ -11,11 +11,7 @@ struct BringbackApp: App {
 
     var body: some Scene {
         Settings {
-            BrainSettings {
-                delegate.voice.dismiss()
-                delegate.jobs.cancel()
-                await delegate.agent.reloadConfiguration()
-            }
+            BrainSettings { await delegate.modelChanged() }
         }
         // The first one opens with the app. Closing it leaves the notch and the menu bar.
         Window(AppInfo.name, id: "main") {
@@ -64,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var finderService = FinderService(sending: sending)
     private let turns: PhoneTurns
     private let macDesk = MacDesk()
+    private let brainWindow = BrainWindow()
     private let unlocking = UnlockModel(screen: RealMacLock())
     private let curtain = CurtainModel(curtain: BlackCurtain(), screen: RealMacLock())
     private let screenWindow: ScreenWindow
@@ -101,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             clipboard: MacClipboard(), live: live, pair: { pairing.pair }, open: { NSWorkspace.shared.open($0) }
         )
         self.clip = clip
-        receiving.onText = { Self.take($0, clip) }
+        receiving.onText = { clip.take($0) }
         let library = LibraryModel(file: LibraryModel.file)
         self.library = library
         receiving.onSaved = { library.add($0, .received) }
@@ -122,11 +119,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking, curtain: curtain)
         guarding = Self.makeGuard(live: live, pairing: pairing, remote: remote, control: control)
         let agent = AgentService(
-            program: Self.agentProgram, environment: BrainConfig.environment, log: { Self.logger.info("\($0)") }
+            program: Self.agentProgram, environment: BrainKeys.environment, log: { Self.logger.info("\($0)") }
         )
         self.agent = agent
         voice = Self.makeVoice(agent: agent, clip: clip, sending: sending)
-        let jobs = JobModel(agent: agent) { (BrainConfig.model(BrainConfig.provider), BrainConfig.provider != "local") }
+        let jobs = JobModel(agent: agent) { BrainChoice.saved() }
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
         receiving.jobs = desk
@@ -164,10 +161,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private static func makeVoice(agent: AgentService, clip: ClipModel, sending: SendModel) -> VoiceModel {
         let hands = MacHands(
-            calendarToPhone: { await clip.send($0) }, textToPhone: { await clip.send($0) },
+            calendarToPhone: { await clip.send(entry: $0) }, textToPhone: { await clip.send($0) },
             fileToPhone: { sending.add([$0]) }
         )
-        return VoiceModel(ears: MacEars(), hands: hands, agent: agent)
+        return VoiceModel(ears: MacEars(), hands: hands, agent: agent) { BrainChoice.saved() }
     }
 
     private static func makeGuard(
@@ -237,6 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         putMacSoundBack()
+        askForModel()
         let models = NotchModels(
             pairing: pairing, sending: sending, receiving: receiving, network: network, jobs: jobs, clip: clip,
             remote: remote, control: control.remote, voice: voice
@@ -302,18 +300,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate {
-    /// A link from the phone opens only after a yes at the Mac. Everything else goes to the clipboard.
-    private static func take(_ sent: SentText, _ clip: ClipModel) {
-        guard sent.opens, let link = sent.link, !sent.isNearby else {
-            clip.take(sent)
-            return
-        }
-        let alert = NSAlert()
-        alert.messageText = "Open the link from your phone?"
-        alert.informativeText = link.absoluteString
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Open")
-        if alert.runModal() == .alertSecondButtonReturn { clip.take(sent) }
+    /// The agent starts anew with the other model. Nothing that the old one planned runs any more.
+    func modelChanged() async {
+        voice.stopPlanning()
+        jobs.stopPlanning()
+        await agent.reloadConfiguration()
+        brainWindow.close()
+        voice.goOn()
+        jobs.goOn()
+    }
+
+    /// A request needs a model, and the person has not chosen one yet.
+    private func askForModel() {
+        let show: @MainActor () -> Void = { [self] in brainWindow.show { [self] in await modelChanged() } }
+        voice.onUnchosen = show
+        jobs.onUnchosen = show
     }
 
     private static func makeDisplay(live: LivePhone, pairing: PairingModel) -> DisplayModel {

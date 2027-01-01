@@ -21,6 +21,19 @@ extension VoiceModel {
         screen = .editing(words)
     }
 
+    /// Another model is about to be used. A plan of the old one is gone, but not a request that waits for the choice.
+    public func stopPlanning() {
+        if screen != .failed(.noModel) { dismiss() }
+    }
+
+    /// The person has chosen a model. The request that waited for it is planned now.
+    public func goOn() {
+        guard screen == .failed(.noModel), let request = unplanned else { return }
+        unplanned = nil
+        screen = .planning(wish)
+        ask(request)
+    }
+
     /// The person has typed what they want.
     public func submit(_ typed: String) {
         let words = typed.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -76,6 +76,31 @@ private let examples = URL(filePath: #filePath)
         #expect(try Data(contentsOf: photo) == Data("photo".utf8))
     }
 
+    @Test func aJobWaitsForTheChoiceOfAModel() async throws {
+        let claude = BrainChoice(service: .anthropic, model: "claude-opus-5-6")
+        var chosen: BrainChoice?
+        var questions = 0
+        let program = try FakeAgent.program(in: folder, plan: FakeAgent.plans, run: FakeAgent.works)
+        let model = JobModel(agent: AgentService(program: program), results: results) { chosen }
+        model.onUnchosen = { questions += 1 }
+        var news: [JobNews] = []
+        model.onNews = { if let new = $0 { news.append(new) } }
+        model.drop([photo])
+        model.submit("make notes")
+        #expect(model.screen == .ask([photo]) && model.wish == "make notes" && questions == 1 && news.isEmpty)
+        chosen = claude
+        model.stopPlanning()
+        model.goOn()
+        try await wait(model) { if case .review = $0 { true } else { false } }
+        #expect(model.planner == claude)
+        #expect(!news.isEmpty && news.allSatisfy { $0.isCloud && $0.model == "claude-opus-5-6" })
+        // A plan of the old model does not outlive another choice.
+        model.stopPlanning()
+        #expect(model.screen == .idle)
+        model.goOn()
+        #expect(model.screen == .idle)
+    }
+
     @Test func nothingRunsWithoutApproval() async throws {
         let model = try model()
         try await plan(model)

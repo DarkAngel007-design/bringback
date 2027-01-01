@@ -46,7 +46,7 @@ import kotlinx.coroutines.delay
 
 /** A sheet over the app that shares, so the person stays where they are. */
 class ShareActivity : ComponentActivity() {
-    private enum class Content { CHOOSE, UNAVAILABLE, SENDING, TEXT, NOT_PAIRED, NOTHING }
+    private enum class Content { CHOOSE, SENDING, TEXT, NOT_PAIRED, NOTHING }
 
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         // Sending works without it. The person then only misses the progress outside this sheet.
@@ -62,7 +62,7 @@ class ShareActivity : ComponentActivity() {
         val content = when {
             !isPaired() -> Content.NOT_PAIRED
             uris.isEmpty() && text == null -> Content.NOTHING
-            uris.isNotEmpty() || (text != null && SentText.linkIn(text) != null) -> Content.CHOOSE
+            uris.isNotEmpty() -> Content.CHOOSE
             short != null -> Content.TEXT
             else -> Content.SENDING
         }
@@ -121,25 +121,15 @@ class ShareActivity : ComponentActivity() {
                     Content.CHOOSE -> {
                         Title("Share with your Mac")
                         val media = SharedFiles.uris(intent)
-                        val preview = text?.text ?: SharedFiles.text(intent) ?: resources.getQuantityString(
+                        val preview = SharedFiles.text(intent) ?: resources.getQuantityString(
                             R.plurals.notify_sending,
                             media.size,
                             media.size
                         )
                         Text(preview, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        BigButton("Open on my Mac", {
-                            if (media.isEmpty()) page = Content.TEXT else transfer("open")
-                        })
-                        BigButton("Transcribe on my Mac", {
-                            if (media.isEmpty()) page = Content.UNAVAILABLE else transfer("transcribe")
-                        })
-                        if (media.isNotEmpty()) BigButton("Save on my Mac", { transfer(null) })
-                    }
-                    Content.UNAVAILABLE -> {
-                        Title("Only a link was shared")
-                        Text("For a transcript, share the audio or video file from the source app or Files.")
-                        BigButton("Open on my Mac", { page = Content.TEXT })
-                        BigButton(stringResource(R.string.done), ::finish)
+                        BigButton("Open on my Mac", { transfer("open") })
+                        BigButton("Transcribe on my Mac", { transfer("transcribe") })
+                        BigButton("Save on my Mac", { transfer(null) })
                     }
                     Content.SENDING -> Progress()
                     Content.TEXT -> if (text != null) TextProgress(text)
@@ -175,6 +165,8 @@ class ShareActivity : ComponentActivity() {
         LaunchedEffect(isAllSent) {
             if (isAllSent) {
                 feel.performHapticFeedback(HapticFeedbackType.Confirm)
+                // There is more to read, and the person closes it.
+                if (files.any { it.isOnlySaved }) return@LaunchedEffect
                 // Long enough to read, and then out of the way.
                 delay(1800.milliseconds)
                 finish()

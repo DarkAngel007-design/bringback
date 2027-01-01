@@ -71,6 +71,31 @@ import Testing
         #expect(model.headline == .failed(.phoneAway))
     }
 
+    /// An earlier version of the phone app refuses a text with a date in it.
+    @Test func anOlderPhoneIsNamedWhenItCannotTakeAnEntry() async throws {
+        let mac = try DeviceIdentity.generate()
+        let phone = try DeviceIdentity.generate()
+        let paired = PairedPhone(fingerprint: phone.fingerprint, name: "Pixel 8")
+        let model = ClipModel(clipboard: clipboard, live: live, pair: { (mac, paired) }, open: { _ in })
+        let gym = try #require(SentText(calendar: "Gym", day: "2030-01-02", time: "18:00"))
+        #expect(await model.send(entry: gym) == .phoneAway)
+        for (status, trouble) in [(400, Notice.phoneIsOlder), (200, nil)] {
+            let server = LinkServer(
+                identity: phone, limits: .init(), log: { _ in }, isTrusted: { $0 == mac.fingerprint },
+                handler: { request in
+                    _ = await request.body.message()
+                    return LinkReply(status: status)
+                }
+            )
+            let port = try await server.start()
+            let line = live.opened {}
+            _ = live.received(.ready(port: port), on: line, from: "127.0.0.1")
+            #expect(await model.send(entry: gym) == trouble)
+            try await server.stop()
+        }
+        #expect(model.headline == nil)
+    }
+
     /// Over the real link, with the phone's side played by another server of ours.
     @Test func textGoesToThePairedPhone() async throws {
         let mac = try DeviceIdentity.generate()

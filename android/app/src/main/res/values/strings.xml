@@ -327,6 +327,7 @@
     <string name="state_reading">Getting ready</string>
     <string name="state_looking">Looking for your Mac…</string>
     <string name="state_sending">%1$s of %2$s</string>
+    <string name="only_saved_text">It is saved on your Mac. To open or transcribe it from here, update %1$s on your Mac.</string>
     <string name="state_done">On your Mac</string>
     <string name="problem_unreachable">Your Mac did not answer. Check that it is awake, on the same Wi-Fi and that %1$s is open there. Then send it again.</string>
     <string name="problem_unreadable">The other app did not let %1$s read this file. Save it on your phone first, then share it from there.</string>

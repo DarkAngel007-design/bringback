@@ -82,6 +82,11 @@ public final class VoiceModel {
     private var waiting: Task<Void, Never>?
     var asking: Task<Void, Never>?
     private var job = ""
+    private let choice: () -> BrainChoice?
+    /// The person has to choose a model before this request can be planned.
+    public var onUnchosen: (@MainActor () -> Void)?
+    /// What the model would have been asked.
+    var unplanned: String?
 
     /// Looked up once for each request, because that takes a moment.
     var apps: [String] = []
@@ -110,8 +115,9 @@ public final class VoiceModel {
 
     public init(
         ears: any Ears, hands: any Hands, agent: AgentService, defaults: UserDefaults = .standard,
-        pauses: Pauses = Pauses()
+        pauses: Pauses = Pauses(), choice: @escaping () -> BrainChoice? = { .standard }
     ) {
+        self.choice = choice
         self.ears = ears
         self.hands = hands
         self.agent = agent
@@ -267,6 +273,14 @@ public final class VoiceModel {
     func ask(_ request: String) {
         job = "job_" + UUID().uuidString.lowercased()
         asking?.cancel()
+        guard let planner = choice() else {
+            answer {
+                $0.unplanned = request
+                $0.screen = .failed(.noModel)
+                $0.onUnchosen?()
+            }
+            return
+        }
         asking = Task { [agent, job, logger] in
             let start = ContinuousClock.now
             do {
@@ -274,7 +288,7 @@ public final class VoiceModel {
                     guard !Task.isCancelled, job == self.job else { return }
                     let time = "\(start.duration(to: .now))"
                     logger.info("\(job, privacy: .public) answered after \(time, privacy: .public)")
-                    answer { $0.show(event) }
+                    answer { $0.show(event, from: planner) }
                     // Ollama forgets the model after five minutes, and he may ask for more.
                     try? await agent.warm()
                 }
@@ -293,8 +307,10 @@ public final class VoiceModel {
     private func answer(_ act: @escaping @MainActor (VoiceModel) -> Void) {
         if early != nil { early?.answer = act } else { act(self) }
     }
+}
 
-    private func show(_ event: AgentEvent) {
+extension VoiceModel {
+    private func show(_ event: AgentEvent, from planner: BrainChoice) {
         switch event {
         case .planned(let plan, let sentences, _):
             guard let steps = plan.deviceSteps else {
@@ -304,7 +320,7 @@ public final class VoiceModel {
             // What was done while the person was still talking does not happen twice.
             let new = steps.after(handled?.steps ?? [])
             if new.isEmpty { return reset() }
-            prepare(new, requiresReview: clarification != nil || plan.requiresReview)
+            prepare(new, requiresReview: clarification != nil || plan.requiresReview, planner: planner)
         case .question(let question):
             clarification = question
             screen = .question(question)
@@ -317,9 +333,7 @@ public final class VoiceModel {
         case .step, .done: break
         }
     }
-}
 
-extension VoiceModel {
     /// The words so far are over. More can follow.
     func putAway() {
         acting?.cancel()

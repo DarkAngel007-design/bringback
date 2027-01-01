@@ -16,7 +16,8 @@ extension VoiceModel {
     ///
     /// `otherwise` is for a guess: it is called if there is no file with such a name.
     func prepare(
-        _ steps: [DeviceStep], requiresReview: Bool = false, otherwise: (@MainActor (VoiceModel) -> Void)? = nil
+        _ steps: [DeviceStep], requiresReview: Bool = false, planner: BrainChoice? = nil,
+        otherwise: (@MainActor (VoiceModel) -> Void)? = nil
     ) {
         // Only quick words have an `otherwise`, and those come from code. `before` is all that was said.
         let steps = steps.withPlayers
@@ -34,7 +35,7 @@ extension VoiceModel {
                 isSure = isSure && found.isByName && found.files.count == 1
                 choices.append(.init(id: id, words: words, files: found.files, chosen: first))
             }
-            let review = VoiceReview(steps: steps, choices: choices, needsYes: needsYes)
+            let review = VoiceReview(steps: steps, choices: choices, needsYes: needsYes, planner: planner)
             if isSure, !needsYes { act(review) } else { screen = .review(review) }
         }
     }
@@ -60,7 +61,7 @@ extension VoiceModel {
         let choices = review.choices.filter { choice in
             prefix.contains(.openFile(choice.id)) || prefix.contains(.fileToPhone(choice.id))
         }
-        screen = .review(VoiceReview(steps: prefix, choices: choices, needsYes: true))
+        screen = .review(VoiceReview(steps: prefix, choices: choices, needsYes: true, planner: review.planner))
     }
 
     /// The person has said yes to what is on screen, and only that happens.

@@ -1490,7 +1490,7 @@ Whether Android has to believe in a call (078) now follows from where both are. 
 ---
 
 ## 094: Cloud models with the person's own key
-**Status:** Proposed. Built with Codex between 2026-12-29 and 2026-12-31, and written down afterwards
+**Status:** Accepted by the owner on 2027-01-01, after it was brought back in line with 027. Built with Codex between 2026-12-29 and 2026-12-31, and written down afterwards
 
 **What:** The settings offer a model on this Mac, OpenAI, OpenRouter, Anthropic or Google Gemini. The person types the name of the model and their own API key. The key stays in the Mac's Keychain, and only the key of the chosen service is handed to the agent. This is the cloud half of 027.
 
@@ -1502,10 +1502,9 @@ Whether Android has to believe in a call (078) now follows from where both are. 
 
 **What is tested:** That each choice only asks its own service, with a made-up key and no real request. No real answer from any of them has been tried in the app yet. The comparison in 092 went through Claude Code, which is another way.
 
-**To settle before this is accepted:**
-- 027 says that there is no default and that no job runs until the person has chosen. Now it is the local model until somebody changes it
-- The safety rules say that the approval shows which model is used, and that a cloud model receives the content. The plan for photos says so. The plan for a spoken request does not
-- Is Claude alone enough to begin with, as 028 had it? Each service is one more to test for every release
+**Choosing:** There is no default, as 027 says. The first request that needs a model opens a window to choose one, and goes on by itself after that. Simple requests and sharing work without a choice. Who changes the model later loses a plan that was waiting, because the other model did not make it.
+
+**The approval:** Every plan that waits for a yes says which model made it, and for a cloud model which company receives what. A plan that code made by itself says nothing, because no model has seen it.
 
 **Other options:** Only Anthropic, as in 028. Only OpenRouter, which reaches most models with one key, but puts one more company in between. No cloud until the release.
 
@@ -1516,11 +1515,11 @@ Whether Android has to believe in a call (078) now follows from where both are. 
 ---
 
 ## 095: Work in other apps and websites, up to the last button
-**Status:** Proposed. Built with Codex between 2026-12-29 and 2026-12-31, and written down afterwards
+**Status:** Accepted by the owner on 2027-01-01, who wants all of it in version 1. Built with Codex between 2026-12-29 and 2026-12-31, and written down afterwards
 
 **What:** The agent can open an email draft, and can press a button, fill a field or put the cursor somewhere in the app or website in front. It finds them by the name that macOS gives to screen readers. Only with this can it do something in an app that we have no tool for.
 
-**This changes 062,** which had no tool for anything that reaches another person. Scheduled mail does that. CLAUDE.md also lists general control of the Mac as out of version 1.
+**This changes 062,** which had no tool for anything that reaches another person. Scheduled mail does that, and is the only one. It is also one more exception to "no general control of the Mac" in CLAUDE.md.
 
 **What protects the person, all in code:**
 - Using a button or a field never runs without a yes, whatever the model says, and the plan shows each one. "Stop here" cuts the plan off after any step. Only an email draft in the usual mail app opens right away
@@ -1533,11 +1532,12 @@ Whether Android has to believe in a call (078) now follows from where both are. 
 
 **Also from that time:** Entries for the phone's calendar, which the person checks and saves on the phone. Opening or transcribing a file that the phone shares. Opening the same app again, if the person turns that memory on.
 
-**To settle before this is accepted:**
-- Is this wanted in version 1 at all, or only the email draft, which sends nothing?
-- A link that is shared from the phone now asks at the Mac before it opens. 050 opens it at once, and the demo video shows that too
-- While such a question is on the Mac's screen, the rest of the app probably stands still until somebody answers, because it is asked with a blocking window. Nobody may be at the Mac. This is read from the code and not tried
-- Calendar entries and "open on my Mac" add fields to two messages that an earlier app refuses. The battery in 093 shows how to ask first
+**Links and files from the phone:** A link that is shared from the phone opens at once, as in 050, with no question on either device. A file that should be opened or transcribed still asks at the Mac. That question is a window of its own, and the rest of the app goes on. The first version asked with `NSAlert.runModal`, which a test showed to hold up everything else until somebody answers.
+
+**Earlier versions:** Calendar entries and "open on my Mac" add fields to two messages that an earlier app refuses.
+- The phone offers a refused file once more without the wish. So it arrives, and the phone says that the Mac is too old to open it
+- The Mac says that the phone needs an update when it refuses an entry, and puts nothing into its clipboard instead
+- This needs no question beforehand, and was tried with the code of beta 5
 
 **Other options:** One tool for each app, which is safer and never ends. Let a model look at pictures of the screen and click, as computer use does, which can press anything.
 

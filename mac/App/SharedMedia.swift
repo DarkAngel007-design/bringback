@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Core
 import Speech
 import SwiftUI
 import UniformTypeIdentifiers
@@ -8,12 +9,16 @@ import UniformTypeIdentifiers
 enum SharedMedia {
     static func handle(_ url: URL, action: String) {
         guard ["open", "transcribe"].contains(action) else { return }
-        let confirmation = NSAlert()
-        confirmation.messageText = action == "open" ? "Open this shared file?" : "Transcribe this shared file?"
-        confirmation.informativeText = url.lastPathComponent
-        confirmation.addButton(withTitle: "Cancel")
-        confirmation.addButton(withTitle: action == "open" ? "Open" : "Transcribe")
-        guard confirmation.runModal() == .alertSecondButtonReturn else { return }
+        Task {
+            let isSure = await Question.ask(
+                action == "open" ? "Open this shared file?" : "Transcribe this shared file?",
+                url.lastPathComponent, yes: action == "open" ? "Open" : "Transcribe"
+            )
+            if isSure { use(url, action: action) }
+        }
+    }
+
+    private static func use(_ url: URL, action: String) {
         let progress = action == "transcribe" ? MediaProgress(name: url.lastPathComponent) : nil
         let task = Task {
             defer { progress?.finish() }
@@ -37,9 +42,7 @@ enum SharedMedia {
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                let alert = NSAlert(error: error)
-                alert.informativeText += "\nThe shared file is in your Bringback receive folder."
-                alert.runModal()
+                Question.tell(error, more: "The shared file is in your \(AppInfo.name) receive folder.")
             }
         }
         progress?.show { task.cancel() }

@@ -1,23 +1,19 @@
+import AppKit
 import AppModel
+import Core
 import Security
 import SwiftUI
 
-enum BrainConfig {
-    static let names = ["local", "openai", "openrouter", "anthropic", "google"]
-    static let labels = ["Local only (Ollama)", "OpenAI", "OpenRouter", "Anthropic", "Google Gemini"]
-    static let variables = ["openai": "OPENAI_API_KEY", "openrouter": "OPENROUTER_API_KEY",
-                            "anthropic": "ANTHROPIC_API_KEY", "google": "GOOGLE_API_KEY"]
-    static var provider: String { UserDefaults.standard.string(forKey: "brain.provider") ?? "local" }
-    static func model(_ provider: String) -> String {
-        UserDefaults.standard.string(forKey: "brain.model." + provider) ?? (provider == "local" ? "qwen3.5:9b" : "")
-    }
-    private static func query(_ provider: String) -> [String: Any] {
+/// The person's own keys for cloud models, in the Keychain. Only the one that is needed is ever read.
+enum BrainKeys {
+    private static func query(_ service: BrainChoice.Service) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Bringback AI",
-         kSecAttrAccount as String: provider]
+         kSecAttrAccount as String: service.rawValue]
     }
-    static func store(_ key: String, for provider: String) throws {
+
+    static func store(_ key: String, for service: BrainChoice.Service) throws {
         let data = [kSecValueData as String: Data(key.utf8)]
-        let query = query(provider)
+        let query = query(service)
         var status = SecItemUpdate(query as CFDictionary, data as CFDictionary)
         if status == errSecItemNotFound {
             var item = query.merging(data) { _, value in value }
@@ -26,8 +22,9 @@ enum BrainConfig {
         }
         guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
     }
-    static func key(_ provider: String) throws -> String {
-        var query = query(provider)
+
+    static func key(_ service: BrainChoice.Service) throws -> String {
+        var query = query(service)
         query[kSecReturnData as String] = true
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
@@ -35,71 +32,139 @@ enum BrainConfig {
         else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
         return value
     }
+
+    /// What the agent is started with. It does not start before the person has chosen.
     static func environment() throws -> [String: String] {
-        let provider = Self.provider
-        var result = ["BRINGBACK_PROVIDER": provider, "BRINGBACK_MODEL": model(provider)]
-        if let variable = variables[provider] { result[variable] = try key(provider) }
+        guard let choice = BrainChoice.saved() else { throw CocoaError(.keyValueValidation) }
+        var result = ["BRINGBACK_PROVIDER": choice.service.rawValue, "BRINGBACK_MODEL": choice.model]
+        if let variable = choice.service.keyVariable { result[variable] = try key(choice.service) }
         return result
     }
 }
 
 struct BrainSettings: View {
     let reload: () async -> Void
-    @State private var provider = BrainConfig.provider
-    @State private var model = BrainConfig.model(BrainConfig.provider)
+    /// True when something cannot go on before the person has chosen.
+    var isUrgent = false
+
+    @State private var service = BrainChoice.saved()?.service
+    @State private var model = BrainChoice.saved()?.model ?? ""
     @State private var key = ""
+    @State private var status = ""
     @AppStorage("rememberApp") private var rememberApp = false
     @AppStorage("lastOpenedApp") private var lastApp = ""
-    @State private var status = ""
 
     var body: some View {
         Form {
-            Toggle("Remember the last app I opened with Bringback", isOn: $rememberApp)
-                .onChange(of: rememberApp) {
-                    if !rememberApp { AppMemory().forget() }
+            Section {
+                Picker("Model", selection: $service) {
+                    if service == nil { Text("Choose…").tag(BrainChoice.Service?.none) }
+                    ForEach(BrainChoice.Service.allCases) { Text($0.name).tag(BrainChoice.Service?.some($0)) }
                 }
+                .onChange(of: service) {
+                    (key, status) = ("", "")
+                    model = service.map { BrainChoice.savedModel(of: $0) } ?? ""
+                }
+                if let service {
+                    TextField("Name of the model", text: $model)
+                    if service != .local {
+                        SecureField("Your API key", text: $key, prompt: Text("Empty keeps the saved one"))
+                    }
+                }
+            } header: {
+                Text("Who plans what you ask for?")
+            } footer: {
+                Text(explanation).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !isUrgent { memory }
+            Section {} footer: {
+                HStack {
+                    Text(status).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Save", action: save).keyboardShortcut(.defaultAction).disabled(!isComplete)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var memory: some View {
+        Section {
+            Toggle("Remember the last app I opened with \(AppInfo.name)", isOn: $rememberApp)
+                .onChange(of: rememberApp) { if !rememberApp { AppMemory().forget() } }
             if rememberApp {
                 HStack {
-                    Text(lastApp.isEmpty ? "Say “Open Spotify”, then “Open it again”." : "Last app · " + lastApp)
+                    Text(lastApp.isEmpty ? "Say “Open Spotify”, then “Open it again”." : "Last app: \(lastApp)")
                     Spacer()
                     Button("Forget") { AppMemory().forget() }.disabled(lastApp.isEmpty)
                 }
             }
-            Picker("Planner", selection: $provider) {
-                ForEach(Array(zip(BrainConfig.names, BrainConfig.labels)), id: \.0) { name, label in
-                    Text(label).tag(name)
-                }
-            }.onChange(of: provider) {
-                key = ""
-                status = ""
-                model = BrainConfig.model(provider)
+        }
+    }
+
+    private var explanation: String {
+        switch service {
+        case nil:
+            "A model on this Mac is free and private, and needs Ollama. One in the cloud is better at long requests. "
+                + "It costs money, and its company receives what you ask."
+        case .local?: "Free and private. It needs Ollama with this model on this Mac."
+        case let service?:
+            "\(service.name) receives the requests that need a model. For jobs with files, it also receives "
+                + "what is in them. You pay \(service.name)."
+        }
+    }
+
+    private var name: String { model.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var isComplete: Bool { service != nil && !name.isEmpty }
+
+    private func save() {
+        guard let service, isComplete else { return }
+        if service == .local, name.lowercased().hasSuffix("cloud") {
+            status = "This one runs in the cloud. Choose one on this Mac."
+            return
+        }
+        do {
+            if service != .local {
+                if key.isEmpty { _ = try BrainKeys.key(service) } else { try BrainKeys.store(key, for: service) }
             }
-            TextField("Model ID", text: $model)
-            if provider != "local" {
-                SecureField("API key (blank keeps saved key)", text: $key)
-                Text("Model requests and content used by AI jobs go to the selected provider.")
-            }
-            Button("Save") {
-                do {
-                    if provider == "local", model.lowercased().hasSuffix("cloud") {
-                        status = "Choose an installed local Ollama model."
-                        return
-                    }
-                    if provider != "local" {
-                        if key.isEmpty {
-                            _ = try BrainConfig.key(provider)
-                        } else {
-                            try BrainConfig.store(key, for: provider)
-                        }
-                    }
-                    let name = model.trimmingCharacters(in: .whitespacesAndNewlines)
-                    UserDefaults.standard.set(name, forKey: "brain.model." + provider)
-                    UserDefaults.standard.set(provider, forKey: "brain.provider")
-                    key = ""
-                    Task { await reload(); status = "Saved" }
-                } catch { status = "Check the API key and unlock Keychain. " + error.localizedDescription }
-            }.disabled(model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            if !status.isEmpty { Text(status) }
-        }.padding().frame(width: 440)
+        } catch {
+            status = key.isEmpty ? "Enter your API key." : "The key could not be saved in your Keychain."
+            return
+        }
+        BrainChoice(service: service, model: name).save()
+        key = ""
+        Task {
+            await reload()
+            status = "Saved"
+        }
+    }
+}
+
+/// The same choice in a window of its own, when a request cannot go on without it.
+@MainActor
+final class BrainWindow {
+    private var window: NSWindow?
+
+    func show(reload: @escaping () async -> Void) {
+        if window == nil {
+            let new = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            new.title = "Choose a Model"
+            new.isReleasedWhenClosed = false
+            window = new
+        }
+        guard let window, !window.isVisible else { return bringForward() }
+        window.contentView = NSHostingView(rootView: BrainSettings(reload: reload, isUrgent: true))
+        window.center()
+        bringForward()
+    }
+
+    func close() { window?.close() }
+
+    private func bringForward() {
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
     }
 }

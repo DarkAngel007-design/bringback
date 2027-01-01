@@ -118,6 +118,9 @@ private struct VoiceReviewView: View {
                     }
                 }
             }
+            if let planner = review.planner {
+                Text(planner.note(seen: "your words")).font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
                 Button("Cancel") { voice.dismiss() }
                 Spacer()

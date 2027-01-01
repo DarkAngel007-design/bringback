@@ -68,6 +68,8 @@ public struct VoiceReview: Equatable, Sendable {
     public let steps: [DeviceStep]
     public internal(set) var choices: [Choice]
     public let needsYes: Bool
+    /// The model that made this plan. Nil if code understood the words, and no model has seen them.
+    public var planner: BrainChoice?
 
     /// What will happen, in words. Code writes them from the steps, and so they are true.
     public var sentences: [String] {
@@ -133,6 +135,9 @@ extension Notice {
             nextStep: "Play something there once. After that, I can go on with it."
         )
     }
+    public static let noModel = Notice(
+        title: "Choose a model first", nextStep: "This request needs one. Choose it in the window, and I go on."
+    )
     static let noPlan = Notice(title: "The agent stopped", nextStep: "Nothing was done. Say it again to retry.")
 }
 
