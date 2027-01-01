@@ -55,6 +55,23 @@ enum QuickWords {
         return "open " + address.1 + "." + address.2
     }
 
+    private static func isSearch(_ words: String) -> Bool {
+        words.firstMatch(of: /\b(?:search|google|look|find|show)\b/.ignoresCase()) != nil
+    }
+
+    /// In a search, "in India" or "with cream" belongs to what is searched for, so only real browsers count.
+    private static func isBrowser(_ name: String, apps: [String]) -> Bool {
+        let name = name.lowercased()
+        if name.hasSuffix(" browser") { return true }
+        if ["safari", "firefox", "chrome", "google chrome", "chromium", "dia", "daya"].contains(name) { return true }
+        // Ordinary words too, so they have to be on this Mac.
+        let others = [
+            "arc", "brave", "edge", "microsoft edge", "opera", "vivaldi", "orion", "zen", "tor", "comet", "duckduckgo"
+        ]
+        guard others.contains(name), let last = name.split(separator: " ").last else { return false }
+        return apps.contains { $0.lowercased().split(separator: " ").contains(last) }
+    }
+
     private static func begin(_ words: String, apps: [String]) -> (steps: [DeviceStep], rest: String?) {
         // Before anything else, because a text can contain whatever it wants.
         if let text = PassedOn.text(in: words) { return ([.quick(.textToPhone(text))], nil) }
@@ -71,6 +88,7 @@ enum QuickWords {
         }
         if let named = navigation.wholeMatch(of: /(.+) (?:in|using|with) ([\w -]{2,40})[.?!]?/.ignoresCase()),
            !["google", "youtube", "the web", "the internet", "my browser", "the browser"].contains(named.2.lowercased()),
+           !isSearch(String(named.1)) || isBrowser(String(named.2), apps: apps),
            let actions = Phrase(browserRequest(String(named.1).trimmingCharacters(in: .punctuationCharacters)), id: "f1", apps: apps).steps,
            case .quick(.openLink(let url)) = actions.first, actions.count == 1,
            url.scheme == "https", url.host() != nil {

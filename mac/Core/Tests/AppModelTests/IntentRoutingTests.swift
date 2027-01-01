@@ -77,3 +77,34 @@ extension IntentRoutingTests {
         #expect(url.query(percentEncoded: false)?.lowercased().contains("places in india") == true)
     }
 }
+
+extension IntentRoutingTests {
+    /// Whatever stands after "in" or "with" is a part of the search, unless it is a browser.
+    @Test(arguments: [
+        "search google for restaurants in Delhi", "search YouTube for pasta with cream", "google flights in December",
+        "search google for singers in opera", "Search YouTube for tutorials in Photoshop"
+    ])
+    func searchKeepsItsLastWords(_ words: String) throws {
+        let steps = try #require(QuickWords.steps(for: words, apps: ["Dia", "Photoshop"]))
+        guard case .quick(.openLink(let url)) = steps.first else {
+            Issue.record("Search became a browser command: \(steps)")
+            return
+        }
+        let last = try #require(words.lowercased().split(separator: " ").last)
+        #expect(url.query(percentEncoded: false)?.lowercased().contains(last) == true)
+    }
+
+    /// A browser whose name is also an ordinary word counts only if it is on this Mac.
+    @Test func ordinaryWordsAreBrowsersOnlyIfInstalled() throws {
+        let words = "search YouTube for robotics in Arc"
+        guard case .quick(.browser(_, let name)) = QuickWords.steps(for: words, apps: ["Arc"])?.first else {
+            Issue.record("Lost the browser")
+            return
+        }
+        #expect(name.lowercased() == "arc")
+        guard case .quick(.openLink) = QuickWords.steps(for: words, apps: [])?.first else {
+            Issue.record("There is no such browser")
+            return
+        }
+    }
+}
