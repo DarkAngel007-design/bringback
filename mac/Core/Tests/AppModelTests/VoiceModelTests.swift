@@ -27,9 +27,10 @@ import Testing
     /// tests keep it short to stay quick, but long enough that a busy machine does not close it mid-test.
     func model(
         ask: String = plans, first: Duration = .seconds(30), doing: Duration = .milliseconds(400),
-        choice: @escaping () -> BrainChoice? = { .standard }
+        time: HeldTime? = nil, choice: @escaping () -> BrainChoice? = { .standard }
     ) async throws -> VoiceModel {
         var pauses = VoiceModel.Pauses()
+        if let time { pauses.sleep = { await time.sleep($0) } }
         (pauses.more, pauses.retry, pauses.first) = (.milliseconds(60), .milliseconds(20), first)
         (pauses.doing, pauses.settled) = (doing, .milliseconds(60))
         (pauses.careful, pauses.unfinished) = (.milliseconds(60), .milliseconds(60))

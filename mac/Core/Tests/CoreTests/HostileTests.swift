@@ -89,13 +89,14 @@ import Testing
             strangers.append(try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
                 .connect(host: "127.0.0.1", port: port).get())
         }
-        // The first ones had to go.
-        for stranger in strangers.prefix(30) { try await stranger.closeFuture.get() }
+        // All but ten had to go. Which ones came first is up to the threads that take them in.
+        while strangers.filter(\.isActive).count > 10 { try await Task.sleep(for: .milliseconds(5)) }
         let answer = try await LinkClient(identity: phone)
             .get("/", host: "127.0.0.1", port: port, expecting: mac.fingerprint)
         #expect(answer.status == 200)
-        let areStillThere = strangers.suffix(5).allSatisfy { $0.isActive }
-        #expect(areStillThere)
+        // The phone took the place of one at most.
+        let stillThere = strangers.filter(\.isActive).count
+        #expect((9...10).contains(stillThere))
         try await server.cutOff()
     }
 

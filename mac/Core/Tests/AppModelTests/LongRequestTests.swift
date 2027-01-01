@@ -89,15 +89,22 @@ extension VoiceModelTests {
     }
 
     @Test func theTimeDoesNotRunOutInTheMiddleOfNeverMind() async throws {
-        let model = try await model(doing: .milliseconds(600))
+        let time = HeldTime(.seconds(600))
+        let model = try await model(doing: time.held, time: time)
         ears.goOn("Hey, bring back, open Spotify.", part: 1)
-        try await until { model.screen == .doing("Opening Spotify") }
-        try await Task.sleep(for: .milliseconds(350))
+        try await until { model.screen == .doing("Opening Spotify") && time.waits == 1 }
         ears.goOn("Hey, bring back, open Spotify. Never", part: 1, isPause: false)
-        try await Task.sleep(for: .milliseconds(350))
+        // The time begins again, and the end of the first one closes nothing.
+        try await until { time.waits == 2 }
+        await time.end(0)
+        #expect(model.screen == .doing("Opening Spotify"))
         ears.goOn("Hey, bring back, open Spotify. Never mind.", part: 1)
         ears.goOn("Hey, bring back, open Spotify. Never mind. Open Mail.", part: 1)
-        try await until { self.hands.did == ["open Spotify", "open Mail"] }
+        try await until { self.hands.did == ["open Spotify", "open Mail"] && time.waits == 3 }
+        await time.end(1)
+        #expect(model.screen == .doing("Opening Mail"))
+        await time.end(2)
+        try await until { model.screen == .idle }
     }
 
     @Test func nothingBringsAClosedMessageBackButTheName() async throws {

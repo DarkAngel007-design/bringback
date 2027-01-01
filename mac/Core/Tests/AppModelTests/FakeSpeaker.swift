@@ -77,3 +77,26 @@ import Foundation
     func open(file: URL) throws { try work("open \(file.lastPathComponent)") }
     func sendToPhone(file: URL) throws { try work("send \(file.lastPathComponent)") }
 }
+
+/// One of the app's waits takes as long as the test says, and all others as long as they really take.
+@MainActor final class HeldTime {
+    let held: Duration
+    private var open: [CheckedContinuation<Void, Never>] = []
+    var waits: Int { open.count }
+
+    init(_ held: Duration) { self.held = held }
+
+    func sleep(_ time: Duration) async {
+        guard time == held else {
+            try? await Task.sleep(for: time)
+            return
+        }
+        await withCheckedContinuation { open.append($0) }
+    }
+
+    /// Ends that wait, and lets the app do what it does then.
+    func end(_ wait: Int) async {
+        open[wait].resume()
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+}

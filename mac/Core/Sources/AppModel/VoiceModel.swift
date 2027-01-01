@@ -58,6 +58,8 @@ public final class VoiceModel {
         var answer = Duration.seconds(10)
         /// Before listening again, after the microphone went away.
         var retry = Duration.seconds(3)
+        /// How it waits. The tests put their own clock here, so that a slow machine changes nothing.
+        var sleep: @MainActor @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
 
         public init() {}
     }
@@ -231,8 +233,8 @@ public final class VoiceModel {
     /// Does something after a while, unless something else is heard first.
     func wait(_ time: Duration, then act: @escaping @MainActor (VoiceModel) -> Void) {
         waiting?.cancel()
-        waiting = Task { [weak self] in
-            try? await Task.sleep(for: time)
+        waiting = Task { [weak self, sleep = pauses.sleep] in
+            await sleep(time)
             if !Task.isCancelled, let self { act(self) }
         }
     }
