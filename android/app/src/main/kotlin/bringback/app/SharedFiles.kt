@@ -20,8 +20,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** A file that another app lets us read. */
-private class SharedFile(private val resolver: ContentResolver, override val uri: Uri, override val shareAction: String?) :
-    FileSource,
+private class SharedFile(
+    private val resolver: ContentResolver,
+    override val uri: Uri,
+    override val shareAction: String?
+) : FileSource,
     OnPhone {
     override val mimeType: String? = runCatching { resolver.getType(uri) }.getOrNull()
 
@@ -73,10 +76,12 @@ object SharedFiles {
             IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
         }.getOrNull().orEmpty()
         // A plain path could point into our own private folder, and we would send it for the other app.
-        return (listOfNotNull(single) + many + copied(intent.clipData)?.uris.orEmpty()).distinct().filter { it.scheme == ContentResolver.SCHEME_CONTENT }
+        return (listOfNotNull(single) + many + copied(intent.clipData)?.uris.orEmpty()).distinct()
+            .filter { it.scheme == ContentResolver.SCHEME_CONTENT }
     }
 
-    fun text(intent: Intent): String? = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.ifBlank { null } ?: copied(intent.clipData)?.text
+    fun text(intent: Intent): String? =
+        intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.ifBlank { null } ?: copied(intent.clipData)?.text
 
     class Copied(val uris: List<Uri>, val text: String?)
 

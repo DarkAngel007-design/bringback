@@ -64,8 +64,14 @@ extension [DeviceStep] {
     /// Keep dependent work together even if a planner returned only its easy first action.
     public static func requiresPlanning(_ request: String) -> Bool {
         let words = request.lowercased()
-        let dependency = /\b(?:based on|depending on|using (?:that|those|its|the result)|if (?:you|it|there)|once you|after you)\b/
-        let judgment = /\b(?:prioriti[sz]e|evaluate|assess|compare|decide which|organize my|plan my|plan the|rearrange|reschedule)\b/
+        let dependency = #/
+            \b(?:based\son|depending\son|using\s(?:that|those|its|the\sresult)|if\s(?:you|it|there)|
+            once\syou|after\syou)\b
+        /#
+        let judgment = #/
+            \b(?:prioriti[sz]e|evaluate|assess|compare|decide\swhich|organize\smy|plan\smy|plan\sthe|
+            rearrange|reschedule)\b
+        /#
         return words.contains(dependency) || words.contains(judgment)
     }
 
@@ -77,7 +83,8 @@ extension [DeviceStep] {
         let time = /\b(?:tonight|tomorrow|later|at \d+|in \w+ (?:minute|hour|day)s?)\b/
         let depends = /\b(?:using (?:that|those|its|the result)|based on|from (?:its|the) results?)\b/
         let condition = /\b(?:when|until|every|if|unless|after|before)\b/
-        if let words = words?.lowercased(), words.contains(time) || words.contains(condition) || words.contains(depends) { return true }
+        if let words = words?.lowercased(),
+           words.contains(time) || words.contains(condition) || words.contains(depends) { return true }
         let fileInputs = compactMap { step -> String? in
             if case .openFile(let id) = step { return id }
             if case .fileToPhone(let id) = step { return id }
@@ -96,7 +103,9 @@ extension [DeviceStep] {
             case .quick(.mac(.surface)), .quick(.mac(.draft(true, _, _, _))): true
             case .fileToPhone, .quick(.mac(.calendar)): true
             case .quick(.textToPhone(let text)):
-                words.map { !$0.lowercased().contains(text.lowercased()) || !$0.lowercased().contains("phone") } ?? false
+                words.map {
+                    !$0.lowercased().contains(text.lowercased()) || !$0.lowercased().contains("phone")
+                } ?? false
             case .quick(.openApp(let app)):
                 words.map { request in
                     let tokens = request.lowercased().split { !$0.isLetter && !$0.isNumber }

@@ -286,7 +286,9 @@ class BringbackApp : Application() {
      * until the service ends, also when the app they come from is closed.
      */
     fun send(uris: List<Uri>, text: String? = null, shareAction: String? = null) {
-        val intent = Intent(this, SendService::class.java).putExtra(Intent.EXTRA_TEXT, text).putExtra("share_action", shareAction)
+        val intent = Intent(this, SendService::class.java)
+            .putExtra(Intent.EXTRA_TEXT, text)
+            .putExtra("share_action", shareAction)
         if (uris.isNotEmpty()) {
             val clip = ClipData.newRawUri(null, uris.first())
             uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }

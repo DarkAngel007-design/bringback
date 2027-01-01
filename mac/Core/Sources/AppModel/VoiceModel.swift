@@ -169,19 +169,6 @@ public final class VoiceModel {
         ears.requestIsOver()
     }
 
-    /// The words so far are over. More can follow.
-    func putAway() {
-        acting?.cancel()
-        if !request.all.isEmpty { handled = (request.all, []) }
-        reset()
-    }
-
-    /// It was done, and the person has read it.
-    func closeQuietly() {
-        endRequest()
-        reset()
-    }
-
     func reset() {
         waiting?.cancel()
         request.clear()
@@ -316,7 +303,8 @@ public final class VoiceModel {
             }
             // What was done while the person was still talking does not happen twice.
             let new = steps.after(handled?.steps ?? [])
-            if new.isEmpty { reset() } else { prepare(new, requiresReview: clarification != nil || plan.requiresReview) }
+            if new.isEmpty { return reset() }
+            prepare(new, requiresReview: clarification != nil || plan.requiresReview)
         case .question(let question):
             clarification = question
             screen = .question(question)
@@ -328,5 +316,20 @@ public final class VoiceModel {
         // The app does the steps of a spoken request itself, and not the agent.
         case .step, .done: break
         }
+    }
+}
+
+extension VoiceModel {
+    /// The words so far are over. More can follow.
+    func putAway() {
+        acting?.cancel()
+        if !request.all.isEmpty { handled = (request.all, []) }
+        reset()
+    }
+
+    /// It was done, and the person has read it.
+    func closeQuietly() {
+        endRequest()
+        reset()
     }
 }

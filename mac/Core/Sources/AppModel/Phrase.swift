@@ -53,7 +53,10 @@ struct Phrase {
         /#) != nil {
             return [.quick(.lockMac)]
         }
-        if bare.wholeMatch(of: /(?:send|share|copy|put) (?:this|that|the selected) (?:photo|picture|image) (?:to|on) (?:my |the )?(?:phone|android)/) != nil {
+        if bare.wholeMatch(of: #/
+            (?:send|share|copy|put)\s(?:this|that|the\sselected)\s(?:photo|picture|image)\s(?:to|on)\s
+            (?:my\s|the\s)?(?:phone|android)
+        /#) != nil {
             return [.quick(.mac(.sendSelectedPhoto))]
         }
         if let action = volume ?? media ?? search ?? other { return [.quick(action)] }

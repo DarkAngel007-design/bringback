@@ -21,7 +21,8 @@ class SentTextTest {
 
     @Test
     fun `calendar entry preserves the date and rejects invalid dates`() {
-        val json = json("Fixture event", false).replace("\"open\":false", "\"open\":false,\"calendar_day\":\"2030-01-02\"")
+        val json = json("Fixture event", false)
+            .replace("\"open\":false", "\"open\":false,\"calendar_day\":\"2030-01-02\"")
         assertEquals("2030-01-02", SentText.read(json)?.calendarDay)
         assertNull(SentText.read(json.replace("2030-01-02", "2030-02-31")))
     }

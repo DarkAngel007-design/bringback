@@ -53,7 +53,9 @@ private let examples = URL(filePath: #filePath)
     }
 
     @Test func shareActionsAreExplicitAndValidated() throws {
-        var offer = FileOffer(name: "meeting.m4a", size: 2, sha256: String(repeating: "a", count: 64), mimeType: "audio/mp4")
+        var offer = FileOffer(
+            name: "meeting.m4a", size: 2, sha256: String(repeating: "a", count: 64), mimeType: "audio/mp4"
+        )
         for action in ["open", "transcribe"] {
             offer.shareAction = action
             #expect(FileOffer(json: try offer.message())?.shareAction == action)

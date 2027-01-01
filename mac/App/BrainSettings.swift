@@ -66,7 +66,9 @@ struct BrainSettings: View {
                 }
             }
             Picker("Planner", selection: $provider) {
-                ForEach(Array(zip(BrainConfig.names, BrainConfig.labels)), id: \.0) { name, label in Text(label).tag(name) }
+                ForEach(Array(zip(BrainConfig.names, BrainConfig.labels)), id: \.0) { name, label in
+                    Text(label).tag(name)
+                }
             }.onChange(of: provider) {
                 key = ""
                 status = ""
@@ -84,10 +86,14 @@ struct BrainSettings: View {
                         return
                     }
                     if provider != "local" {
-                        if key.isEmpty { _ = try BrainConfig.key(provider) }
-                        else { try BrainConfig.store(key, for: provider) }
+                        if key.isEmpty {
+                            _ = try BrainConfig.key(provider)
+                        } else {
+                            try BrainConfig.store(key, for: provider)
+                        }
                     }
-                    UserDefaults.standard.set(model.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "brain.model." + provider)
+                    let name = model.trimmingCharacters(in: .whitespacesAndNewlines)
+                    UserDefaults.standard.set(name, forKey: "brain.model." + provider)
                     UserDefaults.standard.set(provider, forKey: "brain.provider")
                     key = ""
                     Task { await reload(); status = "Saved" }

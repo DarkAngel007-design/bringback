@@ -122,7 +122,10 @@ class ShareActivity : ComponentActivity() {
                         Title("Share with your Mac")
                         val media = SharedFiles.uris(intent)
                         val preview = text?.text ?: SharedFiles.text(intent) ?: resources.getQuantityString(
-                            R.plurals.notify_sending, media.size, media.size)
+                            R.plurals.notify_sending,
+                            media.size,
+                            media.size
+                        )
                         Text(preview, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         BigButton("Open on my Mac", {
                             if (media.isEmpty()) page = Content.TEXT else transfer("open")

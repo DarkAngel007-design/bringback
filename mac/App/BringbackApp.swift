@@ -78,7 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static var agentProgram: AgentService.Program? {
         if let folder = Bundle.main.resourceURL?.appending(path: "Planner"),
            FileManager.default.isExecutableFile(atPath: folder.appending(path: "python/bin/python3").path) {
-            return .init(executable: folder.appending(path: "python/bin/python3"), arguments: ["-B", "-m", "agent.service"], folder: folder)
+            return .init(
+                executable: folder.appending(path: "python/bin/python3"), arguments: ["-B", "-m", "agent.service"],
+                folder: folder
+            )
         }
         guard let folder = Bundle.main.object(forInfoDictionaryKey: "BringbackAgentFolder") as? String,
               !folder.isEmpty
@@ -98,18 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             clipboard: MacClipboard(), live: live, pair: { pairing.pair }, open: { NSWorkspace.shared.open($0) }
         )
         self.clip = clip
-        receiving.onText = { sent in
-            guard sent.opens, let link = sent.link, !sent.isNearby else {
-                clip.take(sent)
-                return
-            }
-            let alert = NSAlert()
-            alert.messageText = "Open the link from your phone?"
-            alert.informativeText = link.absoluteString
-            alert.addButton(withTitle: "Cancel")
-            alert.addButton(withTitle: "Open")
-            if alert.runModal() == .alertSecondButtonReturn { clip.take(sent) }
-        }
+        receiving.onText = { Self.take($0, clip) }
         let library = LibraryModel(file: LibraryModel.file)
         self.library = library
         receiving.onSaved = { library.add($0, .received) }
@@ -122,20 +114,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.screen = screen
         receiving.screen = screen
         screenWindow = ScreenWindow(screen: screen) { pairing.phone?.name }
-        let display = DisplayModel(live: live, hooks: DisplayModel.Hooks(
-            mayRecord: { CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() },
-            make: { try await PhoneScreen.open($0, name: pairing.phone?.name ?? "Phone") }
-        ))
+        let display = Self.makeDisplay(live: live, pairing: pairing)
         self.display = display
         receiving.display = display
         control = Self.makeControl(live: live, pairing: pairing, secrets: secrets, unlocking, curtain)
         Self.sendSnips(of: control, with: sending, library: library)
         Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking, curtain: curtain)
         guarding = Self.makeGuard(live: live, pairing: pairing, remote: remote, control: control)
-        let agent = AgentService(program: Self.agentProgram, environment: BrainConfig.environment, log: { Self.logger.info("\($0)") })
+        let agent = AgentService(
+            program: Self.agentProgram, environment: BrainConfig.environment, log: { Self.logger.info("\($0)") }
+        )
         self.agent = agent
         voice = Self.makeVoice(agent: agent, clip: clip, sending: sending)
-        let jobs = JobModel(agent: agent, modelInfo: { (BrainConfig.model(BrainConfig.provider), BrainConfig.provider != "local") })
+        let jobs = JobModel(agent: agent) { (BrainConfig.model(BrainConfig.provider), BrainConfig.provider != "local") }
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
         receiving.jobs = desk
@@ -148,8 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         savedPhones = SavedPhones(turns: turns, pairing: pairing) { anywhere.heard($0, from: $1) }
         receiving.onPort = { anywhere.serverChanged(to: $0) }
         pairing.onPaired = { anywhere.paired(isAllowed: $0) }
-        let events = live.events()
-        Task { for await event in events { if case .here = event { await desk.phoneIsHere() } } }
+        Self.tell(desk, about: live)
     }
 
     /// What the phone may ask for once its person has opened the control of this Mac.
@@ -173,7 +163,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static func makeVoice(agent: AgentService, clip: ClipModel, sending: SendModel) -> VoiceModel {
-        let hands = MacHands(calendarToPhone: { await clip.send($0) }, textToPhone: { await clip.send($0) }, fileToPhone: { sending.add([$0]) })
+        let hands = MacHands(
+            calendarToPhone: { await clip.send($0) }, textToPhone: { await clip.send($0) },
+            fileToPhone: { sending.add([$0]) }
+        )
         return VoiceModel(ears: MacEars(), hands: hands, agent: agent)
     }
 
@@ -305,5 +298,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 followPhone()
             }
         }
+    }
+}
+
+extension AppDelegate {
+    /// A link from the phone opens only after a yes at the Mac. Everything else goes to the clipboard.
+    private static func take(_ sent: SentText, _ clip: ClipModel) {
+        guard sent.opens, let link = sent.link, !sent.isNearby else {
+            clip.take(sent)
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "Open the link from your phone?"
+        alert.informativeText = link.absoluteString
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Open")
+        if alert.runModal() == .alertSecondButtonReturn { clip.take(sent) }
+    }
+
+    private static func makeDisplay(live: LivePhone, pairing: PairingModel) -> DisplayModel {
+        DisplayModel(live: live, hooks: DisplayModel.Hooks(
+            mayRecord: { CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() },
+            make: { try await PhoneScreen.open($0, name: pairing.phone?.name ?? "Phone") }
+        ))
+    }
+
+    /// The phone hears about the agent's job each time it connects.
+    private static func tell(_ desk: JobDesk, about live: LivePhone) {
+        let events = live.events()
+        Task { for await event in events { if case .here = event { await desk.phoneIsHere() } } }
     }
 }

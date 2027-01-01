@@ -15,7 +15,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * [opens] is only ever true for a web link. The other device then opens it as well.
  */
 @ConsistentCopyVisibility
-public data class SentText internal constructor(val text: String, val opens: Boolean, val calendarDay: String? = null, val calendarTime: String? = null) {
+public data class SentText internal constructor(
+    val text: String,
+    val opens: Boolean,
+    val calendarDay: String? = null,
+    val calendarTime: String? = null
+) {
     /** Whether it looks like a code to sign in with, such as 482 913 or G-482913. */
     public val isCode: Boolean
         get() {
@@ -33,7 +38,8 @@ public data class SentText internal constructor(val text: String, val opens: Boo
 
     @Serializable
     private data class Body(
-        val text: String, val open: Boolean,
+        val text: String,
+        val open: Boolean,
         @kotlinx.serialization.SerialName("calendar_day") val day: String? = null,
         @kotlinx.serialization.SerialName("calendar_time") val time: String? = null
     )
@@ -80,7 +86,9 @@ public data class SentText internal constructor(val text: String, val opens: Boo
                 try {
                     java.time.LocalDate.parse(body.day)
                     body.time?.let { java.time.LocalTime.parse(it) }
-                } catch (_: java.time.DateTimeException) { return null }
+                } catch (_: java.time.DateTimeException) {
+                    return null
+                }
             }
             return of(body.text)?.copy(opens = body.open, calendarDay = body.day, calendarTime = body.time)
         }

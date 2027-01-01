@@ -15,7 +15,9 @@ extension VoiceModel {
     /// Finds the files, which changes nothing. Then it asks, or goes on if nothing is left to ask.
     ///
     /// `otherwise` is for a guess: it is called if there is no file with such a name.
-    func prepare(_ steps: [DeviceStep], requiresReview: Bool = false, otherwise: (@MainActor (VoiceModel) -> Void)? = nil) {
+    func prepare(
+        _ steps: [DeviceStep], requiresReview: Bool = false, otherwise: (@MainActor (VoiceModel) -> Void)? = nil
+    ) {
         // Only quick words have an `otherwise`, and those come from code. `before` is all that was said.
         let steps = steps.withPlayers
         let needsYes = requiresReview || steps.needsYes(after: otherwise == nil ? before : nil)
@@ -143,11 +145,13 @@ extension VoiceModel {
                 logger.error("Could not open an app: \(type(of: error))")
                 return fail(.didNotOpen(app))
             }
-        if !Task.isCancelled { AppMemory(defaults: defaults).remember(app) }
+            if !Task.isCancelled { AppMemory(defaults: defaults).remember(app) }
         case .browser(let link, let browser):
             show("Opening \(browser)", isShown)
-            do { try await hands.open(link: link, browser: browser) }
-            catch { return fail(.didNotOpen(browser)) }
+            do { try await hands.open(link: link, browser: browser) } catch {
+                logger.error("Could not open a browser: \(type(of: error))")
+                return fail(.didNotOpen(browser))
+            }
         case .openLink(let link):
             let name = link.host()?.replacing(/^www\./, with: "") ?? ""
             show("Opening \(name)", isShown)

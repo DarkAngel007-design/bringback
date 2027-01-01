@@ -78,7 +78,9 @@ enum SharedMedia {
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         defer { try? FileManager.default.removeItem(at: temporary) }
         try await export.export(to: temporary, as: .m4a)
-        let module = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [])
+        let module = SpeechTranscriber(
+            locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: []
+        )
         try await AssetInventory.assetInstallationRequest(supporting: [module])?.downloadAndInstall()
         let analyzer = SpeechAnalyzer(modules: [module])
         async let words = module.results.reduce(into: "") { $0 += String($1.text.characters) }

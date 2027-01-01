@@ -125,7 +125,7 @@ extension VoiceModel {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         guard let data = try? encoder.encode(turn) else { return "" }
-        return String(decoding: data, as: UTF8.self)
+        return String(bytes: data, encoding: .utf8) ?? ""
     }
 
     /// Saves time while the person still talks or pauses. It only thinks ahead, and does nothing.

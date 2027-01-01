@@ -20,7 +20,9 @@ public struct SurfaceControl: Equatable, Sendable {
         self.value = value
         if operation == .schedule, !Self.scheduling.contains(label.lowercased()) { return nil }
         if operation == .press, !opensSchedule,
-           label.lowercased().contains(/\b(send|schedule|submit|publish|delete|buy|pay|post|purchase|confirm|order|transfer)\b/) {
+           label.lowercased().contains(#/
+               \b(send|schedule|submit|publish|delete|buy|pay|post|purchase|confirm|order|transfer)\b
+           /#) {
             return nil
         }
     }

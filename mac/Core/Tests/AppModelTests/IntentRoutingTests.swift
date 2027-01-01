@@ -24,7 +24,8 @@ struct IntentRoutingTests {
 
 extension IntentRoutingTests {
     @Test func reviewFromPlannerSurvivesDecoding() {
-        let plan = AgentPlan(json: Data(#"{"review":true,"steps":[{"tool":"open_app","args":{"name":"Fixture Studio"}}]}"#.utf8))
+        let json = #"{"review":true,"steps":[{"tool":"open_app","args":{"name":"Fixture Studio"}}]}"#
+        let plan = AgentPlan(json: Data(json.utf8))
         #expect(plan.requiresReview)
         #expect(plan.deviceSteps == [.quick(.openApp("Fixture Studio"))])
     }

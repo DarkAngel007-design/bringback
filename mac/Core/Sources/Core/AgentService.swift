@@ -44,7 +44,10 @@ public actor AgentService {
     private var jobs: [String: AsyncStream<AgentEvent>.Continuation] = [:]
 
     /// Without a `program`, every job fails with `AgentError.missing`.
-    public init(program: Program?, environment: @escaping @Sendable () throws -> [String: String] = { [:] }, log: @escaping @Sendable (String) -> Void = { _ in }) {
+    public init(
+        program: Program?, environment: @escaping @Sendable () throws -> [String: String] = { [:] },
+        log: @escaping @Sendable (String) -> Void = { _ in }
+    ) {
         self.environment = environment
         self.program = program
         self.log = log

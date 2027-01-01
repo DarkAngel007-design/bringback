@@ -66,7 +66,8 @@ public enum MacAction: Equatable, Sendable {
         case .draft(let gmail, let recipient, let subject, let body):
             return (gmail ? "Open a Gmail draft" : "Open a mail draft") +
                 [recipient, subject, body].filter { !$0.isEmpty }.map { " · " + $0 }.joined()
-        case .calendar(let title, let day, let time): return "Prepare “\(title)” on your phone for \(day)" + (time.map { " at " + $0 } ?? "")
+        case .calendar(let title, let day, let time):
+            return "Prepare “\(title)” on your phone for \(day)" + (time.map { " at " + $0 } ?? "")
         case .sendSelectedPhoto: return "Send the selected photo to your phone"
         case .battery: return "Battery"
         case .displayOff: return "Turn the display off"
@@ -82,7 +83,8 @@ public enum MacAction: Equatable, Sendable {
         case "draft_email":
             guard let surface = args["surface"] as? String, ["default", "gmail"].contains(surface) else { return nil }
             let recipient = args["recipient"] as? String ?? ""
-            guard recipient.isEmpty || recipient.wholeMatch(of: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+/) != nil else { return nil }
+            guard recipient.isEmpty || recipient.wholeMatch(of: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+/) != nil
+            else { return nil }
             self = .draft(gmail: surface == "gmail", recipient: recipient,
                           subject: args["subject"] as? String ?? "", body: args["body"] as? String ?? "")
         case "calendar_on_phone":

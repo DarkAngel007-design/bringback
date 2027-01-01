@@ -83,13 +83,18 @@ enum QuickWords {
         // Speech can merge the preposition and browser after an address.
         var navigation = command.replacing(/\sindaya(?=[.?!]?$)/.ignoresCase(), with: " in Dia")
         // "India" can be a search term. Only interpret it after a complete spoken domain.
-        if let address = command.wholeMatch(of: /open ([a-z0-9-]+(?:[.]| dot )(?:org|com|net|edu|io|dev|app))[.,]? india[.?!]?/.ignoresCase()) {
+        if let address = command.wholeMatch(of: #/
+            open\s([a-z0-9-]+(?:[.]|\sdot\s)(?:org|com|net|edu|io|dev|app))[.,]?\sindia[.?!]?
+        /#.ignoresCase()) {
             navigation = "open " + address.1 + " in Dia"
         }
         if let named = navigation.wholeMatch(of: /(.+) (?:in|using|with) ([\w -]{2,40})[.?!]?/.ignoresCase()),
-           !["google", "youtube", "the web", "the internet", "my browser", "the browser"].contains(named.2.lowercased()),
+           !["google", "youtube", "the web", "the internet", "my browser", "the browser"]
+               .contains(named.2.lowercased()),
            !isSearch(String(named.1)) || isBrowser(String(named.2), apps: apps),
-           let actions = Phrase(browserRequest(String(named.1).trimmingCharacters(in: .punctuationCharacters)), id: "f1", apps: apps).steps,
+           let actions = Phrase(
+               browserRequest(String(named.1).trimmingCharacters(in: .punctuationCharacters)), id: "f1", apps: apps
+           ).steps,
            case .quick(.openLink(let url)) = actions.first, actions.count == 1,
            url.scheme == "https", url.host() != nil {
             let name = String(named.2)
