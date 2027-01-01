@@ -12,7 +12,8 @@ internal data class FileOffer(
     val name: String,
     @SerialName("size_bytes") val size: Long,
     val sha256: String,
-    @SerialName("mime_type") val mimeType: String
+    @SerialName("mime_type") val mimeType: String,
+    @SerialName("share_action") val shareAction: String? = null
 ) {
     @Serializable
     internal data class Message(
@@ -48,7 +49,8 @@ internal data class FileOffer(
                 body.size in 0..LARGEST &&
                 Fingerprint.parse(body.sha256) != null &&
                 body.mimeType.length in 3..127 &&
-                anyMimeType.matches(body.mimeType)
+                anyMimeType.matches(body.mimeType) &&
+                body.shareAction in setOf(null, "open", "transcribe")
             return body.takeIf { isRight }
         }
 

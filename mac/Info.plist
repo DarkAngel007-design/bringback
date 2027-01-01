@@ -5,7 +5,7 @@
 	<key>BringbackAgentFolder</key>
 	<string>$(BRINGBACK_AGENT_FOLDER)</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>To play, pause and skip music when you ask for it by voice. Bringback tells Spotify or Music nothing else.</string>
+	<string>To read the selected Finder photo when you ask to share it, and to control playback in Spotify or Music.</string>
 	<key>NSServices</key>
 	<array>
 		<dict>

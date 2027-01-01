@@ -20,6 +20,13 @@ public protocol MacInput {
 public final class ControlModel {
     /// What macOS does not allow yet, although the person has allowed the phone.
     public private(set) var problem: Notice?
+    public func refreshPermissions() {
+        if problem == .mayNotPoint, input.isAllowed(asks: false) { problem = nil }
+        if problem == .mayNotRecord, screen.mayRecord() {
+            problem = input.isAllowed(asks: false) ? nil : .mayNotPoint
+        }
+    }
+
     public let remote: RemoteModel
     /// Takes a picture of a part of a display and sends it to the phone.
     @ObservationIgnored public var onSnip: (@MainActor (SnipRequest) async throws -> Void)?

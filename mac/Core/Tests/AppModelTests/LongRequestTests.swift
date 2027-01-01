@@ -30,12 +30,12 @@ extension VoiceModelTests {
         #expect(hands.did == ["Play music", "Louder"])
     }
 
-    @Test func theRestGoesToTheModelWithoutHoldingBackTheBeginning() async throws {
+    @Test func aCompoundRequestWaitsForTheWholePlan() async throws {
         let model = try await model()
         ears.goOn("Hey, bring back, open Spotify and add dentist to my calendar.", part: 1)
         try await until { model.screen == .plan(["The plan"]) }
-        try await until { self.hands.did == ["open Spotify"] }
-        #expect(asked() == ["add dentist to my calendar"])
+        #expect(hands.did.isEmpty)
+        #expect(asked() == ["open Spotify and add dentist to my calendar."])
     }
 
     @Test func neverMindAndThenSomethingElse() async throws {

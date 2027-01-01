@@ -5,16 +5,20 @@ import Foundation
 extension VoiceModel {
     /// Only for a sentence of its own. The answer to a question needs the model.
     func quickSteps(for words: String) -> [DeviceStep]? {
-        before.isEmpty ? QuickWords.steps(for: words, apps: apps) : nil
+        guard before.isEmpty else { return nil }
+        if let app = AppMemory(defaults: defaults).resolve(words, apps: apps) {
+            return [.quick(.openApp(app))]
+        }
+        return QuickWords.steps(for: words, apps: apps)
     }
 
     /// Finds the files, which changes nothing. Then it asks, or goes on if nothing is left to ask.
     ///
     /// `otherwise` is for a guess: it is called if there is no file with such a name.
-    func prepare(_ steps: [DeviceStep], otherwise: (@MainActor (VoiceModel) -> Void)? = nil) {
+    func prepare(_ steps: [DeviceStep], requiresReview: Bool = false, otherwise: (@MainActor (VoiceModel) -> Void)? = nil) {
         // Only quick words have an `otherwise`, and those come from code. `before` is all that was said.
         let steps = steps.withPlayers
-        let needsYes = steps.needsYes(after: otherwise == nil ? before : nil)
+        let needsYes = requiresReview || steps.needsYes(after: otherwise == nil ? before : nil)
         asking = Task {
             var choices: [VoiceReview.Choice] = []
             var isSure = true
@@ -40,6 +44,21 @@ extension VoiceModel {
         else { return }
         review.choices[index].chosen = file
         screen = .review(review)
+    }
+
+    /// A review row represents an action. File lookups do not have rows of their own.
+    public func stopAfter(_ row: Int) {
+        guard case .review(let review) = screen, row >= 0 else { return }
+        let visible = review.steps.indices.filter {
+            if case .find = review.steps[$0] { return false }
+            return true
+        }
+        guard visible.indices.contains(row) else { return }
+        let prefix = Array(review.steps[...visible[row]])
+        let choices = review.choices.filter { choice in
+            prefix.contains(.openFile(choice.id)) || prefix.contains(.fileToPhone(choice.id))
+        }
+        screen = .review(VoiceReview(steps: prefix, choices: choices, needsYes: true))
     }
 
     /// The person has said yes to what is on screen, and only that happens.
@@ -96,7 +115,7 @@ extension VoiceModel {
         case .find: return true
         case .openFile(let file), .fileToPhone(let file): id = file
         }
-        guard let file = review.file(id) else { return false }
+        guard let file = review.file(id) else { return fail(.noFile(id)) }
         do {
             if case .openFile = step {
                 show("Opening \(file.lastPathComponent)", isShown)
@@ -124,6 +143,11 @@ extension VoiceModel {
                 logger.error("Could not open an app: \(type(of: error))")
                 return fail(.didNotOpen(app))
             }
+        if !Task.isCancelled { AppMemory(defaults: defaults).remember(app) }
+        case .browser(let link, let browser):
+            show("Opening \(browser)", isShown)
+            do { try await hands.open(link: link, browser: browser) }
+            catch { return fail(.didNotOpen(browser)) }
         case .openLink(let link):
             let name = link.host()?.replacing(/^www\./, with: "") ?? ""
             show("Opening \(name)", isShown)
@@ -140,7 +164,10 @@ extension VoiceModel {
             hands.lock()
         case .mac(let wish):
             show(wish.sentence, isShown)
-            do { show(try await hands.perform(wish), isShown) } catch let trouble as HandsTrouble {
+            do { show(try await hands.perform(wish), isShown) } catch is CancellationError {
+                if !Task.isCancelled { dismiss() }
+                return false
+            } catch let trouble as HandsTrouble {
                 return fail(trouble.notice)
             } catch {
                 logger.error("Could not do something on the Mac: \(type(of: error))")

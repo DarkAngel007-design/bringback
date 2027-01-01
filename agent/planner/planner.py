@@ -64,6 +64,11 @@ def plan_type(tools: Collection[str]) -> type[Strict]:
     if len(steps) > 1:
         step = Annotated[reduce(or_, steps), Field(discriminator="tool")]
     fields: Any = {"steps": (tuple[step, ...], Field(min_length=1, max_length=20))}
+    if "open_app" in tools:
+        fields["review"] = (
+            bool,
+            Field(default=False, description="True for dependent work or decisions"),
+        )
     return create_model("Plan", __base__=Strict, __doc__=Plan.__doc__, **fields)
 
 
@@ -135,7 +140,9 @@ async def make_plan(
     try:
         answer = (await planner.run(question, deps=Request(instruction, tuple(files)))).output
     except ModelAPIError as error:
-        raise PlanError("The model did not answer. Check that Ollama is open.") from error
+        raise PlanError(
+            "Check Ollama for local mode, or the model ID, API key and connection for cloud mode."
+        ) from error
     except UnexpectedModelBehavior as error:
         raise PlanError("No sensible plan came out. Try saying it in other words.") from error
     if not isinstance(answer, Plan | CannotDo):

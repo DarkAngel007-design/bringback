@@ -14,7 +14,7 @@ extension VoiceModel {
             return
         }
         guard take(heard) else { return }
-        let words = WakeName.afterTakingBack(request.all)
+        let words = PassedOn.text(in: request.all) == nil ? WakeName.afterTakingBack(request.all) : request.all
         // Nothing new. What is on screen goes on.
         if let handled, RequestWords.isSame(handled.words, words) { return }
         if let handled {
@@ -70,7 +70,7 @@ extension VoiceModel {
             return false
         }
         if case .question(let question) = screen {
-            before = "\(before) \(question)"
+            clarification = question
             handled = nil
             request.clear()
             request.add(heard.text, heard)
@@ -101,6 +101,10 @@ extension VoiceModel {
             if !isFinal { return pauses.stuck }
             return QuickWords.isUnfinished(words) ? max(pauses.unfinished, pauses.more) : pauses.more
         }
+        // A pause after the address can precede a browser choice. Opening now would launch twice.
+        if steps.contains(where: { if case .quick(.openLink) = $0 { true } else { false } }) {
+            return isFinal ? max(pauses.more, pauses.careful) : pauses.stuck
+        }
         let isCareful = QuickWords.mayGrow(steps, said: words, apps: apps) || steps.contains { step in
             switch step {
             case .find, .quick(.lockMac), .quick(.mac(.quit)), .quick(.mac(.displayOff)): true
@@ -116,7 +120,12 @@ extension VoiceModel {
 
     /// What the model gets: the whole request, or what is left of it after the first steps.
     func question(for words: String) -> String {
-        before.isEmpty ? QuickWords.start(of: words, apps: apps)?.rest ?? words : join(before, words)
+        guard let clarification else { return before.isEmpty ? words : join(before, words) }
+        let turn = ["previous": before, "question": clarification, "answer": words]
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(turn) else { return "" }
+        return String(decoding: data, as: UTF8.self)
     }
 
     /// Saves time while the person still talks or pauses. It only thinks ahead, and does nothing.

@@ -41,7 +41,9 @@ public final class JobModel {
     private var listening: Task<Void, Never>?
 
     /// Finished files go into `results`.
-    public init(agent: AgentService, results: URL = ReceiveModel.downloads) {
+    public init(agent: AgentService, results: URL = ReceiveModel.downloads,
+                modelInfo: @escaping () -> (String, Bool) = { ("qwen3.5:9b", false) }) {
+        self.modelInfo = modelInfo
         self.agent = agent
         self.results = results
     }
@@ -109,13 +111,13 @@ public final class JobModel {
     }
 
     /// The model that the agent uses. Only a local one, until the person can choose.
-    private static let model = "qwen3.5:9b"
+    private let modelInfo: () -> (String, Bool)
 
     private var news: JobNews? {
         func with(_ state: JobNews.State, step: Int? = nil, reason: String? = nil) -> JobNews {
             JobNews(
                 job: job, state: state, step: step, wish: wish, plan: planID, steps: sentences, reason: reason,
-                model: Self.model
+                model: modelInfo().0, isCloud: modelInfo().1
             )
         }
         return switch screen {

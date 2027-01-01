@@ -152,7 +152,7 @@ private struct ReviewView: View {
             PlanSteps(sentences: sentences)
             VStack(alignment: .leading, spacing: 3) {
                 if !unused.isEmpty { Text("Not used: \(unused.joined(separator: ", "))").lineLimit(2) }
-                Text("Uses the model on this Mac. Your files stay as they are.")
+                Text(BrainConfig.provider == "local" ? "Runs on this Mac." : "AI steps send their input to " + BrainConfig.model(BrainConfig.provider) + ".")
             }
             .font(.caption).foregroundStyle(.secondary)
             HStack {
@@ -169,16 +169,24 @@ private struct ReviewView: View {
 struct PlanSteps: View {
     let sentences: [String]
 
+    var stopAfter: ((Int) -> Void)?
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            ForEach(Array(sentences.prefix(8).enumerated()), id: \.offset) { number, sentence in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(number + 1).").foregroundStyle(.secondary).monospacedDigit()
-                    Text(sentence).lineLimit(2)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(Array(sentences.enumerated()), id: \.offset) { number, sentence in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(number + 1).").foregroundStyle(.secondary).monospacedDigit()
+                        Text(sentence).fixedSize(horizontal: false, vertical: true)
+                        if let stopAfter, number < sentences.count - 1 {
+                            Spacer()
+                            Button("Stop here") { stopAfter(number) }.controlSize(.small)
+                        }
+                    }
                 }
-            }
-            if sentences.count > 8 { Text("and \(sentences.count - 8) more steps") }
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(height: min(220, CGFloat(sentences.count * 42)))
         .font(.callout)
     }
 }

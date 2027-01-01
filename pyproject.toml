@@ -5,7 +5,7 @@ description = "Send it, and it brings back the result."
 requires-python = ">=3.13"
 license = "Apache-2.0"
 dependencies = [
-    "pydantic-ai-slim[openai]==2.84.0",
+    "pydantic-ai-slim[openai,anthropic,google]==2.84.0",
 ]
 
 [dependency-groups]

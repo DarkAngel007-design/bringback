@@ -49,10 +49,36 @@ enum QuickWords {
         /#
             .ignoresCase()
 
+    private static func browserRequest(_ words: String) -> String {
+        guard let address = words.wholeMatch(of: /open ([a-z0-9-]+) dot (org|com|net|edu|io|dev|app)/.ignoresCase())
+        else { return words }
+        return "open " + address.1 + "." + address.2
+    }
+
     private static func begin(_ words: String, apps: [String]) -> (steps: [DeviceStep], rest: String?) {
         // Before anything else, because a text can contain whatever it wants.
         if let text = PassedOn.text(in: words) { return ([.quick(.textToPhone(text))], nil) }
-        var parts = split(Spelling.corrected(words))
+        if [DeviceStep].requiresPlanning(words) { return ([], words) }
+        let normalized = words.lowercased().replacing(
+            #/^(?:in (?:my |the )?current browser,? )?(?:open|go to) (youtube|google) and (?:then )?search for /#
+        ) { "search " + String($0.1) + " for " }
+        let command = normalized == words.lowercased() ? words : normalized
+        // Speech can merge the preposition and browser after an address.
+        var navigation = command.replacing(/\sindaya(?=[.?!]?$)/.ignoresCase(), with: " in Dia")
+        // "India" can be a search term. Only interpret it after a complete spoken domain.
+        if let address = command.wholeMatch(of: /open ([a-z0-9-]+(?:[.]| dot )(?:org|com|net|edu|io|dev|app))[.,]? india[.?!]?/.ignoresCase()) {
+            navigation = "open " + address.1 + " in Dia"
+        }
+        if let named = navigation.wholeMatch(of: /(.+) (?:in|using|with) ([\w -]{2,40})[.?!]?/.ignoresCase()),
+           !["google", "youtube", "the web", "the internet", "my browser", "the browser"].contains(named.2.lowercased()),
+           let actions = Phrase(browserRequest(String(named.1).trimmingCharacters(in: .punctuationCharacters)), id: "f1", apps: apps).steps,
+           case .quick(.openLink(let url)) = actions.first, actions.count == 1,
+           url.scheme == "https", url.host() != nil {
+            let name = String(named.2)
+            let browser = name.lowercased() == "daya" && !apps.contains("Daya") ? "Dia" : name
+            return ([.quick(.browser(url, browser))], nil)
+        }
+        var parts = split(Spelling.corrected(command))
         // A word or two before the first request is a hesitation, but never "no" or "don't".
         if parts.count > 1, parts[0].split(separator: " ").count <= 2, parts[0].firstMatch(of: doubts) == nil,
            parts[0].firstMatch(of: verb) == nil { parts.removeFirst() }

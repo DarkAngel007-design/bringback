@@ -208,6 +208,8 @@ def test_every_action_is_described_in_plain_words() -> None:
             step("s9", "play_music", wish="next", app="Spotify"),
             step("s10", "set_volume", wish="set", percent=30),
             step("s11", "lock_mac"),
+            step("s12", "draft_email", surface="default", subject="Synthetic agenda"),
+            step("s13", "surface_action", target="example.org", operation="focus", label="Search"),
         )
     )
     assert {s.tool for s in plan.steps} == set(ACTIONS), "a new action needs a sentence here"
@@ -218,11 +220,13 @@ def test_every_action_is_described_in_plain_words() -> None:
         "Open the file from step 3 on the Mac",
         "Put the file from step 3 on your phone",
         "Put this on your phone: Milk",
-        "Add “Gym” to the calendar on your phone, Monday, 28 December 2026 at 18:00",
-        "Add “Rent” to the calendar on your phone, Friday, 1 January 2027",
+        "Prepare “Gym” in the calendar on your phone, Monday, 28 December 2026 at 18:00",
+        "Prepare “Rent” in the calendar on your phone, Friday, 1 January 2027",
         "Skip to the next song in Spotify",
         "Set the volume to 30%",
         "Lock the Mac. You unlock it yourself",
+        "Open an email draft: Synthetic agenda",
+        "example.org: focus Search",
     ]
 
 
@@ -263,3 +267,79 @@ def test_an_entry_is_on_the_day_that_was_named(words: str, day: str, is_right: b
     assert len(script.asked) == (1 if is_right else 2)
     if not is_right:
         assert "Friday, 2027-01-01" in script.complaint
+
+
+def test_draft_uses_requested_surface_and_preserves_manual_handoff() -> None:
+    wrong = steps(step("s1", "draft_email", surface="gmail", subject="", body=""))
+    right = steps(step("s1", "draft_email", surface="default", subject="", body=""))
+    script = Script(wrong, right)
+    answer = ask(script, "Open a new email draft. Stop there, I will type it myself.")
+    assert answer == Plan.model_validate(right)
+
+
+def test_manual_composition_rejects_model_written_body() -> None:
+    wrong = steps(step("s1", "draft_email", surface="default", body="Unrequested body."))
+    right = steps(step("s1", "draft_email", surface="default"))
+    script = Script(wrong, right)
+    assert ask(script, "Open a draft. I'll type the body myself.") == Plan.model_validate(right)
+
+
+def test_named_stopping_point_prevents_later_steps() -> None:
+    first = step("s1", "surface_action", target="example.org", operation="press", label="Compose")
+    extra = step(
+        "s2",
+        "surface_action",
+        target="example.org",
+        operation="fill",
+        label="To",
+        value="fixture@example.org",
+    )
+    script = Script(steps(first, extra), steps(first))
+    assert ask(script, "Stop after clicking Compose.") == Plan.model_validate(steps(first))
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "Schedule delivery tomorrow but stop before confirming.",
+        "Save as a draft only.",
+        "Don't schedule it.",
+        "Open this draft and let me type the body.",
+    ],
+)
+def test_no_commit_at_handoff(words: str) -> None:
+    target = "mail.example.org"
+    first = step("s1", "surface_action", target=target, operation="focus", label="Body")
+    commit = step(
+        "s2",
+        "surface_action",
+        target=target,
+        operation="schedule",
+        label="Schedule send",
+        value="2030-01-01T10:00",
+    )
+    script = Script(steps(first, commit), steps(first))
+    assert ask(script, words) == Plan.model_validate(steps(first))
+
+
+def test_scheduling_rejects_immediate_send_and_past_times() -> None:
+    def action(operation: str, label: str, value: str = "") -> dict[str, Any]:
+        return steps(
+            step(
+                "s1", "surface_action", target="Mail", operation=operation, label=label, value=value
+            )
+        )
+
+    good = action("schedule", "Send Later", "2026-12-28T10:00")
+    script = Script(
+        action("press", "Send"), action("schedule", "Send Later", "2025-12-28T10:00"), good
+    )
+    assert ask(script, "Schedule this draft tomorrow at 10 am") == Plan.model_validate(good)
+
+
+def test_review_survives_validation_for_unfamiliar_workflow() -> None:
+    proposal = steps(step("s1", "open_app", name="Fixture Studio"))
+    proposal["review"] = True
+    result = ask(Script(proposal), "Arrange a workspace for the design critique")
+    assert isinstance(result, Plan)
+    assert result.review

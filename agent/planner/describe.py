@@ -10,6 +10,7 @@ from typing import assert_never
 from agent.files import JobFile
 from agent.planner.actions import (
     CalendarOnPhone,
+    DraftEmail,
     FileToPhone,
     FindFile,
     LockMac,
@@ -18,6 +19,7 @@ from agent.planner.actions import (
     OpenLink,
     PlayMusic,
     SetVolume,
+    SurfaceAction,
     TextToPhone,
 )
 from agent.planner.plan import (
@@ -41,8 +43,10 @@ type Action = (
     | OpenFile
     | FileToPhone
     | TextToPhone
+    | DraftEmail
     | CalendarOnPhone
     | PlayMusic
+    | SurfaceAction
     | SetVolume
     | LockMac
 )
@@ -120,10 +124,15 @@ def _describe_action(step: Action, source: str) -> str:
             return f"Put {source} on your phone"
         case TextToPhone():
             return f"Put this on your phone: {step.args.text}"
+        case SurfaceAction():
+            a = step.args
+            return f"{a.target}: {a.operation} {a.label} {a.value}".strip()
+        case DraftEmail():
+            return f"Open an email draft: {step.args.subject or '(no subject)'}"
         case CalendarOnPhone():
             day = f"{step.args.day:%A}, {step.args.day.day} {step.args.day:%B %Y}"
             time = f" at {step.args.time:%H:%M}" if step.args.time else ""
-            return f"Add “{step.args.title}” to the calendar on your phone, {day}{time}"
+            return f"Prepare “{step.args.title}” in the calendar on your phone, {day}{time}"
         case PlayMusic():
             words = {
                 "play": "Play the music",

@@ -41,6 +41,7 @@ struct PanelView: View {
                 GuardRow(guarding: guarding)
             }
             VoiceRow(voice: voice)
+            SettingsLink { Text("AI model settings") }
             if pairing.pair != nil { FolderRow(receiving: receiving) }
             NotchShareRow(share: share)
             if let problem { permission(problem) }
@@ -51,6 +52,7 @@ struct PanelView: View {
         .padding(16)
         .frame(width: 300)
         // Tries again if the Keychain could not be read when the app opened.
+        .onAppear { control.refreshPermissions() }
         .task { await pairing.load() }
         .task {
             // While the panel is open, so that it also notices when the other app has quit.

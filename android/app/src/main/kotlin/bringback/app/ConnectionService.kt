@@ -252,6 +252,19 @@ class ConnectionService : Service() {
 
     /** Into the clipboard. Android allows writing at any time, and only reading needs an app in front. */
     private fun copy(sent: SentText) {
+        sent.calendarDay?.let { day ->
+            val time = sent.calendarTime?.let(java.time.LocalTime::parse)
+            val date = java.time.LocalDate.parse(day)
+            val zone = if (time == null) java.time.ZoneOffset.UTC else java.time.ZoneId.systemDefault()
+            val begin = date.atTime(time ?: java.time.LocalTime.MIDNIGHT).atZone(zone).toInstant().toEpochMilli()
+            val intent = Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
+                .putExtra(android.provider.CalendarContract.Events.TITLE, sent.text)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, time == null)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            offerIntent(intent, "Review calendar entry", sent.text)
+            return
+        }
         val clip = ClipData.newPlainText(getString(R.string.arrived_text), sent.text)
         if (sent.isCode) {
             // Keeps it out of the little preview that Android shows.
@@ -271,6 +284,10 @@ class ConnectionService : Service() {
     /** Opens it right away while the person looks at this app. Otherwise Android wants a tap first. */
     private fun offerLink(link: String) {
         val view = Intent(Intent.ACTION_VIEW, link.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        offerIntent(view, getString(R.string.link_from_mac), link)
+    }
+
+    private fun offerIntent(view: Intent, title: String, detail: String) {
         if (bringback.watchers > 0) {
             try {
                 return startActivity(view)
@@ -278,11 +295,11 @@ class ConnectionService : Service() {
                 Log.w(TAG, "No app opens links", error)
             }
         }
-        val open = PendingIntent.getActivity(this, link.hashCode(), view, PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, detail.hashCode(), view, PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, ARRIVED)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.link_from_mac))
-            .setContentText(link)
+            .setContentTitle(title)
+            .setContentText(detail)
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

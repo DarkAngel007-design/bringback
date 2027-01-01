@@ -10,6 +10,10 @@ public enum MacAction: Equatable, Sendable {
     case quit(String)
     /// Spotify lets no other app choose a song by its name, so this shows what it finds.
     case searchSpotify(String)
+    case surface(SurfaceControl)
+    case draft(gmail: Bool, recipient: String, subject: String, body: String)
+    case calendar(title: String, day: String, time: String?)
+    case sendSelectedPhoto
     case battery
     case displayOff
 
@@ -58,6 +62,12 @@ public enum MacAction: Equatable, Sendable {
         case .folder(let folder): return "Open \(folder.rawValue.capitalized)"
         case .quit(let app): return "Quit \(app)"
         case .searchSpotify(let words): return "Look for “\(words)” in Spotify"
+        case .surface(let control): return control.sentence
+        case .draft(let gmail, let recipient, let subject, let body):
+            return (gmail ? "Open a Gmail draft" : "Open a mail draft") +
+                [recipient, subject, body].filter { !$0.isEmpty }.map { " · " + $0 }.joined()
+        case .calendar(let title, let day, let time): return "Prepare “\(title)” on your phone for \(day)" + (time.map { " at " + $0 } ?? "")
+        case .sendSelectedPhoto: return "Send the selected photo to your phone"
         case .battery: return "Battery"
         case .displayOff: return "Turn the display off"
         }
@@ -66,6 +76,19 @@ public enum MacAction: Equatable, Sendable {
     /// From a step of the model. Anything that is not exactly one of these is no action.
     init?(tool: String, args: [String: Any]) {
         switch tool {
+        case "surface_action":
+            guard let control = SurfaceControl(args: args) else { return nil }
+            self = .surface(control)
+        case "draft_email":
+            guard let surface = args["surface"] as? String, ["default", "gmail"].contains(surface) else { return nil }
+            let recipient = args["recipient"] as? String ?? ""
+            guard recipient.isEmpty || recipient.wholeMatch(of: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+/) != nil else { return nil }
+            self = .draft(gmail: surface == "gmail", recipient: recipient,
+                          subject: args["subject"] as? String ?? "", body: args["body"] as? String ?? "")
+        case "calendar_on_phone":
+            guard let title = args["title"] as? String, let day = args["day"] as? String,
+                  SentText(calendar: title, day: day, time: args["time"] as? String) != nil else { return nil }
+            self = .calendar(title: title, day: day, time: args["time"] as? String)
         case "play_music":
             guard let wish = (args["wish"] as? String).flatMap(MediaWish.init) else { return nil }
             let name = args["app"] as? String

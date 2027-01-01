@@ -7,6 +7,7 @@ struct FileOffer: Codable, Equatable, Sendable {
     let name: String
     let size: Int64
     let sha256: String
+    var shareAction: String?
     let mimeType: String
 
     enum CodingKeys: String, CodingKey {
@@ -14,6 +15,7 @@ struct FileOffer: Codable, Equatable, Sendable {
         case name
         case size = "size_bytes"
         case sha256
+        case shareAction = "share_action"
         case mimeType = "mime_type"
     }
 
@@ -38,7 +40,8 @@ struct FileOffer: Codable, Equatable, Sendable {
         guard let object = MessageText.object(json),
               Set(object.keys).subtracting(["job_id"]) == ["v", "type", "id", "body"],
               let body = object["body"] as? [String: Any],
-              Set(body.keys) == ["file_id", "name", "size_bytes", "sha256", "mime_type"],
+              body["share_action"] == nil || ["open", "transcribe"].contains(body["share_action"] as? String ?? ""),
+              Set(body.keys).subtracting(["share_action"]) == ["file_id", "name", "size_bytes", "sha256", "mime_type"],
               let envelope = try? JSONDecoder().decode(Envelope.self, from: json),
               envelope.v == 1, envelope.type == "file.offer",
               Self.isID(envelope.id, prefix: "msg_"),

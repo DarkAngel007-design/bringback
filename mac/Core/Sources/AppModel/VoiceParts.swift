@@ -42,6 +42,7 @@ public protocol Hands {
     var apps: [String] { get }
     /// One of `apps`.
     func open(app: String) async throws
+    func open(link: URL, browser: String) async throws
     func open(link: URL) throws
     /// Says by itself whether it arrived.
     func sendToPhone(_ text: String) async -> Bool
@@ -74,6 +75,7 @@ public struct VoiceReview: Equatable, Sendable {
             switch step {
             case .find: nil
             case .quick(.openApp(let name)): "Open \(name)"
+            case .quick(.browser(let link, let app)): "Open \(link.absoluteString) in \(app)"
             case .quick(.openLink(let link)): "Open \(link.absoluteString)"
             case .quick(.textToPhone(let text)): "Put “\(text)” on your phone"
             case .quick(.lockMac): "Lock the Mac"
@@ -132,4 +134,10 @@ extension Notice {
         )
     }
     static let noPlan = Notice(title: "The agent stopped", nextStep: "Nothing was done. Say it again to retry.")
+}
+
+extension Notice {
+    public static func automationStopped(_ reason: String) -> Notice {
+        Notice(title: "Stopped at this step", nextStep: reason)
+    }
 }

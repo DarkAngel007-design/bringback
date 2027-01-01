@@ -35,6 +35,7 @@
         "sha256": {
           "$ref": "common.schema.json#/$defs/sha256"
         },
+        "share_action": { "enum": ["open", "transcribe"] },
         "mime_type": {
           "type": "string",
           "minLength": 3,

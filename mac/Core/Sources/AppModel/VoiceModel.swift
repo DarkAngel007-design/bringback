@@ -74,7 +74,7 @@ public final class VoiceModel {
     private let ears: any Ears
     let hands: any Hands
     let agent: AgentService
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     let pauses: Pauses
     let logger = Logger(subsystem: AppInfo.name, category: "voice")
     private var isLocked = false
@@ -105,6 +105,7 @@ public final class VoiceModel {
     /// before the pause is over, because the person may go on talking.
     var early: (request: String, answer: (@MainActor (VoiceModel) -> Void)?)?
     /// What was asked before, when these words are the answer to a question.
+    var clarification: String?
     var before = ""
 
     public init(
@@ -184,6 +185,7 @@ public final class VoiceModel {
     func reset() {
         waiting?.cancel()
         request.clear()
+        clarification = nil
         before = ""
         screen = .idle
         stopAsking()
@@ -266,11 +268,8 @@ public final class VoiceModel {
             }
             return
         }
-        if before.isEmpty, let start = QuickWords.start(of: words, apps: apps)?.steps.after(known), !start.isEmpty {
-            // "Open Spotify and" something that needs a thought. The first part need not wait for it.
-            act(VoiceReview(steps: start, choices: [], needsYes: false), isAll: false)
-        }
-        (before, wish) = (question, question)
+        before = question
+        wish = clarification == nil ? question : join(wish, words)
         screen = .planning(words)
         let begun = early
         early = nil
@@ -293,8 +292,10 @@ public final class VoiceModel {
                     try? await agent.warm()
                 }
             } catch AgentError.missing {
+                guard !Task.isCancelled, job == self.job else { return }
                 answer { $0.screen = .failed(.agentMissing) }
             } catch {
+                guard !Task.isCancelled, job == self.job else { return }
                 logger.error("Could not ask the agent: \(error)")
                 answer { $0.screen = .failed(.noPlan) }
             }
@@ -315,8 +316,9 @@ public final class VoiceModel {
             }
             // What was done while the person was still talking does not happen twice.
             let new = steps.after(handled?.steps ?? [])
-            if new.isEmpty { reset() } else { prepare(new) }
+            if new.isEmpty { reset() } else { prepare(new, requiresReview: clarification != nil || plan.requiresReview) }
         case .question(let question):
+            clarification = question
             screen = .question(question)
             wait(pauses.answer) { $0.dismiss() }
         case .cannotDo(let reason): screen = .cannotDo(reason)

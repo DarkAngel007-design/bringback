@@ -53,6 +53,9 @@ struct Phrase {
         /#) != nil {
             return [.quick(.lockMac)]
         }
+        if bare.wholeMatch(of: /(?:send|share|copy|put) (?:this|that|the selected) (?:photo|picture|image) (?:to|on) (?:my |the )?(?:phone|android)/) != nil {
+            return [.quick(.mac(.sendSelectedPhoto))]
+        }
         if let action = volume ?? media ?? search ?? other { return [.quick(action)] }
         if let match = bare.wholeMatch(of: /(?:put|send|share|copy|get) (.+?) (?:on|to|onto) (?:my |the )?phone/) {
             return file(String(match.1)).map { [.find(id: id, words: $0), .fileToPhone(id)] }

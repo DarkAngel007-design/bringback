@@ -54,6 +54,7 @@ import Foundation
     }
 
     func open(app: String) async throws { try work("open \(app)") }
+    func open(link: URL, browser: String) async throws { try work("open \(link) in \(browser)") }
     func open(link: URL) throws { try work("open \(link)") }
     func sendToPhone(_ text: String) async -> Bool { (try? work("send \(text)")) != nil }
     func lock() { try? work("lock") }

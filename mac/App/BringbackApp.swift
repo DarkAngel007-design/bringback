@@ -10,6 +10,13 @@ struct BringbackApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
+        Settings {
+            BrainSettings {
+                delegate.voice.dismiss()
+                delegate.jobs.cancel()
+                await delegate.agent.reloadConfiguration()
+            }
+        }
         // The first one opens with the app. Closing it leaves the notch and the menu bar.
         Window(AppInfo.name, id: "main") {
             LibraryWindow(models: delegate.windowModels)
@@ -40,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let receiving: ReceiveModel
     let presence: PresenceModel
     let network = NetworkAccess()
+    let agent: AgentService
     let jobs: JobModel
     let clip: ClipModel
     let library: LibraryModel
@@ -67,7 +75,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private nonisolated static let logger = Logger(subsystem: AppInfo.name, category: "agent")
 
     /// Debug builds run the agent straight from this repository. Release builds have none yet.
-    private static var agent: AgentService.Program? {
+    private static var agentProgram: AgentService.Program? {
+        if let folder = Bundle.main.resourceURL?.appending(path: "Planner"),
+           FileManager.default.isExecutableFile(atPath: folder.appending(path: "python/bin/python3").path) {
+            return .init(executable: folder.appending(path: "python/bin/python3"), arguments: ["-B", "-m", "agent.service"], folder: folder)
+        }
         guard let folder = Bundle.main.object(forInfoDictionaryKey: "BringbackAgentFolder") as? String,
               !folder.isEmpty
         else { return nil }
@@ -86,10 +98,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             clipboard: MacClipboard(), live: live, pair: { pairing.pair }, open: { NSWorkspace.shared.open($0) }
         )
         self.clip = clip
-        receiving.onText = { clip.take($0) }
+        receiving.onText = { sent in
+            guard sent.opens, let link = sent.link, !sent.isNearby else {
+                clip.take(sent)
+                return
+            }
+            let alert = NSAlert()
+            alert.messageText = "Open the link from your phone?"
+            alert.informativeText = link.absoluteString
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: "Open")
+            if alert.runModal() == .alertSecondButtonReturn { clip.take(sent) }
+        }
         let library = LibraryModel(file: LibraryModel.file)
         self.library = library
         receiving.onSaved = { library.add($0, .received) }
+        receiving.onRequest = { SharedMedia.handle($0, action: $1) }
         clip.onText = { library.add($0, $1) }
         let remote = RemoteModel(store: secrets, controls: RealMacControls(), phone: { pairing.phone })
         self.remote = remote
@@ -108,9 +132,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Self.sendSnips(of: control, with: sending, library: library)
         Self.open(receiving, to: control, desk: macDesk, unlocking: unlocking, curtain: curtain)
         guarding = Self.makeGuard(live: live, pairing: pairing, remote: remote, control: control)
-        let agent = AgentService(program: Self.agent, log: { Self.logger.info("\($0)") })
+        let agent = AgentService(program: Self.agentProgram, environment: BrainConfig.environment, log: { Self.logger.info("\($0)") })
+        self.agent = agent
         voice = Self.makeVoice(agent: agent, clip: clip, sending: sending)
-        let jobs = JobModel(agent: agent)
+        let jobs = JobModel(agent: agent, modelInfo: { (BrainConfig.model(BrainConfig.provider), BrainConfig.provider != "local") })
         self.jobs = jobs
         let desk = JobDesk(gate: remote.gate, live: live) { await jobs.decide($0, isApproved: $1) }
         receiving.jobs = desk
@@ -148,7 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static func makeVoice(agent: AgentService, clip: ClipModel, sending: SendModel) -> VoiceModel {
-        let hands = MacHands(textToPhone: { await clip.send($0) }, fileToPhone: { sending.add([$0]) })
+        let hands = MacHands(calendarToPhone: { await clip.send($0) }, textToPhone: { await clip.send($0) }, fileToPhone: { sending.add([$0]) })
         return VoiceModel(ears: MacEars(), hands: hands, agent: agent)
     }
 

@@ -5,6 +5,12 @@ import Testing
 
 /// What people say every day has to work without the model, however they put it.
 @Suite struct EverydayWordsTests {
+    @Test func currentBrowserSearchStopsAtResults() {
+        let result = steps("In my current browser, open YouTube and search for robotics")
+        #expect(result == steps("search YouTube for robotics"))
+        #expect(result?.count == 1)
+    }
+
     private static let apps = [
         "Google Chrome", "Mail", "Microsoft Word", "Music", "Notes", "Photos", "Spotify", "Visual Studio Code",
         "WhatsApp"

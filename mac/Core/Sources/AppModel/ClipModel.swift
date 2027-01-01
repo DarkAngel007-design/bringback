@@ -87,6 +87,10 @@ public final class ClipModel {
             show(.failed(text.isEmpty ? .nothingCopied : .tooLong))
             return false
         }
+        return await send(sent)
+    }
+
+    public func send(_ sent: SentText) async -> Bool {
         guard let pair = pair(), let place = live.address else {
             show(.failed(.phoneAway))
             return false
@@ -95,7 +99,7 @@ public final class ClipModel {
         do {
             try await LinkClient(identity: pair.mac).send(sent, to: place, expecting: pair.phone.fingerprint)
             show(.sent)
-            onText?(sent, .sent)
+            if sent.calendarDay == nil { onText?(sent, .sent) }
             return true
         } catch {
             logger.error("Could not send the clipboard: \(type(of: error))")

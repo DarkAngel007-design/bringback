@@ -135,6 +135,8 @@ import Testing
         #expect(steps(Self.find, #"{"tool":"open_file","inputs":["s1"],"args":{}}"#)?.needsYes(after: "") == false)
         #expect(steps(Self.find, #"{"tool":"file_to_phone","inputs":["s1"],"args":{}}"#)?.needsYes(after: "") == true)
         #expect(Array(repeating: DeviceStep.quick(.lockMac), count: 6).needsYes(after: nil))
+        #expect(!Array(repeating: DeviceStep.quick(.mac(.battery)), count: 6).needsYes(after: nil))
+        #expect(QuickWords.steps(for: "send this photo to my phone", apps: []) == [.quick(.mac(.sendSelectedPhoto))])
         #expect(steps() == nil)
     }
 

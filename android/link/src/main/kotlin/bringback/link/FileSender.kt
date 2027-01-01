@@ -23,6 +23,7 @@ import okio.BufferedSink
 /** Something to send. [open] is called once to read it all, and again for each try. */
 public interface FileSource {
     public val name: String
+    public val shareAction: String? get() = null
     public val mimeType: String?
 
     @Throws(IOException::class)
@@ -248,7 +249,8 @@ public class FileSender internal constructor(
                 name = FileOffer.safeName(source.name),
                 size = size,
                 sha256 = hash.digest().toHexString(),
-                mimeType = FileOffer.safeType(source.mimeType)
+                mimeType = FileOffer.safeType(source.mimeType),
+                shareAction = source.shareAction
             )
             PreparedFile(source, offer)
         }

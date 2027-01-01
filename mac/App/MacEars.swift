@@ -83,6 +83,9 @@ enum SpeechReader {
         let analyzer = SpeechAnalyzer(
             modules: [transcriber], options: .init(priority: .userInitiated, modelRetention: .processLifetime)
         )
+        let context = AnalysisContext()
+        context.contextualStrings[.general] = ["Hey Bringback", "Hey Bring Back", "Dia", "in Dia"]
+        try? await analyzer.setContext(context)
         let (stream, add) = AsyncStream<AnalyzerInput>.makeStream()
         sound.forEach { add.yield($0) }
         add.finish()

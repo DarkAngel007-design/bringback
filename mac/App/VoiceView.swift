@@ -26,7 +26,10 @@ struct VoiceView: View {
         case .editing(let words):
             EditView(words: words, voice: voice)
         case .doing(let text):
-            row("arrow.up.forward.app", text, isQuiet: false, isMoving: false)
+            HStack {
+                row("arrow.up.forward.app", text, isQuiet: false, isMoving: false)
+                Button("Stop") { voice.dismiss() }.controlSize(.small)
+            }
         case .review(let review):
             VoiceReviewView(review: review, voice: voice)
         case .plan(let sentences):
@@ -103,7 +106,7 @@ private struct VoiceReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(review.needsYes ? "Shall I do this?" : "Which one do you mean?").font(.callout.weight(.medium))
-            if review.sentences.count > 1 || review.choices.isEmpty { PlanSteps(sentences: review.sentences) }
+            if review.sentences.count > 1 || review.choices.isEmpty { PlanSteps(sentences: review.sentences, stopAfter: voice.stopAfter) }
             ForEach(review.choices) { choice in
                 VStack(spacing: 2) {
                     ForEach(choice.files, id: \.self) { file in
