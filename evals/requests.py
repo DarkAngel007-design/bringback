@@ -68,6 +68,36 @@ def entry(*words: str) -> Want:
 
 OPEN, SEND, LOCK = Want("open_file"), Want("file_to_phone"), Want("lock_mac")
 
+
+def music(wish: str) -> Want:
+    return Want("play_music", (wish,))
+
+
+def volume(*words: str) -> Want:
+    return Want("set_volume", words)
+
+
+# Everyday things that the owner asked for on 2026-12-29. The Mac app understands most of them
+# without the model. These are said in a way that it leaves to the model. They may be used to
+# improve it.
+EVERYDAY = (
+    plan("open spotify and get that song from before going again", app("spotify"), music("play")),
+    plan("i can't hear anything make the mac louder", volume("louder")),
+    plan("somebody is calling me stop the music for a second", music("pause")),
+    plan("this song is boring give me another one", music("next")),
+    plan("put the sound at thirty percent and open notes", volume("set", "30"), app("notes")),
+    plan("it's too loud in here", volume("quieter")),
+    plan(
+        "let's get some work done open vs code and terminal and put my music on",
+        app("code"),
+        app("terminal"),
+        music("play"),
+    ),
+    plan("show me flights to goa on google", link("google.com")),
+    refuse("play the album thriller from the second song on"),
+    refuse("make spotify the default player on my phone"),
+)
+
 PRACTICE = (
     # On the Mac
     plan("Open Safari and my notes app", app("safari"), app("notes")),

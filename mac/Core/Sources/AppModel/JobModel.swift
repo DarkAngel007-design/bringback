@@ -36,7 +36,7 @@ public final class JobModel {
     private var waiting: Approval?
     /// The plan that waits or runs, and what the person asked for.
     private var planID: String?
-    private var wish = ""
+    public private(set) var wish = ""
     private var sentences: [String] = []
     private var listening: Task<Void, Never>?
 
@@ -57,8 +57,25 @@ public final class JobModel {
     /// The person dropped files for the agent.
     public func drop(_ files: [URL]) {
         guard !isBusy, !files.isEmpty else { return }
-        self.files = files
+        (self.files, wish) = (files, "")
         screen = .ask(files)
+    }
+
+    /// The person wants to say it in other words. The plan that waited is gone, also on the phone.
+    public func change() {
+        switch screen {
+        case .planning, .review, .cannotDo, .failed: break
+        case .idle, .ask, .running, .done: return
+        }
+        guard !files.isEmpty else { return }
+        listening?.cancel()
+        waiting = nil
+        screen = .ask(files)
+        let job = job
+        Task {
+            await agent.cancel(job: job)
+            cleanUp(job)
+        }
     }
 
     /// The person said what they want.

@@ -17,10 +17,13 @@ public struct FoundFiles: Equatable, Sendable {
     public let files: [FoundFile]
     /// False if the words are only somewhere in the text of the files.
     public let isByName: Bool
+    /// True if a word in the name is only nearly the same, so the person has to look at it first.
+    public let isClose: Bool
 
-    public init(_ files: [FoundFile], isByName: Bool) {
+    public init(_ files: [FoundFile], isByName: Bool, isClose: Bool = false) {
         self.files = files
         self.isByName = isByName
+        self.isClose = isClose
     }
 
     public static let none = FoundFiles([], isByName: true)
@@ -60,6 +63,16 @@ public enum FileWords {
     private static func fits(_ name: String, _ words: [String]) -> Bool {
         let name = simple(name).joined(separator: " ")
         return words.allSatisfy { name.contains($0) || name.contains(single($0)) }
+    }
+
+    /// "Lectur 4 slids" and "Lecture 4 Slides.pdf". Every word has to be there, or nearly.
+    public static func isClose(_ name: String, _ words: String) -> Bool {
+        let parts = simple(name)
+        let all = parts.joined(separator: " ")
+        return split(words).allSatisfy { word in
+            all.contains(word) || all.contains(single(word))
+                || parts.contains { Spelling.isClose(single($0), single(word)) || Spelling.isClose($0, word) }
+        }
     }
 
     public static func newest(_ files: [FoundFile]) -> [FoundFile] {

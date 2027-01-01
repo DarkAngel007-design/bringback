@@ -16,6 +16,8 @@ from agent.planner.actions import (
     OpenApp,
     OpenFile,
     OpenLink,
+    PlayMusic,
+    SetVolume,
     TextToPhone,
 )
 from agent.planner.plan import (
@@ -33,7 +35,16 @@ from agent.planner.plan import (
 )
 
 type Action = (
-    OpenApp | OpenLink | FindFile | OpenFile | FileToPhone | TextToPhone | CalendarOnPhone | LockMac
+    OpenApp
+    | OpenLink
+    | FindFile
+    | OpenFile
+    | FileToPhone
+    | TextToPhone
+    | CalendarOnPhone
+    | PlayMusic
+    | SetVolume
+    | LockMac
 )
 
 
@@ -113,6 +124,22 @@ def _describe_action(step: Action, source: str) -> str:
             day = f"{step.args.day:%A}, {step.args.day.day} {step.args.day:%B %Y}"
             time = f" at {step.args.time:%H:%M}" if step.args.time else ""
             return f"Add “{step.args.title}” to the calendar on your phone, {day}{time}"
+        case PlayMusic():
+            words = {
+                "play": "Play the music",
+                "pause": "Pause the music",
+                "next": "Skip to the next song",
+                "previous": "Go back one song",
+            }
+            return words[step.args.wish] + (f" in {step.args.app}" if step.args.app else "")
+        case SetVolume():
+            if step.args.percent is not None:
+                return f"Set the volume to {step.args.percent}%"
+            return {
+                "louder": "Turn the volume up",
+                "quieter": "Turn the volume down",
+                "mute": "Mute the Mac",
+            }.get(step.args.wish, "Turn the sound back on")
         case LockMac():
             return "Lock the Mac. You unlock it yourself"
         case _:

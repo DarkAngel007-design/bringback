@@ -13,6 +13,7 @@ extension VoiceModel {
     /// `otherwise` is for a guess: it is called if there is no file with such a name.
     func prepare(_ steps: [DeviceStep], otherwise: (@MainActor (VoiceModel) -> Void)? = nil) {
         // Only quick words have an `otherwise`, and those come from code. `before` is all that was said.
+        let steps = steps.withPlayers
         let needsYes = steps.needsYes(after: otherwise == nil ? before : nil)
         asking = Task {
             var choices: [VoiceReview.Choice] = []
@@ -20,7 +21,7 @@ extension VoiceModel {
             for case .find(let id, let words) in steps {
                 let found = await hands.find(words)
                 guard !Task.isCancelled else { return }
-                guard let first = found.files.first, found.isByName || otherwise == nil else {
+                guard let first = found.files.first, found.isByName || found.isClose || otherwise == nil else {
                     if let otherwise { otherwise(self) } else { screen = .failed(.noFile(words)) }
                     return
                 }
@@ -47,31 +48,58 @@ extension VoiceModel {
         act(review)
     }
 
-    /// Does these one after the other, and stops at the first that fails.
-    private func act(_ review: VoiceReview) {
-        // The panel stays open in between, or it would flicker.
-        let shown = screen
-        reset()
-        (screen, skipsPiece) = (shown, isInPiece)
-        asking = Task {
+    /// Does these one after the other, and stops at the first that fails. What was begun before comes first.
+    ///
+    /// If this is not `isAll` of the request, the panel stays with the rest.
+    func act(_ review: VoiceReview, isAll: Bool = true) {
+        if isAll {
+            let steps = handled?.steps ?? []
+            reset()
+            // Not what was there before, or a second tap on yes would do it twice.
+            screen = .doing(review.sentences.first ?? "")
+            handled = handled.map { ($0.words, steps) }
+        }
+        handled?.steps += review.steps
+        acting = Task { [last = acting] in
+            await last?.value
             for step in review.steps {
-                guard !Task.isCancelled, await act(step, in: review) else { return }
+                guard !Task.isCancelled, await act(step, in: review, isShown: isAll) else { return }
             }
-            wait(pauses.doing) { $0.reset() }
+            guard isAll, !Task.isCancelled, isDoing else { return }
+            wait(pauses.doing) { $0.closeQuietly() }
         }
     }
 
-    private func act(_ step: DeviceStep, in review: VoiceReview) async -> Bool {
+    /// Nothing else has come up on screen since.
+    private var isDoing: Bool {
+        switch screen {
+        case .doing, .idle, .review, .planning: true
+        default: false
+        }
+    }
+
+    /// Unless the person is already saying something else.
+    private func show(_ text: String, _ isShown: Bool) {
+        if case .hearing = screen { return }
+        if isShown { screen = .doing(text) }
+    }
+
+    private func fail(_ notice: Notice) -> Bool {
+        screen = .failed(notice)
+        return false
+    }
+
+    private func act(_ step: DeviceStep, in review: VoiceReview, isShown: Bool) async -> Bool {
         let id: String
         switch step {
-        case .quick(let action): return await act(action)
+        case .quick(let action): return await act(action, isShown)
         case .find: return true
         case .openFile(let file), .fileToPhone(let file): id = file
         }
         guard let file = review.file(id) else { return false }
         do {
             if case .openFile = step {
-                screen = .doing("Opening \(file.lastPathComponent)")
+                show("Opening \(file.lastPathComponent)", isShown)
                 try hands.open(file: file)
             } else {
                 // The notch already shows files on their way.
@@ -81,40 +109,52 @@ extension VoiceModel {
             return true
         } catch {
             logger.error("Could not use a file: \(type(of: error))")
-            screen = .failed(.didNotOpen(file.lastPathComponent))
-            return false
+            return fail(.didNotOpen(file.lastPathComponent))
         }
     }
 
-    private func act(_ action: QuickAction) async -> Bool {
+    private func act(_ action: QuickAction, _ isShown: Bool) async -> Bool {
         switch action {
         case .openApp(let said):
             guard let app = AppFinder.find(said, in: hands.apps) else {
-                screen = .failed(.noApp(said))
-                return false
+                return fail(.noApp(said))
             }
-            screen = .doing("Opening \(app)")
+            show("Opening \(app)", isShown)
             do { try await hands.open(app: app) } catch {
                 logger.error("Could not open an app: \(type(of: error))")
-                screen = .failed(.didNotOpen(app))
-                return false
+                return fail(.didNotOpen(app))
             }
         case .openLink(let link):
             let name = link.host()?.replacing(/^www\./, with: "") ?? ""
-            screen = .doing("Opening \(name)")
+            show("Opening \(name)", isShown)
             do { try hands.open(link: link) } catch {
                 logger.error("Could not open a link: \(type(of: error))")
-                screen = .failed(.didNotOpen(name))
-                return false
+                return fail(.didNotOpen(name))
             }
         case .textToPhone(let text):
             // The notch already shows how a text goes to the phone, also when it does not arrive.
             screen = .idle
             return await hands.sendToPhone(text)
         case .lockMac:
-            screen = .doing("Locking the Mac")
+            show("Locking the Mac", isShown)
             hands.lock()
+        case .mac(let wish):
+            show(wish.sentence, isShown)
+            do { show(try await hands.perform(wish), isShown) } catch let trouble as HandsTrouble {
+                return fail(trouble.notice)
+            } catch {
+                logger.error("Could not do something on the Mac: \(type(of: error))")
+                return fail(.didNotWork(wish))
+            }
         }
         return true
+    }
+}
+
+extension [DeviceStep] {
+    /// The steps that are new. `done` are those that were already done while the person was still talking.
+    func after(_ done: [DeviceStep]) -> [DeviceStep] {
+        if starts(with: done) { return Array(dropFirst(done.count)) }
+        return filter { !done.contains($0) }
     }
 }

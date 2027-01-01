@@ -11,7 +11,9 @@ import Testing
         ("Hey bring back, open Mail. Hey, bring back, open Notes.", "open Notes."),
         // What macOS makes of "Hey" now and then.
         ("Here, bring back, open Spotify.", "open Spotify."), ("He'd bring back open Spotify.", "open Spotify."),
-        ("Bring back, open Spotify.", "open Spotify."), ("Okay, bring back.", "")
+        ("Bring back, open Spotify.", "open Spotify."), ("Okay, bring back.", ""),
+        // Over a song.
+        ("and I will always love hey bring back pause the music", "pause the music")
     ])
     func theNameIsFound(text: String, words: String) { #expect(WakeName.words(in: text) == words) }
 
@@ -72,8 +74,11 @@ import Testing
     }
 
     @Test func severalClearThingsAreDoneInOrder() {
-        let actions = QuickWords.steps(for: "Open Spotify, open Mail and then lock the Mac.", apps: Self.apps)
-        #expect(actions == nil, "a comma alone is not clear enough")
+        // People breathe in place of saying "and", and macOS writes a comma or a full stop.
+        #expect(
+            QuickWords.steps(for: "Open Spotify, open Mail. Then lock the Mac.", apps: Self.apps)
+                == [.quick(.openApp("Spotify")), .quick(.openApp("Mail")), .quick(.lockMac)]
+        )
         #expect(
             QuickWords.steps(for: "Open Spotify, and then lock the Mac.", apps: Self.apps)
                 == [.quick(.openApp("Spotify")), .quick(.lockMac)]
@@ -95,9 +100,11 @@ import Testing
     func lockingIsFound(words: String) { #expect(QuickWords.steps(for: words, apps: []) == [.quick(.lockMac)]) }
 
     @Test(arguments: [
-        "Open Spotify and send it to Bob", "open", "put the word milk on my phone", "send this to my phone",
+        "Open Spotify and send it to Bob", "open", "send this to my phone",
         "put Spotify on my phone and call Bob",
-        "don't open Spotify", "lock the door", "Spotify", ""
+        "don't open Spotify", "lock the door", "Spotify", "", "open the last thing I downloaded",
+        "turn the volume up on my phone", "what's the battery of my phone", "search for the fee receipt",
+        "play the video from the lecture", "turn the lights down", "turn down the invitation", "set volume to 300"
     ])
     func everythingElseGoesToTheModel(words: String) {
         #expect(QuickWords.steps(for: words, apps: Self.apps) == nil)
@@ -166,6 +173,15 @@ import Testing
         #expect(FileWords.best(files, for: "receipt").map(\.name) == ["receipt.pdf"], "exactly the name")
         #expect(FileWords.best(files, for: "contract").isEmpty)
         #expect(FileWords.best((0..<9).map { file("scan \($0).png") }, for: "scan").count == FileWords.most)
+    }
+
+    @Test(arguments: [
+        ("Lecture 4 Slides.pdf", "slids from lectur 4", true), ("Fee Receipt.pdf", "fee reciept", true),
+        ("Fee Receipt.pdf", "tax receipt", false), ("Lecture 5 Slides.pdf", "lecture 4 slides", false),
+        ("Rent.pdf", "sent", false), ("budget_2026.xlsx", "bugdet 2026", true)
+    ])
+    func aWrongLetterStillFindsTheFile(name: String, words: String, isClose: Bool) {
+        #expect(FileWords.isClose(name, words) == isClose)
     }
 
     @Test func nothingInTheWordsCanChangeTheSearch() {

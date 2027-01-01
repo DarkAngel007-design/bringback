@@ -88,6 +88,25 @@ private let examples = URL(filePath: #filePath)
         #expect(model.screen == .idle)
     }
 
+    @Test func aPlanCanBeChangedByTyping() async throws {
+        let model = try model()
+        var heard: [JobNews?] = []
+        model.onNews = { heard.append($0) }
+        try await plan(model)
+        let old = try #require((heard.last ?? nil)?.plan)
+        model.change()
+        #expect(model.screen == .ask([photo]) && model.wish == "make notes")
+        #expect(!model.decide(old, isApproved: true), "the old plan is gone, also for the phone")
+        model.submit("copy the page as it is")
+        try await wait(model) { if case .review = $0 { true } else { false } }
+        #expect((heard.last ?? nil)?.plan != old)
+        model.cancel()
+        model.change()
+        #expect(model.screen == .idle)
+        model.drop([photo])
+        #expect(model.wish.isEmpty)
+    }
+
     /// The phone answers a plan by its name, so an answer to an older one does nothing.
     @Test func thePhoneAnswersExactlyThePlanThatWaits() async throws {
         let model = try model()

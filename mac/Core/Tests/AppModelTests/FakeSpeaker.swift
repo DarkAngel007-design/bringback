@@ -1,4 +1,5 @@
 @testable import AppModel
+import Core
 import Foundation
 
 /// Stands in for the microphone.
@@ -7,6 +8,8 @@ import Foundation
     var isAllowed = true
     private(set) var isListening = false
     private(set) var starts = 0
+    private(set) var requestsOver = 0
+    func requestIsOver() { requestsOver += 1 }
     private var speech: AsyncThrowingStream<Heard, any Error>.Continuation?
 
     func askForMicrophone() async -> Bool { isAllowed }
@@ -25,6 +28,11 @@ import Foundation
         let words = text.split(separator: " ")
         for count in 1...words.count { begin(words.prefix(count).joined(separator: " ")) }
         speech?.yield(Heard(text, isFinal: true))
+    }
+
+    /// As the app does it: one request from its beginning, also after a pause.
+    func goOn(_ text: String, part: Int, isPause: Bool = true) {
+        speech?.yield(Heard(text, isFinal: isPause, part: part))
     }
 
     func begin(_ text: String) { speech?.yield(Heard(text, isFinal: false)) }
@@ -49,6 +57,13 @@ import Foundation
     func open(link: URL) throws { try work("open \(link)") }
     func sendToPhone(_ text: String) async -> Bool { (try? work("send \(text)")) != nil }
     func lock() { try? work("lock") }
+    func perform(_ action: MacAction) async throws -> String {
+        // A player needs a moment, and somebody may go on talking meanwhile.
+        try await Task.sleep(for: takes)
+        try work(action.sentence)
+        return action.sentence
+    }
+    var takes = Duration.zero
 
     /// The files of this Mac.
     var files: [FoundFile] = []

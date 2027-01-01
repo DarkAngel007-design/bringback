@@ -1,5 +1,6 @@
 import AppKit
 import AppModel
+import Core
 
 /// Opens apps, web pages and documents on this Mac, and locks it. Only the documents need a permission.
 struct MacHands: Hands {
@@ -28,6 +29,59 @@ struct MacHands: Hands {
     func sendToPhone(_ text: String) async -> Bool { await textToPhone(text) }
 
     func lock() { RealMacControls().lock() }
+
+    func perform(_ action: MacAction) async throws -> String {
+        let controls = RealMacControls()
+        switch action {
+        case .media(let wish, let player):
+            let player = try await MusicPlayer.tell(wish, player: player)
+            return MacAction.media(wish, player).sentence
+        case .volume(let wish): return try Self.change(wish, of: controls)
+        case .folder(let folder):
+            guard let place = Self.place(of: folder), NSWorkspace.shared.open(place) else { throw Trouble.refused }
+        case .quit(let app):
+            guard let place = Self.places[app] else { throw Trouble.refused }
+            // Politely, so that it can still ask whether to save something.
+            let running = NSWorkspace.shared.runningApplications.filter { $0.bundleURL == place }
+            guard !running.isEmpty else { return "\(app) isn't open" }
+            running.forEach { $0.terminate() }
+        case .searchSpotify(let words):
+            // The words cannot become anything but a search.
+            guard let words = words.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+                  let link = URL(string: "spotify:search:\(words)"), NSWorkspace.shared.open(link)
+            else { throw Trouble.refused }
+        case .battery:
+            guard let battery = controls.battery else { return "This Mac has no battery" }
+            return "Battery \(battery.level)%\(battery.isCharging ? ", charging" : "")"
+        case .displayOff: controls.turnDisplayOff()
+        }
+        return action.sentence
+    }
+
+    private static func change(_ wish: MacAction.VolumeWish, of controls: RealMacControls) throws -> String {
+        switch wish {
+        case .mute, .unmute:
+            guard controls.isMuted != nil else { throw HandsTrouble(.noVolume) }
+            controls.isMuted = wish == .mute
+            return MacAction.volume(wish).sentence
+        case .set, .change:
+            guard let now = controls.volume, let level = wish.level(from: now) else { throw HandsTrouble(.noVolume) }
+            controls.volume = level
+            return "Volume \(level)%"
+        }
+    }
+
+    private static func place(of folder: MacAction.Folder) -> URL? {
+        switch folder {
+        case .downloads: .downloadsDirectory
+        case .documents: .documentsDirectory
+        case .desktop: .desktopDirectory
+        case .pictures: .picturesDirectory
+        case .movies: .moviesDirectory
+        case .home: .homeDirectory
+        case .trash: .trashDirectory
+        }
+    }
 
     func find(_ words: String) async -> FoundFiles { await files.find(words) }
 

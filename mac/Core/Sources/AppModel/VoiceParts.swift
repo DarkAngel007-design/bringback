@@ -1,14 +1,18 @@
 import Core
 import Foundation
 
-/// A piece of speech, from one pause to the next. While it is not final, it comes again with more words.
+/// What somebody has said so far. It comes again with more words, also after a pause.
 public struct Heard: Equatable, Sendable {
     public let text: String
+    /// Whether the person has paused.
     public let isFinal: Bool
+    /// The same number means the same speech, from its beginning. Without one, a piece ends with a pause.
+    public let part: Int?
 
-    public init(_ text: String, isFinal: Bool) {
+    public init(_ text: String, isFinal: Bool, part: Int? = nil) {
         self.text = text
         self.isFinal = isFinal
+        self.part = part
     }
 }
 
@@ -21,6 +25,14 @@ public protocol Ears {
     func askForMicrophone() async -> Bool
     /// The microphone is on until the stream ends or is dropped.
     func listen() -> AsyncThrowingStream<Heard, any Error>
+    /// The request is done. Whatever is said next is something new, and needs the name again.
+    func requestIsOver()
+}
+
+/// Something that did not work, with words for the person.
+public struct HandsTrouble: Error {
+    public let notice: Notice
+    public init(_ notice: Notice) { self.notice = notice }
 }
 
 /// Does on this Mac what the person has asked for. A test can stand in for it.
@@ -34,6 +46,8 @@ public protocol Hands {
     /// Says by itself whether it arrived.
     func sendToPhone(_ text: String) async -> Bool
     func lock()
+    /// Returns what the person should read, such as "Battery 80%".
+    func perform(_ action: MacAction) async throws -> String
     /// The person's own documents, by words from their names.
     func find(_ words: String) async -> FoundFiles
     /// Both throw if the file is not where such files are, or is of a kind that is not opened.
@@ -63,6 +77,7 @@ public struct VoiceReview: Equatable, Sendable {
             case .quick(.openLink(let link)): "Open \(link.absoluteString)"
             case .quick(.textToPhone(let text)): "Put “\(text)” on your phone"
             case .quick(.lockMac): "Lock the Mac"
+            case .quick(.mac(let action)): action.sentence
             case .openFile(let id): "Open “\(name(id))”"
             case .fileToPhone(let id): "Put “\(name(id))” on your phone"
             }
@@ -93,6 +108,28 @@ extension Notice {
     }
     static func didNotOpen(_ name: String) -> Notice {
         Notice(title: "\(name) didn't open", nextStep: "Try to open it yourself, to see what macOS says.")
+    }
+    static func didNotWork(_ action: MacAction) -> Notice {
+        Notice(title: "“\(action.sentence)” didn't work", nextStep: "Try it once yourself, and then say it again.")
+    }
+    public static func mayNotControl(_ app: String) -> Notice {
+        Notice(
+            title: "\(AppInfo.name) may not control \(app)",
+            nextStep: "Allow it in System Settings, under Privacy & Security, Automation. Then say it again."
+        )
+    }
+    public static let noVolume = Notice(
+        title: "These speakers have no volume here",
+        nextStep: "Turn it up or down on the speakers or the screen themselves."
+    )
+    public static let noPlayer = Notice(
+        title: "I found no music app", nextStep: "Open Spotify or Music once, and then say it again."
+    )
+    public static func nothingToPlay(_ app: String) -> Notice {
+        Notice(
+            title: "\(app) has nothing to play",
+            nextStep: "Play something there once. After that, I can go on with it."
+        )
     }
     static let noPlan = Notice(title: "The agent stopped", nextStep: "Nothing was done. Say it again to retry.")
 }

@@ -9,6 +9,8 @@ final class RealMacSound: MacSound {
     var hasMicrophone: Bool { PhoneMicrophone.isInstalled }
     func system(_ request: SoundRequest) async throws -> any ScreenSource { try await SystemSound.open(request) }
     func play(_ voice: ScreenFeed) async throws { try await PhoneMicrophone().play(voice) }
+    var usesPhone: Bool { PhoneMicrophone.isUsed }
+    func giveMicrophoneBack() { PhoneMicrophone.giveBack() }
 }
 
 /// Puts the microphone driver where macOS looks for it. macOS asks for the password, and this app never sees it.

@@ -1,3 +1,4 @@
+import AppKit
 import AppModel
 import SwiftUI
 
@@ -57,19 +58,22 @@ struct JobView: View {
                 symbol: "checkmark.circle.fill",
                 title: files.count == 1 ? files[0].lastPathComponent : "\(files.count) files",
                 detail: (["Done."] + remarks).joined(separator: " "), button: "Show in Finder",
-                close: { jobs.cancel() }, action: {
+                action: {
                     NSWorkspace.shared.activateFileViewerSelecting(files)
                     jobs.cancel()
-                }
+                },
+                close: { jobs.cancel() }
             )
         case .cannotDo(let reason):
-            NotchMessage(symbol: "hand.raised", title: "I can't do that", detail: reason, button: "OK") {
-                jobs.cancel()
-            }
+            NotchMessage(
+                symbol: "hand.raised", title: "I can't do that", detail: reason, button: "OK",
+                action: { jobs.cancel() }, change: { jobs.change() }
+            )
         case .failed(let notice):
             NotchMessage(
-                symbol: "exclamationmark.triangle.fill", title: notice.title, detail: notice.nextStep, button: "OK"
-            ) { jobs.cancel() }
+                symbol: "exclamationmark.triangle.fill", title: notice.title, detail: notice.nextStep, button: "OK",
+                action: { jobs.cancel() }, change: { jobs.change() }
+            )
         }
     }
 }
@@ -79,20 +83,12 @@ private struct AskView: View {
     let jobs: JobModel
 
     @State private var wish = ""
-    @FocusState private var isFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(files.count == 1 ? files[0].lastPathComponent : "\(files.count) files")
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            TextField("What should I do?", text: $wish)
-                .textFieldStyle(.plain)
-                .font(.body)
-                .focused($isFocused)
-                .onSubmit { jobs.submit(wish) }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(.white.opacity(0.14), in: .rect(cornerRadius: 9))
+            WishField(wish: $wish) { jobs.submit(wish) }
             HStack {
                 Button("Cancel") { jobs.cancel() }
                 Spacer()
@@ -105,11 +101,42 @@ private struct AskView: View {
             .controlSize(.small)
         }
         .onExitCommand { jobs.cancel() }
-        .task {
-            // The window needs a moment to take the keyboard.
-            try? await Task.sleep(for: .milliseconds(80))
-            isFocused = true
-        }
+        .onAppear { wish = jobs.wish }
+    }
+}
+
+/// Where the person types what they want. It has the keyboard as soon as it is there.
+struct WishField: View {
+    @Binding var wish: String
+    let submit: () -> Void
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        TextField("What should I do?", text: $wish, axis: .vertical)
+            .textFieldStyle(.plain)
+            .font(.body)
+            .lineLimit(1...4)
+            .focused($isFocused)
+            // In a field with several lines, Return would otherwise begin a new one.
+            .onKeyPress(.return) {
+                submit()
+                return .handled
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(.white.opacity(0.14), in: .rect(cornerRadius: 9))
+            .task {
+                // The window needs a moment to take the keyboard.
+                try? await Task.sleep(for: .milliseconds(80))
+                isFocused = true
+                try? await Task.sleep(for: .milliseconds(30))
+                // All of it would be selected, and the first letter would delete what is only to be corrected.
+                let fields = NSApp.windows.compactMap { $0.firstResponder as? NSTextView }
+                for field in fields where field.string == wish && !wish.isEmpty {
+                    field.setSelectedRange(NSRange(location: wish.utf16.count, length: 0))
+                }
+            }
     }
 }
 
@@ -131,6 +158,7 @@ private struct ReviewView: View {
             HStack {
                 Button("Cancel") { jobs.cancel() }
                 Spacer()
+                Button("Change") { jobs.change() }
                 Button("Go Ahead") { jobs.approve() }.buttonStyle(.borderedProminent)
             }
         }

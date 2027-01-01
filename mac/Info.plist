@@ -4,6 +4,8 @@
 <dict>
 	<key>BringbackAgentFolder</key>
 	<string>$(BRINGBACK_AGENT_FOLDER)</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>To play, pause and skip music when you ask for it by voice. Bringback tells Spotify or Music nothing else.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_bringback._tcp</string>

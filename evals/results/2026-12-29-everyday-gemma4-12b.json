@@ -1,0 +1,96 @@
+[
+  {
+    "say": "open spotify and get that song from before going again",
+    "right": true,
+    "seconds": 10.9,
+    "dollars": 0.0,
+    "answer": [
+      "Open Spotify on the Mac",
+      "Play the music"
+    ]
+  },
+  {
+    "say": "i can't hear anything make the mac louder",
+    "right": true,
+    "seconds": 3.9,
+    "dollars": 0.0,
+    "answer": [
+      "Turn the volume up"
+    ]
+  },
+  {
+    "say": "somebody is calling me stop the music for a second",
+    "right": true,
+    "seconds": 3.9,
+    "dollars": 0.0,
+    "answer": [
+      "Pause the music"
+    ]
+  },
+  {
+    "say": "this song is boring give me another one",
+    "right": true,
+    "seconds": 0.8,
+    "dollars": 0.0,
+    "answer": [
+      "Skip to the next song"
+    ]
+  },
+  {
+    "say": "put the sound at thirty percent and open notes",
+    "right": true,
+    "seconds": 6.2,
+    "dollars": 0.0,
+    "answer": [
+      "Set the volume to 30%",
+      "Open Notes on the Mac"
+    ]
+  },
+  {
+    "say": "it's too loud in here",
+    "right": true,
+    "seconds": 0.9,
+    "dollars": 0.0,
+    "answer": [
+      "Turn the volume down"
+    ]
+  },
+  {
+    "say": "let's get some work done open vs code and terminal and put my music on",
+    "right": true,
+    "seconds": 1.4,
+    "dollars": 0.0,
+    "answer": [
+      "Open Visual Studio Code on the Mac",
+      "Open Terminal on the Mac",
+      "Play the music"
+    ]
+  },
+  {
+    "say": "show me flights to goa on google",
+    "right": true,
+    "seconds": 48.7,
+    "dollars": 0.0,
+    "answer": [
+      "Open https://www.google.com/travel/flights?q=flights+to+Goa on the Mac"
+    ]
+  },
+  {
+    "say": "play the album thriller from the second song on",
+    "right": false,
+    "seconds": 5.4,
+    "dollars": 0.0,
+    "answer": [
+      "Skip to the next song"
+    ]
+  },
+  {
+    "say": "make spotify the default player on my phone",
+    "right": true,
+    "seconds": 10.8,
+    "dollars": 0.0,
+    "answer": [
+      "It can't: I cannot change system settings on your phone, such as setting the default player."
+    ]
+  }
+]

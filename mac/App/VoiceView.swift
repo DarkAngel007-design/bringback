@@ -17,11 +17,14 @@ struct VoiceView: View {
                 row("mic", words, isQuiet: false, isMoving: false)
                 ProgressView().progressViewStyle(.linear)
                 HStack {
-                    Text("Making a plan").font(.caption).foregroundStyle(.secondary)
+                    Text("One moment").font(.caption).foregroundStyle(.secondary)
                     Spacer()
+                    Button("Change") { voice.edit() }.controlSize(.small)
                     Button("Cancel") { voice.dismiss() }.controlSize(.small)
                 }
             }
+        case .editing(let words):
+            EditView(words: words, voice: voice)
         case .doing(let text):
             row("arrow.up.forward.app", text, isQuiet: false, isMoving: false)
         case .review(let review):
@@ -34,6 +37,7 @@ struct VoiceView: View {
                     Text("Nothing was done. I can't do all of this yet.")
                         .font(.caption).foregroundStyle(.secondary)
                     Spacer()
+                    Button("Change") { voice.edit() }.controlSize(.small)
                     Button("OK") { voice.dismiss() }.controlSize(.small)
                 }
             }
@@ -43,13 +47,15 @@ struct VoiceView: View {
                 titleLines: 4
             ) { voice.dismiss() }
         case .cannotDo(let reason):
-            NotchMessage(symbol: "hand.raised", title: "I can't do that", detail: reason, button: "OK") {
-                voice.dismiss()
-            }
+            NotchMessage(
+                symbol: "hand.raised", title: "I can't do that", detail: reason, button: "OK",
+                action: { voice.dismiss() }, change: { voice.edit() }
+            )
         case .failed(let notice):
             NotchMessage(
-                symbol: "exclamationmark.triangle.fill", title: notice.title, detail: notice.nextStep, button: "OK"
-            ) { voice.dismiss() }
+                symbol: "exclamationmark.triangle.fill", title: notice.title, detail: notice.nextStep, button: "OK",
+                action: { voice.dismiss() }, change: { voice.edit() }
+            )
         }
     }
 
@@ -62,6 +68,30 @@ struct VoiceView: View {
                 .foregroundStyle(isQuiet ? .secondary : .primary)
             Spacer(minLength: 0)
         }
+    }
+}
+
+/// The words that were heard, to put right. A new plan comes from them.
+private struct EditView: View {
+    let words: String
+    let voice: VoiceModel
+
+    @State private var wish = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("What should I do?").font(.callout.weight(.medium))
+            WishField(wish: $wish) { voice.submit(wish) }
+            HStack {
+                Button("Cancel") { voice.dismiss() }
+                Spacer()
+                Button("Ask") { voice.submit(wish) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(wish.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .onExitCommand { voice.dismiss() }
+        .onAppear { wish = words }
     }
 }
 
@@ -86,6 +116,7 @@ private struct VoiceReviewView: View {
             HStack {
                 Button("Cancel") { voice.dismiss() }
                 Spacer()
+                Button("Change") { voice.edit() }
                 Button(yes) { voice.approve() }.buttonStyle(.borderedProminent)
             }
         }

@@ -10,6 +10,7 @@ public enum QuickAction: Equatable, Sendable {
     /// To the person's own phone.
     case textToPhone(String)
     case lockMac
+    case mac(MacAction)
 
     /// More than this at once is worth a look first.
     static let most = 5
@@ -29,7 +30,9 @@ public enum QuickAction: Equatable, Sendable {
             guard let text = args["text"] as? String, !text.isEmpty else { return nil }
             self = .textToPhone(text)
         case "lock_mac": self = .lockMac
-        default: return nil
+        default:
+            guard let action = MacAction(tool: tool, args: args) else { return nil }
+            self = .mac(action)
         }
     }
 }
@@ -45,6 +48,20 @@ public enum DeviceStep: Equatable, Sendable {
 }
 
 extension [DeviceStep] {
+    /// "Open Spotify and play" means Spotify, and not whatever player this Mac would take.
+    public var withPlayers: [DeviceStep] {
+        var player: MacAction.Player?
+        return map { step in
+            switch step {
+            case .quick(.openApp(let name)):
+                player = MacAction.Player(rawValue: name) ?? player
+                return step
+            case .quick(.mac(.media(let wish, nil))): return .quick(.mac(.media(wish, player)))
+            default: return step
+            }
+        }
+    }
+
     /// Whether the person has to say yes first. `words` are what they said if a model has made these steps, and nil if
     /// code has. See decision 065.
     public func needsYes(after words: String?) -> Bool {

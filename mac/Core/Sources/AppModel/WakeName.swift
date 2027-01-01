@@ -3,7 +3,7 @@ import Foundation
 import RegexBuilder
 
 /// Finds "Hey Bringback" in what macOS has understood.
-enum WakeName {
+public enum WakeName {
     /// The person sees this on the switch.
     static let call = "Hey \(AppInfo.name)"
 
@@ -13,7 +13,8 @@ enum WakeName {
         + "|it|him|them|everything|is|was|has|had|does|did|will|would|should|(?:is|was|does|did|has|wo)n['’]?t)\\b"
     /// How a request begins.
     private static let request = "(?:please|open|launch|start|put|send|share|lock|find|show|add|get|make|search|remind"
-        + "|play|copy|write|call|tell|turn|close|(?:can|could|will|would) you)\\b"
+        + "|play|copy|write|call|tell|turn|close|pause|stop|resume|continue|skip|next|previous|mute|unmute|volume"
+        + "|louder|quieter|set|quit|google|look|what|how|(?:can|could|will|would) you)\\b"
 
     /// It counts only where a sentence begins and only with a greeting, because "bring back" are also
     /// ordinary words: "we should bring back the old one" is not for us.
@@ -27,8 +28,13 @@ enum WakeName {
     /// Or if nothing at all follows. While somebody still talks, nobody knows that.
     private static let alone = "^\\s*(?:hi|ok|okay|here|hay|eh)[\\s,.!]+\(name)(?=[\\s,.!?]*$)"
 
-    private static let during = pattern("(?:\(called)(?!\(ordinary))|\(misheard))[\\s,.!?:;-]*")
-    private static let afterwards = pattern("(?:\(called)(?!\(ordinary))|\(misheard)|\(alone))[\\s,.!?:;-]*")
+    /// While music or a film plays, there is no beginning of a sentence. The request after it makes up for that.
+    private static let within = "\\bhey[\\s,.!]+\(name)\\b(?=[\\s,.!?:;-]*\(request))"
+
+    private static let during = pattern("(?:\(called)(?!\(ordinary))|\(misheard)|\(within))[\\s,.!?:;-]*")
+    private static let afterwards = pattern(
+        "(?:\(called)(?!\(ordinary))|\(misheard)|\(within)|\(alone))[\\s,.!?:;-]*"
+    )
     private static let another = pattern("\(called)\(ordinary)")
 
     private static func pattern(_ text: String) -> NSRegularExpression? {
@@ -46,6 +52,9 @@ enum WakeName {
         return text[place.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Whether somebody has called, so that it is worth to go on listening.
+    public static func isCall(_ text: String) -> Bool { words(in: text) != nil }
+
     /// True if it sounded like the name at first, and the next word shows that it was another sentence.
     static func isAnother(_ text: String) -> Bool {
         another?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
@@ -60,6 +69,20 @@ enum WakeName {
         return bare.contains(takesBack) || bare.wholeMatch(of: only) != nil
     }
 
+    /// "Open Notes, never mind, open Mail" is about Mail. What follows has to be a request, because "never mind the
+    /// time" takes nothing back.
+    static func afterTakingBack(_ words: String) -> String {
+        guard let found = words.matches(of: back).last else { return words }
+        let rest = words[found.range.upperBound...]
+        return rest.lowercased().prefixMatch(of: asks) == nil ? words : String(rest)
+    }
+
+    private nonisolated(unsafe) static let back =
+        #/
+            (?:^|[\s,.])(?:no,?\s)?(?:never\s?mind|forget\s(?:it|that)|cancel\s(?:it|that)|
+            scratch\sthat)[\s,.!]+(?:(?:just|and|but|please)\s+)*
+        /#
+            .ignoresCase()
     private nonisolated(unsafe) static let asks =
         /\b(?:open|launch|start|put|send|share|lock|find|show|add|get|make|search|remind|play|copy)\b/
     private nonisolated(unsafe) static let takesBack = Regex {

@@ -41,7 +41,16 @@ with the steps that do it, using only the tools you are given.
 
 # Without thinking, Qwen got every plan right that has only these steps. It put wrong days into the
 # calendar, and took a message for somebody else for a text for the person. See `evals/README.md`.
-SIMPLE = {"open_app", "open_link", "find_file", "open_file", "file_to_phone", "lock_mac"}
+SIMPLE = {
+    "open_app",
+    "open_link",
+    "find_file",
+    "open_file",
+    "file_to_phone",
+    "play_music",
+    "set_volume",
+    "lock_mac",
+}
 
 # Somebody who changes their mind, or wants it at another time or only in some case. In a hurry,
 # Qwen took the first wish and not the last, and locked the Mac now and not at eleven.
@@ -49,6 +58,15 @@ NEEDS_THOUGHT = re.compile(
     r"\b(no|not|don't|wait|sorry|actually|instead|rather|i mean|scratch that"
     r"|tonight|tomorrow|later|when|whenever|once|until|every|if|unless|after|before"
     r"|at \w+|in \w+ (minutes?|hours?|days?))\b",
+    re.IGNORECASE,
+)
+
+
+# Somebody who wants the Mac locked says so, or says that they are leaving. Qwen once added it to
+# "show me flights to Goa", and a Mac that locks for no reason is worse than one that does not.
+MAY_LOCK = re.compile(
+    r"\b(un)?(lock\w*|secure)\b|\b(leav\w+|going|heading|go|gone|be|step\w*|walk\w*)\b.*\b(out|away|off|home)\b"
+    r"|\bleaving\b|\bi'm off\b",
     re.IGNORECASE,
 )
 
@@ -87,6 +105,28 @@ def check_actions(plan: Plan, now: dt.datetime) -> list[str]:
             if start.replace(tzinfo=None) < now:
                 problems.append(f"{step.id} is in the past. Now it is {_say(now)}.")
     return problems
+
+
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+# With one of these, a weekday alone does not say which day is meant.
+ANOTHER_DAY = re.compile(r"\b(tomorrow|today|tonight|every|\d+(st|nd|rd|th))\b", re.IGNORECASE)
+LATER_WEEK = re.compile(r"\b(next|after|following|weeks?)\b", re.IGNORECASE)
+
+
+def check_days(plan: Plan, words: str, now: dt.datetime) -> list[str]:
+    """Whether an entry is on a day that was named. Qwen made a Saturday of "on Friday"."""
+    said = [day for day in WEEKDAYS if re.search(rf"\b{day}s?\b", words, re.IGNORECASE)]
+    if not said or ANOTHER_DAY.search(words):
+        return []
+    far = 22 if LATER_WEEK.search(words) else 8
+    coming = [now.date() + dt.timedelta(days=ahead) for ahead in range(far)]
+    meant = [day for day in coming if WEEKDAYS[day.weekday()] in said]
+    listed = " or ".join(f"{day:%A}, {day}" for day in meant)
+    return [
+        f"{step.id} is on {step.args.day:%A}, {step.args.day}, but the person means {listed}."
+        for step in plan.steps
+        if isinstance(step, CalendarOnPhone) and step.args.day not in meant
+    ]
 
 
 async def plan_request(
@@ -135,7 +175,18 @@ async def _ask(
         if isinstance(answer, Question | CannotDo | NotForMe):
             return answer
         plan = Plan.model_validate(answer.model_dump())
-        if problems := [*check_plan(plan, set()), *check_actions(plan, now)]:
+        problems = [
+            *check_plan(plan, set()),
+            *check_actions(plan, now),
+            *check_days(plan, words, now),
+        ]
+        if not MAY_LOCK.search(words):
+            problems += [
+                f"Nobody asked to lock the Mac. Leave out {step.id}."
+                for step in plan.steps
+                if step.tool == "lock_mac"
+            ]
+        if problems:
             raise ModelRetry("\n".join(problems))
         return plan
 
@@ -152,5 +203,9 @@ def _say(now: dt.datetime) -> str:
 def _calendar(now: dt.datetime) -> str:
     """The next two weeks as a list. Without it, Qwen made a Monday out of "on Tuesday"."""
     days = [now.date() + dt.timedelta(days=number) for number in range(1, 15)]
-    listed = "\n".join(f"- {day:%A}: {day}" for day in days)
+    # Two plain Fridays in one list made "on Friday" the second one.
+    listed = "\n".join(
+        f"- {day:%A}: {day}" if number < 7 else f"- {day:%A} of the week after: {day}"
+        for number, day in enumerate(days)
+    )
     return f"Now it is {_say(now)}. The days after today:\n{listed}"

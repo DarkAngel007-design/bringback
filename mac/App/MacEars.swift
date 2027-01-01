@@ -1,22 +1,31 @@
 import AppModel
 @preconcurrency import AVFoundation
 import SecondScreen
+import os
 import Speech
 
 /// Understands speech with what is built into macOS 26. No sound leaves this Mac, and none is saved.
 struct MacEars: Ears {
+    /// Counts the requests that are over.
+    private let over = OSAllocatedUnfairLock(initialState: 0)
+
     var isAvailable: Bool {
         if #available(macOS 26, *) { SpeechTranscriber.isAvailable } else { false }
     }
+
+    func requestIsOver() { over.withLock { $0 += 1 } }
 
     func askForMicrophone() async -> Bool { await AVCaptureDevice.requestAccess(for: .audio) }
 
     func listen() -> AsyncThrowingStream<Heard, any Error> {
         AsyncThrowingStream { heard in
             guard #available(macOS 26, *) else { return heard.finish() }
-            let work = Task {
+            let work = Task { [over] in
                 do {
-                    try await SpeechReader.read(from: { try Microphone.sound(in: $0) }, heard: { heard.yield($0) })
+                    try await SpeechReader.read(
+                        from: { try Microphone.sound(in: $0) }, over: { over.withLock { $0 } },
+                        heard: { heard.yield($0) }
+                    )
                     heard.finish()
                 } catch {
                     heard.finish(throwing: error)
@@ -33,85 +42,58 @@ enum SpeechReader {
 
     /// Goes on until the sound ends or the task is cancelled.
     static func read(
-        from open: @Sendable (AVAudioFormat) throws -> AsyncStream<AnalyzerInput>, heard: @Sendable (Heard) -> Void
+        from open: @Sendable (AVAudioFormat) throws -> AsyncStream<AnalyzerInput>,
+        over: @Sendable () -> Int, heard: @escaping @Sendable (Heard) -> Void
     ) async throws {
         guard let locale = await language else { throw Trouble.languageMissing }
-        let words = SpeechTranscriber(
-            locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults],
-            attributeOptions: []
-        )
-        let modules: [any SpeechModule] = [words]
+        let first = transcriber(for: locale)
         // Apple's speech model comes from Apple, once, if this Mac does not have it yet.
-        try await AssetInventory.assetInstallationRequest(supporting: modules)?.downloadAndInstall()
+        try await AssetInventory.assetInstallationRequest(supporting: [first])?.downloadAndInstall()
         _ = try? await AssetInventory.reserve(locale: locale)
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: modules) else {
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [first]) else {
             throw Trouble.languageMissing
         }
-        // Ready before the first word, and not only once somebody talks.
-        let analyzer = SpeechAnalyzer(
-            modules: modules, options: .init(priority: .userInitiated, modelRetention: .processLifetime)
-        )
-        try await analyzer.prepareToAnalyze(in: format)
-        let sound = try open(format)
-        try await withTaskCancellationHandler {
-            let (speech, add) = AsyncStream<AnalyzerInput>.makeStream()
-            // Not `analyzeSequence`, which works out the end of a sentence only once the next one begins.
-            try await analyzer.start(inputSequence: speech)
-            async let analysis: Void = {
-                await pass(sound, to: add, of: analyzer)
-                // Otherwise the words below would never end.
-                try await analyzer.finalizeAndFinishThroughEndOfInput()
-            }()
-            for try await result in words.results {
-                heard(Heard(String(result.text.characters), isFinal: result.isFinal))
-            }
-            try await analysis
-        } onCancel: {
-            Task { await analyzer.cancelAndFinishNow() }
+        // The first time takes longer, so it should not be the one that somebody waits for.
+        if let silence = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1600) {
+            silence.frameLength = 1600
+            _ = try? await words(in: [AnalyzerInput(buffer: silence)], locale: locale)
         }
+        let sound = try open(format)
+        let reader = Reader(heard: heard) { try await words(in: $0, locale: locale) }
+        var utterance = Utterance()
+        var memory = Memory()
+        var ended = over()
+        for await piece in sound {
+            try Task.checkCancellation()
+            if over() != ended {
+                ended = over()
+                utterance.close()
+            }
+            if await reader.isCalled(utterance.number) { utterance.isCalled = true }
+            let step = utterance.hear(piece.buffer.loudness, seconds: piece.seconds)
+            memory.take(piece, step)
+            await reader.read(step.read, memory.parts, of: utterance.number)
+        }
+        await reader.finish()
     }
 
-    /// Only speech, without the silence in between. After each sentence, it is worked out right away.
-    private static func pass(
-        _ sound: AsyncStream<AnalyzerInput>, to speech: AsyncStream<AnalyzerInput>.Continuation,
-        of analyzer: SpeechAnalyzer
-    ) async {
-        var gate = SpeechGate()
-        var kept: [AnalyzerInput] = []
-        var length = 0.0
-        // How much the recogniser has got.
-        var given: AVAudioFramePosition = 0
-        func give(_ piece: AnalyzerInput) {
-            given += AVAudioFramePosition(piece.buffer.frameLength)
-            speech.yield(piece)
-        }
-        for await piece in sound {
-            let seconds = Double(piece.buffer.frameLength) / piece.buffer.format.sampleRate
-            let decision = gate.hear(piece.buffer.loudness, seconds: seconds)
-            if decision == .hold {
-                kept.append(piece)
-                length += seconds
-                while length > SpeechGate.lead, let first = kept.first {
-                    length -= Double(first.buffer.frameLength) / first.buffer.format.sampleRate
-                    kept.removeFirst()
-                }
-                continue
-            }
-            if decision == .begin {
-                kept.forEach(give)
-                (kept, length) = ([], 0)
-            }
-            give(piece)
-            // Not awaited, because the next words may come already. If it fails, they arrive a little later.
-            if decision == .end {
-                // Not to the very end: it then waited for more sound, because it had not yet taken in the last piece.
-                // What is left out is silence.
-                let rate = piece.buffer.format.sampleRate
-                let end = CMTime(value: given - AVAudioFramePosition(rate * 0.12), timescale: CMTimeScale(rate))
-                Task { try? await analyzer.finalize(through: end) }
-            }
-        }
-        speech.finish()
+    /// All of the sound in one piece. Eight seconds of it take less than a tenth of a second.
+    private static func words(in sound: [AnalyzerInput], locale: Locale) async throws -> String {
+        let transcriber = transcriber(for: locale)
+        let analyzer = SpeechAnalyzer(
+            modules: [transcriber], options: .init(priority: .userInitiated, modelRetention: .processLifetime)
+        )
+        let (stream, add) = AsyncStream<AnalyzerInput>.makeStream()
+        sound.forEach { add.yield($0) }
+        add.finish()
+        async let text = transcriber.results.reduce(into: "") { $0 += String($1.text.characters) }
+        try await analyzer.start(inputSequence: stream)
+        try await analyzer.finalizeAndFinishThroughEndOfInput()
+        return try await text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func transcriber(for locale: Locale) -> SpeechTranscriber {
+        SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [])
     }
 
     /// The language of this Mac if it is English, because the name is. It knows several accents.
@@ -122,6 +104,70 @@ enum SpeechReader {
             if let locale = await SpeechTranscriber.supportedLocale(equivalentTo: wanted) { return locale }
             return await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en_US"))
         }
+    }
+}
+
+/// The sound of the request that is being said.
+@available(macOS 26, *)
+private struct Memory {
+    private(set) var parts: [AnalyzerInput] = []
+    /// The silence before it, because the first letter is always quiet.
+    private var before: [AnalyzerInput] = []
+
+    mutating func take(_ piece: AnalyzerInput, _ step: Utterance.Step) {
+        guard step.isPart else {
+            before = (before + [piece]).last(seconds: SpeechGate.lead)
+            return
+        }
+        if step.isNew { parts = step.keepsTail ? parts.last(seconds: Utterance.tail) : [] }
+        parts += before + [piece]
+        before = []
+    }
+}
+
+/// Turns sound into words, one after the other, and hands on what is new.
+@available(macOS 26, *)
+private actor Reader {
+    private let heard: @Sendable (Heard) -> Void
+    private let words: @Sendable ([AnalyzerInput]) async throws -> String
+    private var called: Int?
+    private var last = ""
+    private var running = 0
+    private var reading: Task<Void, Never>?
+
+    init(
+        heard: @escaping @Sendable (Heard) -> Void,
+        words: @escaping @Sendable ([AnalyzerInput]) async throws -> String
+    ) {
+        self.heard = heard
+        self.words = words
+    }
+
+    /// Whether the name was in the speech with this number.
+    func isCalled(_ number: Int) -> Bool { called == number }
+
+    /// While somebody talks, one that is still busy is enough. A pause always counts.
+    func read(_ read: Utterance.Read, _ parts: [AnalyzerInput], of number: Int) {
+        guard read == .pause || read == .soFar && running == 0 else { return }
+        running += 1
+        reading = Task { [last = reading] in
+            await last?.value
+            // What cannot be read now is read again with the next words.
+            if let text = try? await words(parts), !text.isEmpty { tell(text, of: number, isPause: read == .pause) }
+            running -= 1
+        }
+    }
+
+    func finish() async { await reading?.value }
+
+    private func tell(_ text: String, of number: Int, isPause: Bool) {
+        if WakeName.isCall(text) { called = number }
+        defer { last = "\(number) \(text)" }
+        // The same words again are no news, unless the person has paused now.
+        guard isPause || last != "\(number) \(text)" else { return }
+        // It ends every reading with a full stop, also in the middle of a sentence.
+        let shown = isPause ? text : text.trimmingCharacters(in: .punctuationCharacters)
+        heard(Heard(shown, isFinal: isPause, part: number))
     }
 }
 
@@ -189,6 +235,22 @@ private final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDe
             sample, at: 0, frameCount: Int32(count), into: buffer.mutableAudioBufferList
         )
         if status == noErr { sound.yield(AnalyzerInput(buffer: buffer)) }
+    }
+}
+
+@available(macOS 26, *)
+private extension AnalyzerInput {
+    var seconds: Double { Double(buffer.frameLength) / buffer.format.sampleRate }
+}
+
+@available(macOS 26, *)
+private extension [AnalyzerInput] {
+    func last(seconds: Double) -> [AnalyzerInput] {
+        var left = seconds
+        return Array(reversed().prefix { piece in
+            left -= piece.seconds
+            return left > 0
+        }.reversed())
     }
 }
 

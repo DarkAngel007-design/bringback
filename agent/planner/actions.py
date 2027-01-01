@@ -7,9 +7,9 @@ The text under each class name is what the model reads to choose the right tool.
 """
 
 import datetime as dt
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, ClassVar, Literal, Self
 
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, model_validator
 
 from agent.planner.step import BaseStep, Kind, NoArgs, Strict
 
@@ -120,6 +120,39 @@ class CalendarOnPhone(Action):
     args: EntryArgs
 
 
+class MusicArgs(Strict):
+    wish: Literal["play", "pause", "next", "previous"]
+    app: Literal["Spotify", "Music"] | None = Field(
+        default=None, description="Leave out if none was named"
+    )
+
+
+class PlayMusic(Action):
+    """Goes on with the music that was last heard, pauses it, or skips a song. It cannot choose a
+    song, an artist or a playlist."""
+
+    tool: Literal["play_music"]
+    args: MusicArgs
+
+
+class VolumeArgs(Strict):
+    wish: Literal["louder", "quieter", "mute", "unmute", "set"]
+    percent: int | None = Field(default=None, ge=0, le=100, description="Only with set")
+
+    @model_validator(mode="after")
+    def fits(self) -> Self:
+        if (self.wish == "set") != (self.percent is not None):
+            raise ValueError("percent belongs to set, and set needs it")
+        return self
+
+
+class SetVolume(Action):
+    """Changes how loud the Mac is."""
+
+    tool: Literal["set_volume"]
+    args: VolumeArgs
+
+
 class LockMac(Action):
     """Locks the screen of the Mac. Only if the person asks to lock it."""
 
@@ -138,5 +171,7 @@ ACTIONS = (
     "file_to_phone",
     "text_to_phone",
     "calendar_on_phone",
+    "play_music",
+    "set_volume",
     "lock_mac",
 )

@@ -8,6 +8,22 @@ Versions follow [semantic versioning](https://semver.org).
 
 - Photos of whoever was at the locked Mac can be shared or saved from the phone. What happened, the exact time and the time zone stand below the photo. Saving also keeps the original, unchanged (decision 087)
 - A round button on the phone's home screen makes the app light, dark, or the same as the phone (decision 088)
+- "Hey Bringback" plays, pauses and skips music in Spotify or Music, changes the volume, opens folders, quits apps, searches the web, and says how full the battery is. None of that needs a plan (decision 090)
+- "Send this to my phone: …" passes on the text word for word, whatever it says, and typing mistakes in apps, files and commands are forgiven (decision 092)
+- **Change** beside every plan at the notch: correct your request with the keyboard, and get a new plan (decision 091)
+
+### Changed
+
+- "Hey Bringback" no longer loses the rest of a sentence after a breath. What is clear happens while the person still talks, and the rest follows (decision 089)
+- It listens on while music plays
+
+### Fixed
+
+- After a breath, the end of a request could turn into nonsense or be lost
+- Buttons in messages at the notch did nothing, such as OK, Continue and Open Settings, and a second one called Close had taken their place
+- The phone as microphone could stay unheard until it was chosen a second time
+- "On Friday" could become a Saturday, or the Friday after
+- The model could add "Lock the Mac" to a request that had nothing to do with it
 
 ## 0.1.0-beta.5, 2026-12-28
 

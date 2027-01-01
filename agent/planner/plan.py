@@ -16,6 +16,8 @@ from agent.planner.actions import (
     OpenApp,
     OpenFile,
     OpenLink,
+    PlayMusic,
+    SetVolume,
     TextToPhone,
 )
 from agent.planner.step import BaseStep, Kind, NoArgs, Strict
@@ -169,6 +171,8 @@ Step = Annotated[
     | FileToPhone
     | TextToPhone
     | CalendarOnPhone
+    | PlayMusic
+    | SetVolume
     | LockMac,
     Field(discriminator="tool"),
 ]
