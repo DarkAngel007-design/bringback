@@ -19,6 +19,9 @@ public sealed interface LiveNews {
     /** Whether the Mac uses this phone, or another one while this one waits. */
     public data class Turn(val isActive: Boolean) : LiveNews
 
+    /** The Mac wants to know how full this phone is, now and whenever that changes, until the line ends. */
+    public data object Battery : LiveNews
+
     /** The person has unpaired on the Mac. */
     public data object Unpaired : LiveNews
 
@@ -43,6 +46,7 @@ public sealed interface LiveNews {
                 "anywhere.reply" -> strictJson.decodeFromJsonElement<AnywhereBody>(body).run {
                     if (state == "on") id?.takeIf(key::matches)?.let(::Anywhere) else Anywhere(null)
                 }
+                "battery.ask" -> Battery.takeIf { body.jsonObject.isEmpty() }
                 "job.status" -> Job(strictJson.decodeFromJsonElement<StatusBody>(body).state)
                 "pair.end" -> Unpaired.takeIf { LiveMessage.isUnpaired(text) }
                 "phone.turn" -> when (strictJson.decodeFromJsonElement<TurnBody>(body).state) {

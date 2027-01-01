@@ -389,9 +389,11 @@ class PhoneServerTest {
             val port = server.start("127.0.0.1")
             val line = LiveLine(phone, real.key)
             val opened = CountDownLatch(1)
+            val asked = CountDownLatch(1)
+            val hear = { news: LiveNews -> if (news == LiveNews.Battery) asked.countDown() }
             val holding = thread {
                 try {
-                    runBlocking { line.hold(MacAddress("127.0.0.1", macPort), port) { opened.countDown() } }
+                    runBlocking { line.hold(MacAddress("127.0.0.1", macPort), port, hear) { opened.countDown() } }
                 } catch (_: InterruptedException) {
                     // The end of this test hangs up like that.
                 }
@@ -419,6 +421,12 @@ class PhoneServerTest {
             val move = real.ask("live")
             assertEquals(listOf("move", "0.25", "1"), listOf("event", "across", "out").map(move::get))
             assertEquals("true", real.ask("live")["dropped"])
+
+            // How full this phone is, once the Mac wants to know.
+            assertEquals("true", real.ask("battery")["ok"])
+            assertTrue(asked.await(10, TimeUnit.SECONDS))
+            line.say(LiveMessage.Battery(64, isCharging = true))
+            assertEquals(mapOf("event" to "battery", "level" to "64", "charging" to "true"), real.ask("live"))
 
             // Unpaired on the Mac: the line ends, and it does not open again.
             holding.interrupt()

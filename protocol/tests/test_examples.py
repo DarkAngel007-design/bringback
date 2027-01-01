@@ -56,6 +56,8 @@ EXPECTED_FAILURES = {
     "unlock.ask": ("$.body.password", "pattern"),  # presses return in the middle
     "guard.alert": ("$.body.what", "enum"),  # nothing that a Mac notices
     "unlock.reply": ("$.body.result", "enum"),  # does not say what happened
+    "battery.ask": ("$.body", "additionalProperties"),  # wants to say how often
+    "phone.battery": ("$.body.level", "maximum"),  # fuller than full
     "pair.end": ("$.body", "additionalProperties"),  # tries to unpair somebody else
 }
 ENVELOPE_TYPES = sorted(EXPECTED_FAILURES)

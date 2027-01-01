@@ -1474,6 +1474,21 @@ Whether Android has to believe in a call (078) now follows from where both are. 
 
 ---
 
+## 093: The phone's battery in the Mac's menu
+**Status:** Asked for by the owner on 2027-01-01
+
+**Why:** The phone may lie in another room, and the person wants to know whether it is charged without getting up.
+
+**How:** The Mac asks with `battery.ask` once the phone has connected. The phone answers with `phone.battery`, and again whenever the level or the charging changes, until the line ends. Android tells running apps about the battery anyway, so nothing has to wake up for it.
+
+**Why the Mac asks first:** An earlier Mac hangs up when the phone says something it does not know, and the phone would then connect again and again. An earlier phone does not mind a question that it does not know. So each side can be updated first.
+
+**Out of reach:** The last level stays, with its time. It is an old number, so it says so. It is gone when the Mac app starts again, or when another phone is in use.
+
+**Cost:** Only the phone in use says it, and not the other saved ones. Some phones stop charging at 80% to protect the battery, and then say that they do not charge although the cable is in.
+
+---
+
 ## Still open
 
 | Question | Needed by |

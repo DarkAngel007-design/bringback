@@ -10,6 +10,7 @@ Versions follow [semantic versioning](https://semver.org).
 - A round button on the phone's home screen makes the app light, dark, or the same as the phone (decision 088)
 - "Hey Bringback" plays, pauses and skips music in Spotify or Music, changes the volume, opens folders, quits apps, searches the web, and says how full the battery is. None of that needs a plan (decision 090)
 - "Send this to my phone: …" passes on the text word for word, whatever it says, and typing mistakes in apps, files and commands are forgiven (decision 092)
+- The menu on the Mac shows how full the phone's battery is and whether it charges. When the phone is out of reach, it shows the last level and when that was (decision 093)
 - In Finder, right-click one or more files and choose **Services → Send to Android with Bringback** to send them to the selected phone. Bringback opens if needed
 - **Change** beside every plan at the notch: correct your request with the keyboard, and get a new plan (decision 091)
 

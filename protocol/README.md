@@ -20,6 +20,8 @@ The messages the phone, the Mac and the agent agree on. The schemas are the sour
 | `phone.ready` | Phone to Mac | I can take files now, at this port |
 | `phone.turn` | Mac to phone | I use you now, or you wait because I use another one of my saved phones |
 | `phone.take` | Phone to Mac | Use me from now on |
+| `battery.ask` | Mac to phone | How full are you? Tell me again whenever that changes |
+| `phone.battery` | Phone to Mac | My battery is this full, and it charges or not. Only after `battery.ask`, because an earlier Mac hangs up when it hears something new |
 | `drag.start` | Phone to Mac | A finger picked this up. Here is its name and a small picture |
 | `drag.move` | Phone to Mac | It is here now, and this far on its way to you |
 | `drag.end` | Phone to Mac | The finger let go, and it was dropped or not |

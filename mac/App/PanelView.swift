@@ -25,7 +25,9 @@ struct PanelView: View {
     var body: some View {
         VStack(spacing: 16) {
             header
-            PairingView(pairing: pairing, isHere: presence.isHere, waiting: savedPhones.waiting)
+            PairingView(
+                pairing: pairing, isHere: presence.isHere, battery: presence.battery, waiting: savedPhones.waiting
+            )
             if pairing.pair != nil {
                 VStack(spacing: 8) {
                     sendClipboard

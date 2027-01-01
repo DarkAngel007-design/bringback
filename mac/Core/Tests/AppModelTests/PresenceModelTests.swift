@@ -54,6 +54,42 @@ import Testing
         try await wait { !model.isHere && model.slide == nil }
     }
 
+    /// An earlier Mac hangs up on a phone that says something new, so the phone waits until it is asked.
+    @Test func asksHowFullThePhoneIs() async throws {
+        let model = model()
+        let said = Locked<[String]>([])
+        let line = live.opened {} say: { text in said.with { $0.append(text) } }
+        _ = live.received(.ready(port: 1), on: line, from: "127.0.0.1")
+        try await wait { said.with { $0.contains { $0.contains("battery.ask") } } }
+        #expect(model.battery == nil)
+
+        _ = live.received(.battery(PhoneBattery(level: 64, isCharging: false)), on: line, from: "127.0.0.1")
+        try await wait { model.battery?.now == PhoneBattery(level: 64, isCharging: false) }
+        _ = live.received(.battery(PhoneBattery(level: 65, isCharging: true)), on: line, from: "127.0.0.1")
+        try await wait { model.battery?.now == PhoneBattery(level: 65, isCharging: true) }
+    }
+
+    @Test func remembersHowFullThePhoneWas() async throws {
+        var inUse = PairedPhone(fingerprint: phone.fingerprint, name: "Pixel 8")
+        let model = PresenceModel(live: live, pair: { [mac] in (mac, inUse) }, pauses: [.seconds(60)])
+        model.phoneChanged()
+        let line = live.opened {}
+        _ = live.received(.ready(port: 1), on: line, from: "127.0.0.1")
+        _ = live.received(.battery(PhoneBattery(level: 64, isCharging: false)), on: line, from: "127.0.0.1")
+        try await wait { model.battery != nil }
+        live.closed(line)
+        try await wait { !model.isHere }
+        #expect(model.battery?.now.level == 64)
+
+        // Something else about this phone has changed.
+        model.phoneChanged(saved: [inUse.fingerprint])
+        #expect(model.battery?.now.level == 64)
+        // That was the battery of the other one.
+        inUse = PairedPhone(fingerprint: mac.fingerprint, name: "Galaxy")
+        model.phoneChanged(saved: [phone.fingerprint, mac.fingerprint])
+        #expect(model.battery == nil)
+    }
+
     /// After the Mac got a new address, only it can tell the phone.
     @Test func callsAPhoneThatIsGone() async throws {
         let calls = Locked(0)

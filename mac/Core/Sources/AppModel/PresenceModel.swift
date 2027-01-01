@@ -24,7 +24,16 @@ public final class PresenceModel {
         public fileprivate(set) var isDropped: Bool
     }
 
+    /// What the phone said last about its battery.
+    public struct Battery: Equatable, Sendable {
+        public let now: PhoneBattery
+        public let date: Date
+    }
+
     public private(set) var isHere = false
+    /// Stays when the phone leaves, so that the person still sees how full it was.
+    /// Nil if the phone never said so, as with an earlier version of its app.
+    public private(set) var battery: Battery?
     public private(set) var slide: Slide?
 
     private let live: LivePhone
@@ -70,6 +79,7 @@ public final class PresenceModel {
     /// Call when a phone was paired or removed, or when another one is in use. `saved` are all that are trusted.
     public func phoneChanged(saved: Set<Fingerprint> = []) {
         let now = pair()
+        if known?.phone.fingerprint != now?.phone.fingerprint { battery = nil }
         // Whoever was paired until now should know at once, and not find out by failing.
         if let old = known, old.phone.fingerprint != now?.phone.fingerprint, !saved.contains(old.phone.fingerprint),
            !leftByItself,
@@ -101,6 +111,7 @@ public final class PresenceModel {
         case .here:
             isHere = true
             calling?.cancel()
+            live.askForBattery()
         case .gone:
             isHere = false
             slide = nil
@@ -110,13 +121,14 @@ public final class PresenceModel {
         case .unpaired:
             leftByItself = true
             phoneLeft()
+        case .battery(let now): battery = Battery(now: now, date: .now)
         case .anywhere, .input: break
         }
     }
 
     private func follow(_ message: LiveMessage) {
         switch message {
-        case .ready, .unpaired, .take, .anywhere, .input: break
+        case .ready, .unpaired, .take, .anywhere, .battery, .input: break
         case .dragStarted(let drag):
             ending?.cancel()
             slide = Slide(drag: drag)
