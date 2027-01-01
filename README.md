@@ -149,6 +149,14 @@ This checks every example message in [`protocol/`](protocol/README.md) against i
 
 </details>
 
+## Send from Finder
+
+Open the updated Bringback app once from **Applications** and pair your phone if needed. In Finder, select one or more files, right-click and choose **Services → Send to Android with Bringback**. macOS can launch Bringback for you. If the action is missing, enable **Send to Android with Bringback** under **System Settings → Keyboard → Keyboard Shortcuts → Services → Files and Folders**. You can also check **Finder → Services** with the files selected.
+
+The service uses the phone currently selected in Bringback. Check the notch or the boomerang in the menu bar for progress and errors. If the phone is offline, leave Bringback running until it reconnects. If no phone is paired, pair one and select the files again. For folders, select the files inside instead.
+
+Finder controls where services appear and whether they show the app icon. This build uses the app's own service and needs no separate Finder extension.
+
 ## Test the beta
 
 ### [☑️ Open the checklist](https://github.com/DarkAngel007-design/bringback/issues/new?template=beta.yml)

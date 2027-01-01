@@ -6,6 +6,27 @@
 	<string>$(BRINGBACK_AGENT_FOLDER)</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>To play, pause and skip music when you ask for it by voice. Bringback tells Spotify or Music nothing else.</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Send to Android with Bringback</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>sendToAndroid</string>
+			<key>NSPortName</key>
+			<string>Bringback</string>
+			<key>NSRequiredContext</key>
+			<dict/>
+			<key>NSSendTypes</key>
+			<array>
+				<string>public.file-url</string>
+				<string>NSFilenamesPboardType</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_bringback._tcp</string>

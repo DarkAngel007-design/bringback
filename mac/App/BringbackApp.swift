@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let voice: VoiceModel
     let sound = SoundModel(sound: RealMacSound())
     let share = NotchShare()
+    private lazy var finderService = FinderService(sending: sending)
     private let turns: PhoneTurns
     private let macDesk = MacDesk()
     private let unlocking = UnlockModel(screen: RealMacLock())
@@ -236,7 +237,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         followPhone()
         followDisks()
         // The notch must know at once whether a phone is paired, before the panel is ever opened.
-        Task { await pairing.load() }
+        NSApp.servicesProvider = finderService
+        Task {
+            await pairing.load()
+            finderService.delivery.pairingLoaded()
+        }
     }
 
     /// Unlocked from the phone, with nobody here. Without this app, nothing would lock it again.
